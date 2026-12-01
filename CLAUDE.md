@@ -109,3 +109,9 @@ Consume: recursos de empresa + APU de empresa + presupuesto propio + planificaci
 - No usar `grep`/`find`/`cat` de bash cuando existen herramientas dedicadas (Grep, Glob, Read)
 - No agregar comentarios ni docstrings al código que no se modificó
 - No implementar manejo de errores para casos que no pueden ocurrir
+
+## Ayuda y novedades
+
+- El texto de la pantalla «Ayuda» está en `src/features/help/helpContent.ts`.
+- Cada cambio visible para el usuario agrega una entrada arriba de todo en `CHANGELOG` y, si cambia cómo se usa algo, actualiza su artículo de la guía.
+- Solo se describe lo publicado en obraflow.net, no lo que está en vista previa.

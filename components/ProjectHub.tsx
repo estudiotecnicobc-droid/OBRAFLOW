@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useERP } from '../context/ERPContext';
 import { useAuth } from '../context/AuthContext';
 import {
-  FolderPlus, HardHat, MapPin, User, LogOut, Search, LayoutGrid, Images, List, Columns3, Camera, Calendar, X, Home,
+  FolderPlus, HardHat, MapPin, User, LogOut, Search, LayoutGrid, Images, List, Columns3, Camera, Calendar, X, Home, LifeBuoy,
 } from 'lucide-react';
 import { Project, ProjectStatus } from '../types';
 import { ProjectWizard } from './ProjectWizard';
@@ -11,6 +11,8 @@ import { countProjects, demoAlreadyOffered, markDemo, setDemoPending } from '../
 import { usePersistentState } from '../hooks/usePersistentState';
 import { ProjectCover, CoverPicker } from '../src/features/projects/ProjectCover';
 import { toLocalDate } from '../services/calculationService';
+import { HelpCenter } from '../src/features/help/HelpCenter';
+import { useHasUnseenChangelog } from '../src/features/help/helpSeen';
 
 type View = 'cards' | 'gallery' | 'list' | 'board';
 type Sort = 'recent' | 'name' | 'start' | 'status';
@@ -62,6 +64,8 @@ export const ProjectHub: React.FC = () => {
   const { user, logout, hasPermission, activeOrganizationId: orgId } = useAuth();
 
   const [showWizard, setShowWizard] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const hasNews = useHasUnseenChangelog();
   const [view, setView] = usePersistentState<View>('obraflow_hub_view', 'cards');
   const [sort, setSort] = usePersistentState<Sort>('obraflow_hub_sort', 'recent');
   const [status, setStatus] = useState<ProjectStatus | 'all'>('all');
@@ -202,7 +206,12 @@ export const ProjectHub: React.FC = () => {
             <span className="text-xs text-slate-400">Panel de Proyectos</span>
           </div>
         </div>
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-3 sm:gap-6">
+          <button onClick={() => setShowHelp(true)}
+            className="relative flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-medium transition-colors border border-slate-700">
+            <LifeBuoy size={16} /> <span className="hidden sm:inline">Ayuda</span>
+            {hasNews && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-green-400" aria-label="Hay novedades" />}
+          </button>
           <div className="text-right hidden md:block">
             <div className="text-sm font-bold">{user?.name}</div>
             <div className="text-xs text-slate-400 capitalize">{user?.role}</div>
@@ -344,6 +353,11 @@ export const ProjectHub: React.FC = () => {
       </div>
 
       {showWizard && <ProjectWizard initialMode="create" onComplete={() => setShowWizard(false)} />}
+      {showHelp && (
+        <div className="fixed inset-0 z-50 bg-slate-100 overflow-y-auto p-3 sm:p-6 md:p-8" role="dialog" aria-modal="true" aria-label="Ayuda">
+          <HelpCenter onClose={() => setShowHelp(false)} />
+        </div>
+      )}
       {coverFor && <CoverPicker project={coverFor} onClose={() => setCoverFor(null)} />}
     </div>
   );
