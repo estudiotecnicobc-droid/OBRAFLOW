@@ -29,6 +29,7 @@ import { BillingSuccess } from './src/features/billing/BillingSuccess';
 import { Role } from './types';
 import { SaveProvider } from './context/SaveContext';
 import { ReportsHub } from './src/features/reports/ReportsHub';
+import { HelpCenter } from './src/features/help/HelpCenter';
 
 // Route Protection Component (Middleware Simulation)
 const ProtectedRoute: React.FC<{ 
@@ -191,6 +192,8 @@ const AppContent = () => {
         return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker', 'client']}><DocumentManager /></ProtectedRoute>;
       case 'quality':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker']}><QualityControl /></ProtectedRoute>;
+      case 'help':
+        return <HelpCenter onNavigate={setActiveTab} />;
       case 'system_admin':
         return isMasterAdmin
           ? <AdminPanel onBack={() => setActiveTab('dashboard')} />

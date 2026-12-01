@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Calculator, CalendarDays, HardHat, Wrench, SlidersHorizontal, Truck, TrendingUp, Users, LogOut, FileText, ClipboardCheck, Save, CheckCircle2, X, ArrowLeftRight, Building, ChevronDown, ChevronRight, ShieldCheck, Lock, BookOpen, BarChart3, Settings2, PanelLeftClose, PanelLeftOpen, Menu, LucideIcon } from 'lucide-react';
+import { LayoutDashboard, Calculator, CalendarDays, HardHat, Wrench, SlidersHorizontal, Truck, TrendingUp, Users, LogOut, FileText, ClipboardCheck, Save, CheckCircle2, X, ArrowLeftRight, Building, ChevronDown, ChevronRight, ShieldCheck, Lock, BookOpen, BarChart3, Settings2, PanelLeftClose, PanelLeftOpen, Menu, LifeBuoy, LucideIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Role } from '../types';
 import { useERP } from '../context/ERPContext';
@@ -8,6 +8,7 @@ import { getProjectStage } from './ProjectStage';
 import { BUDGET_MODULE_TABS } from './BudgetModule';
 import { ProjectCover } from '../src/features/projects/ProjectCover';
 import { useIsMobile } from '../hooks/useMediaQuery';
+import { useHasUnseenChangelog } from '../src/features/help/helpSeen';
 
 interface NavItem {
   id: string;
@@ -45,6 +46,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   };
 
   const canSave = saveHandler !== null;
+  const hasNews = useHasUnseenChangelog();
 
   const handleGlobalSave = async () => {
     if (!saveHandler) return;
@@ -105,6 +107,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
     { id: 'admin_indices', label: 'Configuración', icon: SlidersHorizontal, roles: ['admin'] },
     ...(isMasterAdmin ? [{ id: 'system_admin', label: 'Admin del Sistema', icon: ShieldCheck, roles: [] as Role[] }] : []),
   ] as NavItem[]).filter(i => i.id === 'system_admin' || can(i.roles));
+
+  const helpItem: NavItem = { id: 'help', label: 'Ayuda', icon: LifeBuoy, roles: [] };
 
   const isActive = (id: string) =>
     id === 'budget' ? BUDGET_MODULE_TABS.includes(activeTab as typeof BUDGET_MODULE_TABS[number])
@@ -269,6 +273,11 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
               {companyItems.map(item => <NavButton key={item.id} item={item} />)}
             </>
           )}
+
+          {expanded && <div className="mt-4 border-t border-slate-800" />}
+          <div className={expanded ? 'pt-3' : ''}>
+            <NavButton item={helpItem} badge={hasNews ? 'Nuevo' : undefined} />
+          </div>
         </nav>
 
         <div className={`border-t border-slate-800 space-y-2 bg-slate-900 ${expanded ? 'p-4' : 'p-2'}`}>
