@@ -1,0 +1,899 @@
+/**
+ * Contenido de la pantalla «Ayuda»: guía para empezar, preguntas frecuentes y novedades.
+ *
+ * Fuente única del texto de ayuda de ObraFlow. Reemplaza al doc de Drive «ObraFlow — Guía de ayuda»
+ * como lugar donde se mantiene; el doc queda como copia de lectura.
+ *
+ * Reglas para editar:
+ * - Describir solo lo que está publicado en obraflow.net (no lo que está en vista previa).
+ * - Lenguaje simple, en voseo, sin términos técnicos de programación.
+ * - Nombres de botones y pantallas entre «» o en **negrita**, tal como aparecen en la app.
+ * - Formato en línea admitido: **negrita**. Nada más.
+ * - Cada mejora publicada suma una entrada en CHANGELOG (arriba de todo) y, si cambia cómo se usa algo,
+ *   actualiza su artículo.
+ *
+ * Verificado contra main dd68a4f (PR #83, 09/11/2026).
+ */
+
+export type HelpBlock =
+  | { type: 'p'; text: string }
+  | { type: 'ul'; items: string[] }
+  | { type: 'ol'; items: string[] }
+  | { type: 'tip'; text: string }
+  | { type: 'warn'; text: string };
+
+export type HelpSectionId = 'primeros-pasos' | 'presupuesto' | 'obra' | 'catalogo' | 'celular';
+
+export interface HelpSection {
+  id: HelpSectionId;
+  title: string;
+  description: string;
+}
+
+export interface HelpArticle {
+  id: string;
+  section: HelpSectionId;
+  title: string;
+  summary: string;
+  /** Pestaña de la app a la que lleva el botón «Ir a esta pantalla» (valor de activeTab). */
+  tab?: string;
+  keywords?: string[];
+  blocks: HelpBlock[];
+}
+
+export type FaqCategory = 'cuenta' | 'presupuesto' | 'computo' | 'precios' | 'obra' | 'general';
+
+export interface FaqItem {
+  id: string;
+  category: FaqCategory;
+  question: string;
+  answer: string;
+  /** Artículo de la guía para ampliar. */
+  articleId?: string;
+}
+
+export type ChangelogTag = 'nuevo' | 'mejora' | 'corrección';
+
+export interface ChangelogEntry {
+  id: string;
+  /** AAAA-MM-DD, fecha en que quedó publicado. */
+  date: string;
+  tag: ChangelogTag;
+  title: string;
+  body: string;
+  articleId?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Secciones de la guía
+// ---------------------------------------------------------------------------
+
+export const HELP_SECTIONS: HelpSection[] = [
+  { id: 'primeros-pasos', title: 'Primeros pasos', description: 'Qué es ObraFlow, la obra de ejemplo y cómo crear tu primera obra.' },
+  { id: 'presupuesto', title: 'Presupuesto y cómputo', description: 'Medir, presupuestar y revisar el costo de cada tarea.' },
+  { id: 'obra', title: 'Obra y reportes', description: 'Aprobar el presupuesto, planificar y sacar reportes.' },
+  { id: 'catalogo', title: 'Catálogo y personal', description: 'Tareas, análisis de precio, fichas técnicas y cuadrillas.' },
+  { id: 'celular', title: 'En el celular', description: 'Qué se puede hacer desde el teléfono.' },
+];
+
+export const FAQ_CATEGORIES: { id: FaqCategory; title: string }[] = [
+  { id: 'general', title: 'General' },
+  { id: 'cuenta', title: 'Cuenta y obras' },
+  { id: 'presupuesto', title: 'Presupuesto' },
+  { id: 'computo', title: 'Cómputo y medición' },
+  { id: 'precios', title: 'Precios e índices' },
+  { id: 'obra', title: 'Obra y reportes' },
+];
+
+// ---------------------------------------------------------------------------
+// Guía para empezar
+// ---------------------------------------------------------------------------
+
+export const HELP_ARTICLES: HelpArticle[] = [
+  // --- Primeros pasos -------------------------------------------------------
+  {
+    id: 'como-se-trabaja',
+    section: 'primeros-pasos',
+    title: 'Cómo se trabaja en ObraFlow',
+    summary: 'El recorrido de una obra: medir, presupuestar, aprobar y seguir la obra.',
+    keywords: ['flujo', 'etapas', 'empezar', 'qué es'],
+    blocks: [
+      { type: 'p', text: 'ObraFlow acompaña una obra en dos etapas:' },
+      {
+        type: 'ol',
+        items: [
+          '**Presupuesto:** medís las tareas, ObraFlow calcula materiales, mano de obra y equipos con su análisis de precio, y armás el presupuesto con sus totales.',
+          '**Obra:** cuando el cliente aprueba, tocás **«Aprobar y pasar a obra»**. Se guarda la línea base y se habilitan la planificación, el avance y el control.',
+        ],
+      },
+      { type: 'p', text: 'Mientras la obra está en presupuesto, las opciones de **Obra** de la barra lateral aparecen con un candado: se habilitan al aprobar.' },
+      { type: 'tip', text: 'Si es la primera vez que entrás, empezá por la obra de ejemplo: tiene todo cargado y podés cambiar lo que quieras.' },
+    ],
+  },
+  {
+    id: 'obra-de-ejemplo',
+    section: 'primeros-pasos',
+    title: 'La obra de ejemplo',
+    summary: 'Una vivienda de 70 m² ya presupuestada para recorrer y probar.',
+    tab: 'settings',
+    keywords: ['ejemplo', 'demo', 'reiniciar', 'borrar', 'casa 70'],
+    blocks: [
+      { type: 'p', text: 'Cuando entrás por primera vez, ObraFlow arma una obra de ejemplo: una vivienda en planta baja de 70 m² (10 × 7 m), de ladrillo con losa, en un lote de 10 × 30 m. Tarda uno o dos minutos; mientras tanto ves una ventana con el avance. No cierres la pestaña hasta que termine. Al terminar se abre el presupuesto.' },
+      {
+        type: 'ul',
+        items: [
+          'Tiene 162 tareas con su cantidad, su análisis de precio y los rubros oficiales.',
+          'Algunas cantidades salen de una planilla de medición (por ejemplo, la losa y el porcelanato): tienen la etiqueta **Medido**.',
+          'Podés cambiar todo lo que quieras para probar.',
+        ],
+      },
+      { type: 'p', text: '**Para volver a empezar:** en **Ajustes de la obra**, tocá **Reiniciar**. La obra vuelve a armarse como al principio y se pierden los cambios.' },
+      { type: 'p', text: '**Para borrarla:** en **Ajustes de la obra**, tocá **Borrar**. No se vuelve a crear sola. Si después la querés de nuevo, en **Mis proyectos** tocá **Obra de ejemplo** (o **Explorá la obra de ejemplo** si no tenés obras).' },
+      { type: 'tip', text: 'Las tareas de la obra de ejemplo quedan copiadas en tu **Catálogo maestro**, así las podés usar en tus obras.' },
+    ],
+  },
+  {
+    id: 'crear-obra',
+    section: 'primeros-pasos',
+    title: 'Crear tu primera obra',
+    summary: 'Desde Mis proyectos, con el asistente de tres pasos.',
+    keywords: ['nuevo proyecto', 'nueva obra', 'asistente', 'crear'],
+    blocks: [
+      {
+        type: 'ol',
+        items: [
+          'En **Mis proyectos**, tocá **Nuevo Proyecto** (o **Crear mi obra** si todavía no tenés ninguna).',
+          'Completá el asistente: los datos de la obra (el nombre es obligatorio), la ficha técnica y, si querés, una plantilla para arrancar.',
+          'Al terminar se abre la obra. Para cargar las tareas, entrá a **Presupuesto**.',
+        ],
+      },
+      { type: 'p', text: 'Si el presupuesto está vacío, ObraFlow te ofrece varias formas de empezar. La más rápida es **Presupuesto rápido**: elegís un rubro o una plantilla, cargás unas pocas medidas y se arma la lista de tareas.' },
+      { type: 'tip', text: 'Cargá la superficie de la obra en sus datos: ObraFlow la usa para avisarte si alguna cantidad es excesiva para el tamaño de la obra.' },
+    ],
+  },
+  {
+    id: 'barra-lateral',
+    section: 'primeros-pasos',
+    title: 'Cómo moverte por la app',
+    summary: 'Qué hay en cada parte de la barra lateral.',
+    keywords: ['menú', 'barra lateral', 'navegar', 'secciones'],
+    blocks: [
+      {
+        type: 'ul',
+        items: [
+          '**Inicio:** el resumen de la obra abierta.',
+          '**Presupuesto:** cómputo, ítems y análisis de costos. Es donde vas a pasar la mayor parte del tiempo.',
+          '**Obra:** planificación, avance y control, personal de la obra, reportes y ajustes. Planificación y avance se habilitan al aprobar el presupuesto.',
+          '**Más herramientas:** subcontratistas, recepción de remitos, equipos, control de calidad y documentación.',
+          '**Empresa:** lo que vale para todas tus obras: **Personal y cuadrillas**, **Catálogo maestro** y **Configuración**.',
+        ],
+      },
+      { type: 'p', text: 'Arriba de la barra está la obra abierta: tocala para cambiar de obra. Abajo están **Guardar** y **Cerrar sesión**.' },
+      { type: 'tip', text: 'Podés achicar la barra para ganar espacio. Si la achicás, pasá el mouse por cada ícono para ver su nombre.' },
+    ],
+  },
+
+  // --- Presupuesto y cómputo ------------------------------------------------
+  {
+    id: 'presupuesto-organizacion',
+    section: 'presupuesto',
+    title: 'Cómo está organizado el presupuesto',
+    summary: 'Las tres pestañas: Cómputo, Ítems y presupuesto, Análisis de costos.',
+    tab: 'budget',
+    keywords: ['pestañas', 'cómputo', 'ítems', 'análisis', 'rubros'],
+    blocks: [
+      { type: 'p', text: 'El presupuesto de cada obra tiene tres pestañas, en el orden en que se trabaja:' },
+      {
+        type: 'ol',
+        items: [
+          '**Cómputo:** medís por dimensiones (por ejemplo, un muro de 6 × 2,6 m) y ObraFlow calcula la cantidad y los materiales.',
+          '**Ítems y presupuesto:** la lista de tareas de la obra, con su cantidad, su costo y su precio. Es la pantalla principal.',
+          '**Análisis de costos:** el detalle de cada tarea: cuánto es material, cuánto mano de obra y cuánto equipos.',
+        ],
+      },
+      { type: 'p', text: 'Podés empezar por cualquiera. Lo que cargues en una se refleja en las otras.' },
+      { type: 'p', text: 'En **Ítems y presupuesto**, a la izquierda está el índice de rubros, con el costo directo y el botón **Agregar rubro**. A la derecha, la lista de ítems, con los totales y el cuadro empresario al pie (gastos generales, beneficio e impuestos).' },
+      { type: 'p', text: '**Cómo cargar números:** los decimales van con coma (2,5) o con punto (2.5). Para subir o bajar un valor de a poco, usá las flechitas del campo o las teclas ↑ y ↓.' },
+    ],
+  },
+  {
+    id: 'presupuesto-rapido',
+    section: 'presupuesto',
+    title: 'Presupuesto rápido',
+    summary: 'Armar la lista de tareas de un rubro con pocas medidas.',
+    tab: 'budget',
+    keywords: ['rápido', 'plantillas', 'durlock', 'pintura', 'cocina'],
+    blocks: [
+      {
+        type: 'ol',
+        items: [
+          'En **Ítems y presupuesto**, tocá **Presupuesto rápido** (en pantallas chicas es el botón ⚡).',
+          'Elegí el rubro o la plantilla: hay rubros desde demolición hasta instalaciones, y sistemas en seco tipo Durlock.',
+          'Cargá las medidas que te pide.',
+          'Revisá las tareas que propone y agregalas al presupuesto.',
+        ],
+      },
+      { type: 'p', text: 'Cada tarea llega con su análisis de precio. Después las podés editar como cualquier otro ítem.' },
+      { type: 'tip', text: 'También podés sumar tareas del Catálogo ObraFlow o del Presupuesto rápido desde cada rubro, con **Agregar Nueva Tarea**.' },
+    ],
+  },
+  {
+    id: 'agregar-tarea-apu',
+    section: 'presupuesto',
+    title: 'Agregar una tarea y leer su análisis de precio (APU)',
+    summary: 'Qué lleva cada unidad de una tarea y cuánto cuesta.',
+    tab: 'budget',
+    keywords: ['APU', 'análisis de precio', 'agregar tarea', 'composición', 'cuadrilla', 'h-h'],
+    blocks: [
+      {
+        type: 'ol',
+        items: [
+          'En **Ítems y presupuesto**, tocá **Agregar Nueva Tarea** al final de un rubro.',
+          'Buscá la tarea o elegila de la lista.',
+          'Abajo aparece la **Composición del APU**: todo lo que lleva una unidad de esa tarea (por ejemplo, 1 m³ de base) y cuánto cuesta.',
+          'Cargá la cantidad y tocá **Agregar ítem**.',
+        ],
+      },
+      {
+        type: 'ul',
+        items: [
+          '**Materiales:** cada material con su cantidad por unidad y su costo.',
+          '**Mano de obra:** la cuadrilla (por ejemplo, «1 Oficial + 1,5 Ayudante»), cuánto rinde por día y, por cada oficio, las horas-hombre por unidad y su costo.',
+          '**Equipos y otros costos:** horas de equipo por unidad y montos fijos.',
+        ],
+      },
+      { type: 'warn', text: 'Si algo aparece en ámbar («Sin precio», «Oficio no encontrado»), a ese recurso le falta el precio y el costo de la tarea queda por debajo del real. Cargalo en **Personal y cuadrillas** (oficios) o en el **Catálogo maestro** (materiales y equipos).' },
+    ],
+  },
+  {
+    id: 'etiquetas-cantidad',
+    section: 'presupuesto',
+    title: 'De dónde sale cada cantidad',
+    summary: 'Las etiquetas Manual, Medido, Calculador y Medido ≠.',
+    tab: 'budget',
+    keywords: ['etiqueta', 'manual', 'medido', 'calculador', 'origen'],
+    blocks: [
+      { type: 'p', text: 'Debajo de cada cantidad hay una etiqueta que dice de dónde sale ese número:' },
+      {
+        type: 'ul',
+        items: [
+          '**Manual:** lo escribiste a mano.',
+          '**Medido:** sale de la planilla de medición del ítem.',
+          '**Calculador:** lo cargó el cómputo por dimensiones.',
+          '**Medido ≠** (en ámbar): el ítem tiene planilla, pero la cantidad no coincide con lo que suma la planilla. Abrila para revisar; con **Usar la planilla** vuelve al total medido.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'planilla-medicion',
+    section: 'presupuesto',
+    title: 'Medir un ítem con la planilla de medición',
+    summary: 'Una línea por sector; el total pasa solo al presupuesto.',
+    tab: 'budget',
+    keywords: ['planilla', 'medición', 'medir', 'descontar', 'vanos'],
+    blocks: [
+      {
+        type: 'ol',
+        items: [
+          'En **Ítems y presupuesto**, hacé clic en la etiqueta de la cantidad del ítem (por ejemplo, «Manual»). También se abre con doble clic en la cantidad.',
+          'Se abre un panel a la derecha. Tocá **Agregar línea de medición**. La primera línea arranca con la cantidad que ya tenía el ítem, así no perdés nada.',
+          'Agregá una línea por cada sector: descripción (por ejemplo, «Muro eje A»), las medidas y cuántas veces se repite. La planilla pide solo las medidas que corresponden a la unidad del ítem (en m² no pide alto, en ml solo largo).',
+          'El total se calcula solo y la cantidad del ítem se actualiza al instante. No hace falta guardar.',
+          'Cerrá el panel con la ✕, con Esc o haciendo clic afuera.',
+        ],
+      },
+      { type: 'p', text: '**Para descontar** (por ejemplo, un vano en un muro), marcá esa línea para que reste. Si los descuentos superan lo medido, el total queda en 0 hasta que lo corrijas.' },
+      { type: 'tip', text: 'Si una línea no es una multiplicación de medidas, escribí directamente el subtotal en la última columna.' },
+      { type: 'warn', text: 'Por ahora la planilla se guarda en la computadora donde la cargaste. Pronto se va a ver desde cualquier dispositivo.' },
+    ],
+  },
+  {
+    id: 'computo-por-dimensiones',
+    section: 'presupuesto',
+    title: 'Usar el cómputo por dimensiones y mandarlo al presupuesto',
+    summary: 'Medís la tarea y ObraFlow calcula cantidad, materiales y precio.',
+    tab: 'budget',
+    keywords: ['cómputo', 'dimensiones', 'calculador', 'enviar al presupuesto', 'materiales'],
+    blocks: [
+      {
+        type: 'ol',
+        items: [
+          'Entrá a la pestaña **Cómputo** → **Por dimensiones**.',
+          'Elegí la tarea (por ejemplo, «Excavación a cielo abierto») y cargá las medidas.',
+          'Para elementos que se repiten, usá los paneles de elementos iguales (muros, pisos, hormigón armado) y de aberturas.',
+          'Repetí con todas las tareas que quieras computar. A la derecha ves el listado y los materiales.',
+          'Tocá **Enviar al presupuesto**: las tareas nuevas se agregan como ítems y las que ya estaban actualizan su cantidad, sin duplicarse.',
+          'Tocá **Ver en presupuesto →**. Te lleva a la lista y resalta lo que se agregó o cambió.',
+        ],
+      },
+      { type: 'warn', text: 'Si aparece un aviso en ámbar («… está 3 veces»), esa tarea está repetida en tu presupuesto y ObraFlow no adivina cuál actualizar. Dejá una sola o corregí la cantidad a mano.' },
+    ],
+  },
+  {
+    id: 'computo-esquema-condiciones',
+    section: 'presupuesto',
+    title: 'El esquema y las condiciones de cada tarea del cómputo',
+    summary: 'Qué mide la tarea, qué incluye y qué no.',
+    tab: 'budget',
+    keywords: ['esquema', 'incluye', 'no incluye', 'cómo se mide', 'corte'],
+    blocks: [
+      { type: 'p', text: 'Al elegir una tarea en **Cómputo → Por dimensiones**:' },
+      {
+        type: 'ul',
+        items: [
+          '**El esquema** muestra la tarea en corte o en vista (el muro con su pieza, el revoque con sus capas, la viga con su sección). Se ajusta a las medidas que cargás.',
+          'Lo que la tarea computa está en azul. Lo que no incluye está punteado y dice «aparte» (por ejemplo, el encofrado de una losa hecha en obra).',
+          '**Cómo se mide:** qué medida se carga (superficie, volumen en banco, longitud, en proyección).',
+          '**Incluye:** qué materiales y trabajos entran en la tarea.',
+          '**No incluye:** lo que se computa en otra tarea. Revisalo para no olvidarte nada en el presupuesto.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'precios-computo',
+    section: 'presupuesto',
+    title: 'De dónde salen los precios del cómputo',
+    summary: 'Precio de referencia ObraFlow o el de tu empresa.',
+    tab: 'budget',
+    keywords: ['precio', 'referencia', 'tu empresa', 'sin precio', 'parcial'],
+    blocks: [
+      {
+        type: 'ul',
+        items: [
+          'Cada material del cómputo toma el **precio de referencia del Catálogo ObraFlow** (AMBA, octubre 2026). Debajo del precio dice **ObraFlow**.',
+          'Si en tu empresa tenés **ese mismo material** con un precio cargado, se usa el tuyo. Debajo del precio dice **tu empresa**.',
+          'Si un material no tiene precio, aparece en ámbar con «sin precio» y el subtotal dice «(parcial)». Al enviar al presupuesto, te avisa cuántos materiales quedaron sin precio.',
+          'Las tareas de excavación y relleno no llevan materiales: su costo es de mano de obra y equipo.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'salud-presupuesto',
+    section: 'presupuesto',
+    title: 'Los avisos de «Salud del presupuesto»',
+    summary: 'ObraFlow revisa el presupuesto mientras trabajás.',
+    tab: 'budget',
+    keywords: ['salud', 'avisos', 'errores', 'revisión', 'ignorar'],
+    blocks: [
+      { type: 'p', text: 'Arriba de la lista de ítems hay una franja que revisa el presupuesto: **verde** si no encontró problemas, **ámbar** si hay cosas para revisar y **roja** si hay al menos un error que afecta el total.' },
+      { type: 'p', text: 'Cada aviso tiene un botón **Ver**: abre el rubro, te lleva al ítem y lo marca. Tocá **Ver** de nuevo para pasar al siguiente.' },
+      {
+        type: 'ul',
+        items: [
+          '**Ítems sin precio:** la tarea suma $0. Revisá su análisis de precio.',
+          '**Cantidad multiplicada por 10, 100 o 1000:** casi siempre es un decimal mal cargado (25 en lugar de 2,5).',
+          '**Cantidad 0:** el ítem está pero no suma.',
+          '**Recursos sin precio en su análisis:** el costo queda por debajo del real.',
+          '**Cantidad que no coincide con su planilla:** abrí la planilla y tocá **Usar la planilla**.',
+          '**Un ítem concentra más de la mitad del costo:** puede estar bien, pero conviene revisarlo.',
+          '**Cantidad excesiva para la superficie de la obra:** aparece si cargaste la superficie en los datos de la obra.',
+          '**Precio unitario muy distinto de ítems similares:** más de 5 veces mayor o menor que los del mismo rubro y la misma unidad.',
+          '**Tarea repetida:** si es a propósito (por sector), cambiale el nombre a cada una.',
+          '**Sin mano de obra:** la tarea lleva varios materiales pero ninguna cuadrilla.',
+        ],
+      },
+      { type: 'tip', text: 'Si un aviso no es un error (por ejemplo, una tarea de un subcontratista sin cuadrilla propia), llegá al ítem con **Ver** y tocá **No es un error, ignorar en este ítem**. Para volver a verlos, tocá **restablecer**. Por ahora los descartes se guardan en la computadora donde los hiciste.' },
+    ],
+  },
+  {
+    id: 'analisis-costos',
+    section: 'presupuesto',
+    title: 'Revisar el análisis de costos',
+    summary: 'Materiales, mano de obra y equipos de cada tarea, por rubro.',
+    tab: 'budget',
+    keywords: ['análisis de costos', 'incidencia', 'desglose'],
+    blocks: [
+      {
+        type: 'ol',
+        items: [
+          'Entrá a la pestaña **Análisis de costos**.',
+          'Los ítems están agrupados por rubro, igual que en el presupuesto. Desplegá un rubro con la flecha.',
+          'Cada fila muestra la cantidad (con su etiqueta), el precio unitario, el subtotal y la incidencia sobre el total.',
+          'Desplegá una tarea para ver su análisis: materiales, mano de obra y equipos.',
+        ],
+      },
+      { type: 'p', text: 'La cantidad no se edita acá. Si hacés clic en ella, se abre la planilla de medición.' },
+    ],
+  },
+  {
+    id: 'actualizar-por-indice',
+    section: 'presupuesto',
+    title: 'Actualizar un presupuesto por índice',
+    summary: 'Llevar un presupuesto viejo a valores de hoy con CAC, ICC, inflación o dólar.',
+    tab: 'budget',
+    keywords: ['índice', 'CAC', 'ICC', 'inflación', 'dólar', 'actualizar'],
+    blocks: [
+      {
+        type: 'ol',
+        items: [
+          'En **Ítems y presupuesto**, tocá **Actualizar presupuesto** (en pantallas chicas es el botón $).',
+          'Elegí **Actualizar por índice (CAC, ICC, inflación, dólar)**.',
+          'Elegí el índice: CAC, ICC INDEC, inflación (IPC), variación del dólar, o por componente (materiales y mano de obra con su índice; equipos con el dólar oficial).',
+          'Revisá el coeficiente y el resultado antes de aplicarlo.',
+        ],
+      },
+      { type: 'p', text: 'Inflación y dólar se toman de ArgentinaDatos. CAC e ICC INDEC salen de las planillas públicas de IERIC. Si un índice no tiene valores, probá **Buscar actualización ahora** o cargalos en **Configuración → Índices**.' },
+      { type: 'p', text: 'Con la otra opción, **Comparar precios de la base entre dos fechas**, ves cuánto cambiaron los precios sin modificar el presupuesto.' },
+    ],
+  },
+  {
+    id: 'presupuestos-largos',
+    section: 'presupuesto',
+    title: 'Recorrer presupuestos largos',
+    summary: 'Encabezado fijo, scroll horizontal y botones compactos.',
+    tab: 'budget',
+    keywords: ['scroll', 'encabezado', 'notebook', 'pantalla chica'],
+    blocks: [
+      {
+        type: 'ul',
+        items: [
+          'Bajá con la rueda del mouse sobre la lista. La fila de títulos de columnas queda siempre visible arriba.',
+          'Mientras bajás, los totales del pie se achican para no distraer. Al volver arriba recuperan su tamaño.',
+          'Si la tabla no entra a lo ancho, desplazala con Shift + rueda o con el touchpad.',
+          'En pantallas chicas, **Presupuesto rápido** y **Actualizar presupuesto** muestran solo su ícono (⚡ y $). Pasá el mouse por encima para ver el nombre.',
+        ],
+      },
+    ],
+  },
+
+  // --- Obra y reportes ------------------------------------------------------
+  {
+    id: 'pasar-a-obra',
+    section: 'obra',
+    title: 'Aprobar el presupuesto y pasar a obra',
+    summary: 'Qué pasa cuando el cliente aprueba.',
+    tab: 'dashboard',
+    keywords: ['aprobar', 'pasar a obra', 'línea base', 'candado'],
+    blocks: [
+      { type: 'p', text: 'Cuando el presupuesto está aprobado, tocá **Aprobar y pasar a obra**: está en el Inicio de la obra y también aparece si entrás a una opción con candado. Al confirmar:' },
+      {
+        type: 'ol',
+        items: [
+          'La obra pasa al estado **En obra**.',
+          'Se fija la **línea base** del cronograma con el presupuesto actual, para comparar después lo real contra lo previsto.',
+          'Se habilita el módulo **Obra**: planificación, avance y control.',
+        ],
+      },
+      { type: 'tip', text: 'Antes de aprobar, revisá que la franja de Salud del presupuesto esté en verde o que los avisos que quedan sean a propósito.' },
+    ],
+  },
+  {
+    id: 'plan-de-trabajos',
+    section: 'obra',
+    title: 'Plan de trabajos y Gantt',
+    summary: 'Generar el plan desde el presupuesto y verlo en diagrama.',
+    tab: 'planning',
+    keywords: ['plan', 'gantt', 'cronograma', 'planificación', 'dependencias'],
+    blocks: [
+      {
+        type: 'ol',
+        items: [
+          'Entrá a **Planificación** (se habilita al pasar a obra).',
+          'Tocá **Generar plan de trabajos**: ObraFlow arma las tareas en orden a partir del presupuesto, con su duración según los rendimientos.',
+          'Ajustá fechas y dependencias desde la **Tabla**, y miralo en el **Gantt**.',
+        ],
+      },
+      { type: 'p', text: 'Durante la obra, cargá el avance real para compararlo con lo planificado.' },
+    ],
+  },
+  {
+    id: 'reportes',
+    section: 'obra',
+    title: 'Reportes: presupuesto, compras y mano de obra',
+    summary: 'Qué reporte usar para cada cosa.',
+    tab: 'reports_view',
+    keywords: ['reportes', 'imprimir', 'excel', 'lista de compras', 'cotización', 'cliente'],
+    blocks: [
+      { type: 'p', text: 'En **Reportes** están agrupados por lo que necesitás:' },
+      {
+        type: 'ul',
+        items: [
+          '**Presupuesto:** para el cliente (sin el detalle de tu costo), técnico o interno.',
+          '**Por rubros:** el costo de cada rubro y su incidencia.',
+          '**Materiales:** la lista de compras, el pedido de cotización y la explosión de insumos.',
+          '**Mano de obra:** por oficio y por rubro.',
+          '**Análisis de precios:** el APU de cada tarea.',
+        ],
+      },
+      { type: 'tip', text: 'El **pedido de cotización** se puede armar por tipo de material, por rubro o por tarea, para mandarle a cada proveedor solo lo que vende.' },
+    ],
+  },
+
+  // --- Catálogo y personal --------------------------------------------------
+  {
+    id: 'catalogos',
+    section: 'catalogo',
+    title: 'Catálogo ObraFlow y Catálogo maestro',
+    summary: 'La diferencia entre el catálogo de referencia y el de tu empresa.',
+    tab: 'admin_apu',
+    keywords: ['catálogo', 'maestro', 'global', 'APU', 'importar', 'copiar'],
+    blocks: [
+      {
+        type: 'ul',
+        items: [
+          '**Catálogo ObraFlow** (o Catálogo Global): análisis de precio de referencia preparados por ObraFlow, con precios de mercado del AMBA. Es igual para todos los usuarios.',
+          '**Catálogo maestro:** el de tu empresa. Lo que copiás acá lo podés editar (rendimientos, materiales, precios) y usar en todas tus obras.',
+        ],
+      },
+      { type: 'p', text: 'Cuando agregás al presupuesto una tarea del Catálogo ObraFlow, se copia a tu empresa con sus materiales y su mano de obra.' },
+      { type: 'tip', text: 'Si querés usar tu propio precio para un material, importalo del Catálogo ObraFlow y cambiale el precio en tu catálogo: así el cómputo reconoce que es el mismo material.' },
+    ],
+  },
+  {
+    id: 'ficha-tecnica',
+    section: 'catalogo',
+    title: 'Ver la ficha técnica de una tarea',
+    summary: 'Esquema, datos técnicos y notas de ejecución.',
+    tab: 'admin_apu',
+    keywords: ['ficha técnica', 'esquema', 'detalle', 'ejecución'],
+    blocks: [
+      {
+        type: 'ol',
+        items: [
+          'Entrá a **Catálogo maestro**.',
+          'Buscá la tarea y tocá **Ver ficha técnica**.',
+          'Si tiene ficha, arriba ves un esquema en corte (ilustrativo, sin escala), qué es la tarea, sus datos técnicos y notas de ejecución. Abajo sigue el desglose del precio.',
+        ],
+      },
+      { type: 'p', text: 'Los datos de la ficha son valores de referencia de práctica habitual en AMBA. Ajustalos al proyecto, al proveedor y al cálculo cuando corresponda.' },
+      { type: 'p', text: 'Las tareas del Catálogo Global todavía no muestran su ficha: para verla, primero copiá la tarea a tu catálogo.' },
+    ],
+  },
+  {
+    id: 'personal-cuadrillas',
+    section: 'catalogo',
+    title: 'Personal y cuadrillas',
+    summary: 'Oficios y su costo, la base de la mano de obra de cada tarea.',
+    tab: 'company_labor',
+    keywords: ['personal', 'cuadrillas', 'oficios', 'mano de obra', 'jornal'],
+    blocks: [
+      { type: 'p', text: 'En **Personal y cuadrillas** (sección Empresa) cargás los oficios de tu empresa con su costo. Los análisis de precio usan esos valores para calcular la mano de obra.' },
+      { type: 'warn', text: 'Si un análisis muestra «Oficio no encontrado», ese oficio no está en tu lista: agregalo acá con su costo para que la tarea no quede subvaluada.' },
+    ],
+  },
+
+  // --- Celular --------------------------------------------------------------
+  {
+    id: 'celular',
+    section: 'celular',
+    title: 'ObraFlow en el celular',
+    summary: 'Qué funciona bien en el teléfono y qué conviene hacer en la computadora.',
+    keywords: ['celular', 'móvil', 'teléfono', 'tablet'],
+    blocks: [
+      {
+        type: 'ul',
+        items: [
+          'Arriba tenés una barra con **☰** (menú), el nombre de la obra y **Guardar**. Tocá ☰ para ir a otra sección; tocá afuera para cerrarlo.',
+          'Las tablas anchas se deslizan de costado con el dedo.',
+          'En **Planificación**, **Gantt** muestra el diagrama.',
+        ],
+      },
+      { type: 'warn', text: 'El presupuesto todavía no está adaptado al celular: para armarlo, conviene una computadora o una tablet.' },
+    ],
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Preguntas frecuentes
+// ---------------------------------------------------------------------------
+
+export const FAQ_ITEMS: FaqItem[] = [
+  // General
+  {
+    id: 'que-es',
+    category: 'general',
+    question: '¿Para qué sirve ObraFlow?',
+    answer: 'Para presupuestar obras de construcción midiendo cada tarea, con su análisis de precio (materiales, mano de obra y equipos), y después planificar y seguir la obra. Está pensado para profesionales y empresas constructoras de Argentina.',
+    articleId: 'como-se-trabaja',
+  },
+  {
+    id: 'cuesta',
+    category: 'general',
+    question: '¿Tiene costo?',
+    answer: 'ObraFlow está en beta abierta y es gratis mientras dure la beta.',
+  },
+  {
+    id: 'decimales',
+    category: 'general',
+    question: '¿Escribo los decimales con coma o con punto?',
+    answer: 'Como prefieras: 2,5 y 2.5 dan lo mismo. Si escribís miles con punto y decimales con coma (1.250,5), también se interpreta bien.',
+  },
+  {
+    id: 'flechitas',
+    category: 'general',
+    question: '¿Cómo subo o bajo un valor sin escribirlo?',
+    answer: 'Con las flechitas a la derecha del campo o con las teclas ↑ y ↓. En las medidas de la planilla cada paso es de 0,1 m; en las cantidades, de 1.',
+  },
+  {
+    id: 'guardar',
+    category: 'general',
+    question: '¿Tengo que tocar «Guardar»?',
+    answer: 'Depende de la pantalla. Si el botón de abajo de la barra lateral dice **Auto-guardado**, esa pantalla se guarda sola. Si dice **Guardar**, tocalo antes de salir o de cerrar la pestaña.',
+  },
+  // Cuenta y obras
+  {
+    id: 'reiniciar-ejemplo',
+    category: 'cuenta',
+    question: '¿Cómo vuelvo a empezar la obra de ejemplo?',
+    answer: 'En **Ajustes de la obra**, tocá **Reiniciar**. Si la borraste, la podés volver a crear desde **Mis proyectos → Obra de ejemplo**.',
+    articleId: 'obra-de-ejemplo',
+  },
+  {
+    id: 'cambiar-obra',
+    category: 'cuenta',
+    question: '¿Cómo cambio de obra?',
+    answer: 'Tocá el nombre de la obra arriba de la barra lateral: vuelve a **Mis proyectos**, donde elegís otra o creás una nueva.',
+    articleId: 'barra-lateral',
+  },
+  {
+    id: 'candado',
+    category: 'cuenta',
+    question: '¿Por qué Planificación y Avance tienen un candado?',
+    answer: 'Porque la obra todavía está en etapa de presupuesto. Se habilitan cuando tocás **Aprobar y pasar a obra**.',
+    articleId: 'pasar-a-obra',
+  },
+  // Presupuesto
+  {
+    id: 'cambiar-cantidad-calculador',
+    category: 'presupuesto',
+    question: '¿Puedo cambiar a mano una cantidad que vino del cómputo?',
+    answer: 'Sí. Hacé doble clic en la cantidad y escribila. La etiqueta pasa a **Manual**.',
+    articleId: 'etiquetas-cantidad',
+  },
+  {
+    id: 'medido-distinto',
+    category: 'presupuesto',
+    question: '¿Por qué un ítem dice «Medido ≠»?',
+    answer: 'Porque la cantidad del ítem cambió (por ejemplo, la actualizó el cómputo) y ya no coincide con su planilla. Abrí la planilla y tocá **Usar la planilla**, o ajustá las líneas.',
+    articleId: 'etiquetas-cantidad',
+  },
+  {
+    id: 'aviso-no-error',
+    category: 'presupuesto',
+    question: 'ObraFlow marca un ítem que está bien. ¿Qué hago?',
+    answer: 'Llegá a ese ítem con **Ver** y tocá **No es un error, ignorar en este ítem**. Deja de contar para ese aviso.',
+    articleId: 'salud-presupuesto',
+  },
+  {
+    id: 'item-en-cero',
+    category: 'presupuesto',
+    question: 'Un ítem suma $0. ¿Por qué?',
+    answer: 'Puede no tener cantidad o tener recursos sin precio en su análisis. La franja de Salud del presupuesto lo marca en rojo: tocá **Ver** para ir al ítem y abrí su análisis para ver qué material, oficio o equipo no tiene precio.',
+    articleId: 'salud-presupuesto',
+  },
+  {
+    id: 'costo-vs-precio',
+    category: 'presupuesto',
+    question: '¿Qué diferencia hay entre costo directo y precio de venta?',
+    answer: 'El **costo directo** es lo que cuesta ejecutar las tareas (materiales, mano de obra y equipos). El **precio** suma el cuadro empresario: gastos generales, beneficio e impuestos. Los configurás al pie de **Ítems y presupuesto**.',
+    articleId: 'presupuesto-organizacion',
+  },
+  {
+    id: 'hh',
+    category: 'presupuesto',
+    question: '¿Qué son las «h-h» en la mano de obra?',
+    answer: 'Horas-hombre: cuántas horas de trabajo de esa persona lleva cada unidad de la tarea. Si una cuadrilla con 1 oficial hace 3 m³ por día de 9 horas, cada m³ lleva 3 h-h de oficial.',
+    articleId: 'agregar-tarea-apu',
+  },
+  // Cómputo
+  {
+    id: 'computo-sin-cambios',
+    category: 'computo',
+    question: 'Mandé el cómputo y no cambió nada. ¿Por qué?',
+    answer: 'Si el presupuesto ya tenía esas mismas cantidades, ObraFlow avisa «Sin cambios». Si la tarea está repetida en el presupuesto, muestra un aviso en ámbar y no la actualiza.',
+    articleId: 'computo-por-dimensiones',
+  },
+  {
+    id: 'descontar-vanos',
+    category: 'computo',
+    question: '¿Cómo descuento un vano en la planilla de medición?',
+    answer: 'Agregá una línea con las medidas del vano y marcala para que reste del total.',
+    articleId: 'planilla-medicion',
+  },
+  {
+    id: 'planilla-otra-compu',
+    category: 'computo',
+    question: 'No veo la planilla de medición en otra computadora. ¿Se perdió?',
+    answer: 'No. Por ahora la planilla se guarda en la computadora donde la cargaste; la cantidad del ítem sí está en tu cuenta. Pronto la planilla se va a ver desde cualquier dispositivo.',
+    articleId: 'planilla-medicion',
+  },
+  // Precios
+  {
+    id: 'precio-material-distinto',
+    category: 'precios',
+    question: '¿Por qué el precio de un material del cómputo no es el de mi catálogo?',
+    answer: 'El cómputo usa tu precio solo si el material de tu catálogo es el mismo recurso del Catálogo ObraFlow. Si lo cargaste a mano con otro nombre, se usa el precio de referencia. Para usar el tuyo, importá ese material del Catálogo ObraFlow y cambiale el precio.',
+    articleId: 'precios-computo',
+  },
+  {
+    id: 'de-donde-precios',
+    category: 'precios',
+    question: '¿De dónde salen los precios de referencia?',
+    answer: 'Del Catálogo ObraFlow, con precios de mercado relevados para el AMBA (octubre 2026). Son una referencia: para cotizar, conviene cargar los precios de tus proveedores en tu catálogo.',
+    articleId: 'catalogos',
+  },
+  {
+    id: 'presupuesto-viejo',
+    category: 'precios',
+    question: 'Tengo un presupuesto de hace meses. ¿Cómo lo actualizo?',
+    answer: 'Con **Actualizar presupuesto → Actualizar por índice**: elegís CAC, ICC INDEC, inflación, dólar o por componente, y ObraFlow aplica el coeficiente.',
+    articleId: 'actualizar-por-indice',
+  },
+  // Obra y reportes
+  {
+    id: 'reporte-cliente',
+    category: 'obra',
+    question: '¿Qué reporte le mando al cliente?',
+    answer: 'En **Reportes → Presupuesto**, el de **Para el cliente**: muestra los ítems y el precio sin el detalle de tu costo.',
+    articleId: 'reportes',
+  },
+  {
+    id: 'pedido-cotizacion',
+    category: 'obra',
+    question: '¿Cómo pido precio a los corralones?',
+    answer: 'En **Reportes → Materiales**, armá el **Pedido de cotización** por tipo de material, rubro o tarea, y mandale a cada proveedor la parte que le corresponde.',
+    articleId: 'reportes',
+  },
+  {
+    id: 'celular-presupuesto',
+    category: 'obra',
+    question: '¿Puedo presupuestar desde el celular?',
+    answer: 'Se puede consultar, pero el presupuesto todavía no está adaptado a pantallas chicas. Para armarlo, usá una computadora o una tablet.',
+    articleId: 'celular',
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Novedades (de la más nueva a la más vieja)
+// ---------------------------------------------------------------------------
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-11-09-landing-demo',
+    date: '2026-11-09',
+    tag: 'nuevo',
+    title: 'Probá ObraFlow sin registrarte',
+    body: 'En obraflow.net podés probar el presupuesto rápido sin crear una cuenta (pintura, cambio de piso, muro, vereda y terraza) y recorrer paso a paso la casa de 70 m² de ejemplo, de la medición al plan de trabajos.',
+  },
+  {
+    id: '2026-11-02-computo-paneles',
+    date: '2026-11-02',
+    tag: 'mejora',
+    title: 'Cómputo: elementos iguales y aberturas más a mano',
+    body: 'Los paneles de muros, pisos y hormigón armado iguales, y el de aberturas, quedan abiertos y con nombres más claros. El cómputo además reconoce los ítems de tu obra que vienen del mismo análisis de precio ObraFlow.',
+    articleId: 'computo-por-dimensiones',
+  },
+  {
+    id: '2026-11-02-computo-esquemas',
+    date: '2026-11-02',
+    tag: 'nuevo',
+    title: 'Cada tarea del cómputo con su esquema y sus condiciones',
+    body: 'Al elegir una tarea en el cómputo ves un esquema que se ajusta a tus medidas y tres líneas: cómo se mide, qué incluye y qué no incluye.',
+    articleId: 'computo-esquema-condiciones',
+  },
+  {
+    id: '2026-11-02-computo-precios',
+    date: '2026-11-02',
+    tag: 'nuevo',
+    title: 'Precios de mercado en el cómputo, y el tuyo si lo cargaste',
+    body: 'Cada material del cómputo toma el precio de referencia ObraFlow o el de tu empresa, y dice de dónde sale. Si falta un precio, te avisa en lugar de sumarlo en $0.',
+    articleId: 'precios-computo',
+  },
+  {
+    id: '2026-11-02-planilla-unidad',
+    date: '2026-11-02',
+    tag: 'mejora',
+    title: 'La planilla de medición pide solo lo que corresponde',
+    body: 'Las columnas de la planilla se adaptan a la unidad del ítem (en ml solo largo, en m² sin alto) y podés cargar líneas que descuentan, como los vanos.',
+    articleId: 'planilla-medicion',
+  },
+  {
+    id: '2026-11-02-cotizacion-grupos',
+    date: '2026-11-02',
+    tag: 'mejora',
+    title: 'Pedido de cotización por tipo de material, rubro o tarea',
+    body: 'Armá un pedido para cada proveedor con solo lo que vende.',
+    articleId: 'reportes',
+  },
+  {
+    id: '2026-11-01-salud',
+    date: '2026-11-01',
+    tag: 'nuevo',
+    title: 'ObraFlow revisa tu presupuesto antes que tu cliente',
+    body: 'Una franja arriba del presupuesto señala ítems sin precio, cantidades mal cargadas, precios que no cierran, tareas repetidas y tareas sin mano de obra. Un clic y te lleva a cada uno.',
+    articleId: 'salud-presupuesto',
+  },
+  {
+    id: '2026-11-01-obra-ejemplo',
+    date: '2026-11-01',
+    tag: 'nuevo',
+    title: 'Una obra completa para probar desde el primer minuto',
+    body: 'Las cuentas nuevas reciben una vivienda de 70 m² con cómputo, presupuesto de 162 tareas y análisis de costos. Recorrela, cambiá lo que quieras y reiniciala cuando quieras.',
+    articleId: 'obra-de-ejemplo',
+  },
+  {
+    id: '2026-11-01-medicion',
+    date: '2026-11-01',
+    tag: 'nuevo',
+    title: 'Medís una vez y el presupuesto se actualiza solo',
+    body: 'Cada ítem tiene su planilla de medición en un panel lateral. Cada cantidad dice si es manual, medida o calculada, y el cómputo actualiza los ítems existentes sin duplicarlos.',
+    articleId: 'etiquetas-cantidad',
+  },
+  {
+    id: '2026-11-01-encabezado',
+    date: '2026-11-01',
+    tag: 'mejora',
+    title: 'Todo el presupuesto en una pantalla',
+    body: 'El índice de rubros, la lista de ítems y los totales entran en una pantalla de notebook, con la fila de títulos fija al bajar.',
+    articleId: 'presupuestos-largos',
+  },
+  {
+    id: '2026-11-01-analisis',
+    date: '2026-11-01',
+    tag: 'corrección',
+    title: 'Análisis de costos con los mismos rubros y totales que el presupuesto',
+    body: 'El desglose de cada tarea suma exactamente lo mismo que el presupuesto y respeta el orden de los rubros.',
+    articleId: 'analisis-costos',
+  },
+  {
+    id: '2026-11-01-fichas',
+    date: '2026-11-01',
+    tag: 'nuevo',
+    title: 'Fichas técnicas de las tareas',
+    body: 'Las tareas del catálogo traen una ficha con esquema en corte, datos técnicos y notas de ejecución, al lado de su análisis de precio.',
+    articleId: 'ficha-tecnica',
+  },
+  {
+    id: '2026-11-01-celular',
+    date: '2026-11-01',
+    tag: 'mejora',
+    title: 'Mejor en el celular',
+    body: 'Menú compacto, tablas que se deslizan con el dedo y planificación con Gantt. El presupuesto en celular sigue en camino.',
+    articleId: 'celular',
+  },
+  {
+    id: '2026-10-31-reportes',
+    date: '2026-10-31',
+    tag: 'nuevo',
+    title: 'Reportes unificados',
+    body: 'Presupuesto para el cliente, técnico o interno, lista de compras, pedido de cotización, explosión de insumos y mano de obra, todo desde una sola pantalla.',
+    articleId: 'reportes',
+  },
+  {
+    id: '2026-10-31-durlock',
+    date: '2026-10-31',
+    tag: 'nuevo',
+    title: 'Sistemas en seco tipo Durlock',
+    body: 'Tabiques y cielorrasos en seco tipo Durlock en el catálogo y en el presupuesto rápido, con precios de referencia de sus insumos.',
+    articleId: 'presupuesto-rapido',
+  },
+  {
+    id: '2026-10-30-plan-automatico',
+    date: '2026-10-30',
+    tag: 'nuevo',
+    title: 'Plan de trabajos automático',
+    body: 'Generá el plan de trabajos a partir del presupuesto, con la duración de cada tarea según sus rendimientos.',
+    articleId: 'plan-de-trabajos',
+  },
+  {
+    id: '2026-10-30-panel-proyectos',
+    date: '2026-10-30',
+    tag: 'mejora',
+    title: 'Mis proyectos con portadas',
+    body: 'El panel de proyectos muestra cada obra con su portada y se puede ver de cuatro maneras.',
+  },
+  {
+    id: '2026-10-26-presupuesto-rapido',
+    date: '2026-10-26',
+    tag: 'nuevo',
+    title: 'Presupuesto rápido',
+    body: 'Elegís un rubro o una plantilla, cargás unas pocas medidas y se arma la lista de tareas con su análisis de precio.',
+    articleId: 'presupuesto-rapido',
+  },
+];
+
+/** Fecha de la novedad más reciente, para el aviso «Nuevo» de la barra lateral. */
+export const LATEST_CHANGELOG_DATE: string = CHANGELOG.reduce((max, e) => (e.date > max ? e.date : max), '');
