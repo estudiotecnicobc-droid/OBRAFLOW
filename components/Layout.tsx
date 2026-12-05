@@ -105,7 +105,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
     { id: 'company_labor', label: 'Personal y cuadrillas', icon: HardHat, roles: ['admin', 'project_manager'] },
     { id: 'admin_apu', label: 'Catálogo maestro', icon: BookOpen, roles: ['admin', 'project_manager'] },
     { id: 'admin_indices', label: 'Configuración', icon: SlidersHorizontal, roles: ['admin'] },
-    ...(isMasterAdmin ? [{ id: 'system_admin', label: 'Admin del Sistema', icon: ShieldCheck, roles: [] as Role[] }] : []),
+    ...(isMasterAdmin ? [{ id: 'system_admin', label: 'Administración', icon: ShieldCheck, roles: [] as Role[] }] : []),
   ] as NavItem[]).filter(i => i.id === 'system_admin' || can(i.roles));
 
   const helpItem: NavItem = { id: 'help', label: 'Ayuda', icon: LifeBuoy, roles: [] };

@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useERP } from '../context/ERPContext';
 import { useAuth } from '../context/AuthContext';
 import {
-  FolderPlus, HardHat, MapPin, User, LogOut, Search, LayoutGrid, Images, List, Columns3, Camera, Calendar, X, Home, LifeBuoy,
+  FolderPlus, HardHat, MapPin, User, LogOut, Search, LayoutGrid, Images, List, Columns3, Camera, Calendar, X, Home, LifeBuoy, ShieldCheck,
 } from 'lucide-react';
+import { ADMIN_PATH, openAdminPanel } from '../src/features/admin/adminRoute';
 import { Project, ProjectStatus } from '../types';
 import { ProjectWizard } from './ProjectWizard';
 import { DEMO_NAME, demoProjectData } from '../src/features/demo/demoHouse';
@@ -61,7 +62,7 @@ const Progress: React.FC<{ value: number | null }> = ({ value }) =>
 
 export const ProjectHub: React.FC = () => {
   const { projects, setActiveProject, createNewProject } = useERP();
-  const { user, logout, hasPermission, activeOrganizationId: orgId } = useAuth();
+  const { user, logout, hasPermission, activeOrganizationId: orgId, isMasterAdmin } = useAuth();
 
   const [showWizard, setShowWizard] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -207,6 +208,12 @@ export const ProjectHub: React.FC = () => {
           </div>
         </div>
         <div className="flex items-center gap-3 sm:gap-6">
+          {isMasterAdmin && (
+            <a href={ADMIN_PATH} onClick={e => { e.preventDefault(); openAdminPanel(); }}
+              className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-medium transition-colors border border-slate-700">
+              <ShieldCheck size={16} /> <span className="hidden sm:inline">Administración</span>
+            </a>
+          )}
           <button onClick={() => setShowHelp(true)}
             className="relative flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-medium transition-colors border border-slate-700">
             <LifeBuoy size={16} /> <span className="hidden sm:inline">Ayuda</span>
