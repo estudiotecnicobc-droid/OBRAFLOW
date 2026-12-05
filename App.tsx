@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { ERPProvider, useERP } from './context/ERPContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
@@ -22,7 +22,7 @@ import { QualityControl } from './components/QualityControl';
 import { ProjectHub } from './components/ProjectHub';
 import { DemoSeeder } from './components/DemoSeeder';
 import { APUBuilder } from './components/APUBuilder';
-import { AdminPanel } from './components/AdminPanel';
+import { isAdminPath, leaveAdminPanel, openAdminPanel } from './src/features/admin/adminRoute';
 import { UpdatePassword } from './components/UpdatePassword';
 import { InvitationAccept } from './components/InvitationAccept';
 import { BillingSuccess } from './src/features/billing/BillingSuccess';
@@ -30,6 +30,9 @@ import { Role } from './types';
 import { SaveProvider } from './context/SaveContext';
 import { ReportsHub } from './src/features/reports/ReportsHub';
 import { HelpCenter } from './src/features/help/HelpCenter';
+
+// Panel de administración: se descarga solo cuando un master_admin lo abre.
+const AdminConsole = lazy(() => import('./src/features/admin/AdminConsole'));
 
 // Route Protection Component (Middleware Simulation)
 const ProtectedRoute: React.FC<{ 
@@ -57,6 +60,29 @@ const AppContent = () => {
   const [openedLocked, setOpenedLocked] = useState<string[]>([]);
   const [loginMode, setLoginMode] = useState<'signin' | 'signup' | null>(null);
   const legalDoc = legalDocFromPath(window.location.pathname);
+  const [adminOpen, setAdminOpen] = useState(() => isAdminPath());
+
+  useEffect(() => {
+    const onPop = () => setAdminOpen(isAdminPath());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // /admin para quien no es master_admin: se comporta como el inicio, sin revelar que existe.
+  useEffect(() => {
+    if (adminOpen && !loading && user && !isMasterAdmin) {
+      window.history.replaceState({}, '', '/');
+      setAdminOpen(false);
+    }
+  }, [adminOpen, loading, user, isMasterAdmin]);
+
+  // Acceso desde el menú lateral (antes «Admin del Sistema»)
+  useEffect(() => {
+    if (activeTab === 'system_admin') {
+      setActiveTab('dashboard');
+      if (isMasterAdmin) openAdminPanel();
+    }
+  }, [activeTab, isMasterAdmin]);
 
   // Leer token de invitación de la URL al montar y limpiarla inmediatamente
   const [inviteToken, setInviteToken] = useState<string | null>(() => {
@@ -127,14 +153,18 @@ const AppContent = () => {
     return <BillingSuccess onDone={() => setBillSuccess(false)} />;
   }
 
+  // STATE 1.7: Panel de administración (obraflow.net/admin, solo master_admin, independiente de la obra)
+  if (adminOpen && isMasterAdmin) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-400 text-sm">Cargando administración…</div>}>
+        <AdminConsole onExit={leaveAdminPanel} />
+      </Suspense>
+    );
+  }
+
   // STATE 2: Authenticated but No Project Selected -> HUB
   if (!activeProjectId) {
       return <ProjectHub />;
-  }
-
-  // STATE 2.5: System Admin area (master_admin only, project-agnostic)
-  if (activeTab === 'system_admin') {
-    return <AdminPanel onBack={() => setActiveTab('dashboard')} />;
   }
 
   // STATE 3: Active Project (Main Layout)
@@ -194,10 +224,6 @@ const AppContent = () => {
         return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker']}><QualityControl /></ProtectedRoute>;
       case 'help':
         return <HelpCenter onNavigate={setActiveTab} />;
-      case 'system_admin':
-        return isMasterAdmin
-          ? <AdminPanel onBack={() => setActiveTab('dashboard')} />
-          : <ProtectedRoute allowedRoles={[]}>{null}</ProtectedRoute>;
       default: return <Dashboard />;
     }
   };
