@@ -51,6 +51,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tests de aislamiento entre empresas
         run: supabase/tests/rls/run.sh
+      - name: Protección de system_role y panel de administración
+        run: supabase/tests/admin/run.sh
 
   precios:
     name: Migraciones motor de precios

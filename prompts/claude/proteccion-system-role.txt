@@ -1,0 +1,1 @@
+Panel de administración, Prompt 0: cerrar la autopromoción a master_admin. Trigger que impide fijar o cambiar profiles.system_role desde anon/authenticated + grants por columna (solo full_name y default_organization_id). Tests en supabase/tests/admin (en CI). Migración sin aplicar: requiere backup, staging y OK de Gonzalo.
