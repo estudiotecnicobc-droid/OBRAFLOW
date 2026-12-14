@@ -752,6 +752,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-14-predecesora',
+    date: '2026-12-14',
+    tag: 'corrección',
+    title: 'Cambiar la predecesora ya no deja vínculos repetidos',
+    body: 'En Planificación, al elegir otra predecesora desde la columna «Precedencia» la anterior se reemplaza. Antes quedaban las dos y había que pasar primero por «Inicio». Si la nueva predecesora formaría un ciclo, se avisa y no se guarda.',
+  },
+  {
     id: '2026-11-09-landing-demo',
     date: '2026-11-09',
     tag: 'nuevo',
