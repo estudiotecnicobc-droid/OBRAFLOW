@@ -16,12 +16,13 @@ import { comparePlanVsReal } from '../services/planVsReal';
 import { APUBuilder } from './APUBuilder';
 import { ResizableSplitPane } from './ResizableSplitPane';
 import { AutoPlanModal } from './AutoPlanModal';
+import { setSinglePredecessor } from '../services/dependencyEdit';
 
 export const Planning: React.FC = () => {
   const {
     project, tasks, tasksMap, updateBudgetItem,
     createSnapshot, snapshots, measurementSheets,
-    addDependency, removeDependency
+    updateProjectSettings
   } = useERP();
 
   const { evm, itemCosts, scheduledItems, cpmItems, criticalPathStats } = useProjectSchedule();
@@ -471,19 +472,16 @@ export const Planning: React.FC = () => {
   };
 
   const handleSetPredecessor = (itemId: string, predId: string) => {
-      // Remove existing predecessors (Single select logic)
-      const existing = allDependencies.filter(d => d.toTaskId === itemId);
-      existing.forEach(d => removeDependency(d.id));
-      
-      if (predId) {
-          addDependency({
-              id: crypto.randomUUID(),
-              fromTaskId: predId,
-              toTaskId: itemId,
-              type: LinkType.FS,
-              lag: 0
-          });
+      // Una sola escritura con la lista final: llamar a removeDependency y addDependency
+      // en el mismo render dejaba la predecesora anterior duplicada.
+      const result = setSinglePredecessor(allDependencies, itemId, predId);
+      if (result.ok === false) {
+          alert(result.reason === 'cycle'
+              ? 'No se puede elegir esa predecesora porque generaría un ciclo.'
+              : 'Una tarea no puede ser predecesora de sí misma.');
+          return;
       }
+      updateProjectSettings({ dependencies: result.dependencies });
   };
 
   // --- TABLA DE PRESUPUESTO/PLANIFICACIÓN ---
