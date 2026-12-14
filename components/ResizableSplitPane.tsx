@@ -109,7 +109,7 @@ export const ResizableSplitPane: React.FC<ResizableSplitPaneProps> = ({
         aria-valuemax={maxLeftWidth}
         tabIndex={0}
         className={`
-          relative z-10 flex-shrink-0 cursor-col-resize bg-slate-200 hover:bg-blue-400 transition-colors
+          relative z-10 flex-shrink-0 cursor-col-resize touch-none bg-slate-200 hover:bg-blue-400 transition-colors
           focus:outline-none focus:bg-blue-500
           ${isDragging ? 'bg-blue-500' : ''}
         `}

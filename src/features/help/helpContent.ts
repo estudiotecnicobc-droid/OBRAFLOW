@@ -477,7 +477,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'p', text: 'Durante la obra, cargá el avance real para compararlo con lo planificado.' },
-      { type: 'tip', text: 'Si cambiás mucho el plan, podés guardar una línea base nueva con **Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
+      { type: 'tip', text: 'Para ver más Gantt, tocá el botón de **pantalla completa** (arriba a la derecha; se sale con Esc). Los colores, las capas, el cursor de fecha, el plan base y exportar están en **Opciones** (el ícono de controles), que se abre solo cuando lo necesitás.' },
+      { type: 'tip', text: 'Si cambiás mucho el plan, podés guardar una línea base nueva con **Opciones → Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
     ],
   },
   {
@@ -774,6 +775,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-14-gantt-compacto',
+    date: '2026-12-14',
+    tag: 'mejora',
+    title: 'Más lugar para el Gantt',
+    body: 'En Planificación, los datos de la obra entran en una sola línea, los controles en una sola barra y las opciones del Gantt se abren solo cuando las pedís. Hay un botón de pantalla completa para ver el cronograma de punta a punta. En el celular el Gantt se ve al lado de la lista de tareas, en escala semanal, y Editar y Generar plan están en Opciones.',
+    articleId: 'plan-de-trabajos',
+  },
   {
     id: '2026-12-14-avance-y-certificados',
     date: '2026-12-14',
