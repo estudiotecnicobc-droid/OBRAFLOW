@@ -5,6 +5,48 @@ import { useERP } from '../context/ERPContext';
 import { ProjectCertificate, ProjectCertificateItem } from '../types';
 import { calculateUnitPrice, addDays, calculateDuration } from '../services/calculationService';
 import { useProjectSchedule } from '../hooks/useProjectSchedule';
+import { useAuth } from '../context/AuthContext';
+import { usePlanningHistory, notifyPlanningHistoryChanged } from '../hooks/usePlanningHistory';
+import { useFixBaseline } from '../hooks/useFixBaseline';
+import { buildEvmCurve, todayInBuenosAires, CurveBaselineItem, CurveProgressEntry } from '../services/evmCurve';
+import { Certificate, planningHistoryService } from '../services/planningHistoryService';
+import { CertificateIssueDialog } from './planning/CertificateIssueDialog';
+
+/** Certificado para mostrar e imprimir (de Supabase o, en el modo anterior, del navegador). */
+interface CertView {
+  number: number;
+  periodLabel: string;
+  issuedAt: string;
+  status?: string;
+  lines: {
+    description: string; unit: string | null; quantity: number; unitPrice: number; totalAmount: number;
+    previousPercent: number | null; cumulativePercent: number; periodAmount: number; cumulativeAmount: number; isAdditional: boolean;
+  }[];
+  previousAmount: number;
+  cumulativeAmount: number;
+  periodAmount: number;
+  contractTotal: number;
+  additionalTotal: number;
+}
+
+const civil = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
+const CERT_STATUS: Record<string, string> = { issued: 'Emitido', approved: 'Aprobado', voided: 'Anulado' };
+
+const legacyToView = (cert: ProjectCertificate): CertView => ({
+  number: cert.number,
+  periodLabel: new Date(cert.period + '-02').toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }),
+  issuedAt: cert.date,
+  status: 'Guardado solo en este navegador',
+  lines: (cert.items ?? []).map((r: ProjectCertificateItem) => ({
+    description: r.description, unit: r.unit, quantity: r.quantity, unitPrice: r.unitPrice ?? 0, totalAmount: r.totalBudgeted ?? 0,
+    previousPercent: null, cumulativePercent: r.progressPercent, periodAmount: r.amountCertified ?? 0, cumulativeAmount: r.amountCertified ?? 0, isAdditional: false,
+  })),
+  previousAmount: cert.previouslyCertified ?? 0,
+  cumulativeAmount: cert.totalCertified ?? 0,
+  periodAmount: cert.thisPeriodAmount ?? 0,
+  contractTotal: cert.totalBudgeted ?? 0,
+  additionalTotal: 0,
+});
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Line, ComposedChart, ReferenceLine, ScatterChart, Scatter, ZAxis, Bar
 } from 'recharts';
@@ -22,12 +64,88 @@ export const ManagementPanel: React.FC = () => {
     projectCertificates, addProjectCertificate
   } = useERP();
 
-  const { evm: evmStats, itemCosts } = useProjectSchedule();
+  const { evm: evmStats, itemCosts, scheduledItems } = useProjectSchedule();
+  const { hasPermission } = useAuth();
+  const isAdmin = hasPermission(['admin']);
+  const canEdit = hasPermission(['admin', 'project_manager']);
+  const history = usePlanningHistory(project.id);
+  // Hasta saber si la base tiene las tablas nuevas se muestra el modo anterior.
+  const useDb = history.available && !history.loading;
+  const fixBaseline = useFixBaseline();
+  const [showIssueDialog, setShowIssueDialog] = useState(false);
+  const today = todayInBuenosAires();
+
+  // Curva PV/EV: con línea base fija y avance con fecha si están en Supabase; si no, contra el
+  // cronograma actual y con el avance vigente a hoy (sin historia).
+  const curve = useMemo(() => {
+    const workingDays = project.workingDays ?? [1, 2, 3, 4, 5];
+    const holidays = (project.nonWorkingDates ?? []).map(h => h.date);
+    if (useDb && history.activeBaseline) {
+      const items: CurveBaselineItem[] = history.activeItems.map(i => ({
+        sourceBudgetItemId: i.sourceBudgetItemId, totalCost: i.totalCost, startDate: i.startDate, endDate: i.endDate,
+      }));
+      const entries: CurveProgressEntry[] = history.entries;
+      return { ...buildEvmCurve({ items, entries, workingDays, holidays, today }), source: 'baseline' as const };
+    }
+    const items: CurveBaselineItem[] = scheduledItems.map(si => ({
+      sourceBudgetItemId: si.id, totalCost: itemCosts.find(c => c.id === si.id)?.totalCost || 0, startDate: si.start, endDate: si.end,
+    }));
+    const entries: CurveProgressEntry[] = itemCosts.filter(ic => ic.progress > 0).map(ic => ({
+      id: ic.id, budgetItemId: ic.id, measuredOn: today, recordedAt: today, cumulativePercent: ic.progress,
+    }));
+    return { ...buildEvmCurve({ items, entries, workingDays, holidays, today }), source: 'current' as const };
+  }, [useDb, history.activeBaseline, history.activeItems, history.entries, scheduledItems, itemCosts, project.workingDays, project.nonWorkingDates, today]);
+  const curveData = useMemo(() => curve.points.map(p => ({ name: p.label, date: p.date, PV: p.PV, EV: p.EV })), [curve]);
+  const spi = curve.summary.spi;
+
+  /** Precio vigente de los ítems que no están en la línea base, para certificarlos como adicionales. */
+  const additionalPrices = useMemo(() => {
+    const inBaseline = new Set(history.activeItems.map(i => i.sourceBudgetItemId));
+    return Object.fromEntries(itemCosts.filter(ic => !inBaseline.has(ic.id)).map(ic => [ic.id, Math.round(ic.unitCost * 10000) / 10000]));
+  }, [history.activeItems, itemCosts]);
+
+  const openDbCertificate = async (cert: Certificate) => {
+    try {
+      const lines = await planningHistoryService.listCertificateLines(cert.id);
+      setPreviewCert({
+        number: cert.number,
+        periodLabel: `${civil(cert.periodStart)} al ${civil(cert.periodEnd)}`,
+        issuedAt: cert.issuedAt,
+        status: CERT_STATUS[cert.status],
+        lines: lines.map(l => ({ ...l, previousPercent: l.previousPercent })),
+        previousAmount: cert.previousAmount,
+        cumulativeAmount: cert.cumulativeAmount,
+        periodAmount: cert.periodAmount,
+        contractTotal: cert.contractTotal,
+        additionalTotal: cert.additionalTotal,
+      });
+    } catch (e) {
+      alert(`No se pudo abrir el certificado: ${e instanceof Error ? e.message : e}`);
+    }
+  };
+
+  const handleApprove = async (cert: Certificate) => {
+    if (!confirm(`¿Aprobar el certificado N° ${cert.number}?`)) return;
+    try { await planningHistoryService.approveCertificate(cert.id); notifyPlanningHistoryChanged(project.id); }
+    catch (e) { alert(e instanceof Error ? e.message : String(e)); }
+  };
+
+  const handleVoid = async (cert: Certificate) => {
+    const reason = prompt(`Motivo para anular el certificado N° ${cert.number}:`);
+    if (!reason || !reason.trim()) return;
+    try { await planningHistoryService.voidCertificate(cert.id, reason.trim()); notifyPlanningHistoryChanged(project.id); }
+    catch (e) { alert(e instanceof Error ? e.message : String(e)); }
+  };
+
+  const handleFixBaseline = async () => {
+    try { await fixBaseline(`Línea base ${history.baselines.length + 1}`); }
+    catch (e) { alert(`No se pudo fijar la línea base: ${e instanceof Error ? e.message : e}`); }
+  };
   
   // --- States for Certificate ---
   // previewCert: certificado a mostrar en el modal (null = modal cerrado).
   // Siempre muestra un snapshot guardado; no hay "preview en vivo sin guardar".
-  const [previewCert, setPreviewCert] = useState<ProjectCertificate | null>(null);
+  const [previewCert, setPreviewCert] = useState<CertView | null>(null);
   const [certPeriod, setCertPeriod] = useState(new Date().toISOString().slice(0, 7)); // YYYY-MM
   const [certScale, setCertScale] = useState(1);
   const [companyLogo, setCompanyLogo] = useState<string | null>(null);
@@ -53,63 +171,6 @@ export const ManagementPanel: React.FC = () => {
       overtimePercent: 0 // Horas extra (mayor costo unitario, reduce tiempo)
   });
 
-  // --- 2. S-Curve Data Generation (Enhanced) ---
-  const sCurveData = useMemo(() => {
-    const startDate = new Date(project.startDate);
-    let maxDuration = 0;
-    
-    // Calc Duration
-    project.items.forEach(item => {
-        const task = tasks.find(t => t.id === item.taskId);
-        if(!task) return;
-        const dur = item.manualDuration || calculateDuration(item.quantity, task.dailyYield, item.crewsAssigned || 1);
-        const itemEndDay = (new Date(item.startDate || project.startDate).getTime() - startDate.getTime()) / (86400000) + dur;
-        if(itemEndDay > maxDuration) maxDuration = itemEndDay;
-    });
-    if (maxDuration === 0) maxDuration = 30;
-
-    const points = [];
-    const weeks = Math.ceil(maxDuration / 7) + 2; 
-    const totalBudget = evmStats.BAC; // Use calculated BAC
-
-    for (let w = 0; w <= weeks; w++) {
-        const currentDate = addDays(project.startDate, w * 7);
-        const dateObj = new Date(currentDate);
-        const isFuture = dateObj > new Date();
-
-        // 1. PV (Planned Value) Curve
-        let cumulativePlanned = 0;
-        if (w <= Math.ceil(maxDuration / 7)) {
-            const progress = Math.min(1, w / (maxDuration/7)); 
-            const easedProgress = progress * progress * (3 - 2 * progress);
-            cumulativePlanned = totalBudget * easedProgress;
-        } else {
-            cumulativePlanned = totalBudget;
-        }
-
-        // 2. AC (Actual Cost) & EV (Earned Value)
-        let cumulativeActual = null;
-        let cumulativeEarned = null;
-
-        if (!isFuture) {
-            // Distribute AC and EV roughly over time until today for visualization
-            const weeksPassed = Math.ceil((new Date().getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24 * 7));
-            const factor = Math.min(1, w / Math.max(1, weeksPassed));
-            
-            cumulativeActual = evmStats.AC * factor;
-            cumulativeEarned = evmStats.EV * factor;
-        }
-
-        points.push({
-            name: `Sem ${w}`,
-            date: currentDate,
-            PV: Math.round(cumulativePlanned),
-            AC: cumulativeActual ? Math.round(cumulativeActual) : null,
-            EV: cumulativeEarned ? Math.round(cumulativeEarned) : null,
-        });
-    }
-    return points;
-  }, [project, tasks, evmStats]);
 
   // --- ABC (PARETO) ANALYSIS ---
   const abcAnalysis = useMemo(() => {
@@ -340,7 +401,7 @@ export const ManagementPanel: React.FC = () => {
     };
 
     addProjectCertificate(cert);
-    setPreviewCert(cert);
+    setPreviewCert(legacyToView(cert));
   };
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -373,18 +434,13 @@ export const ManagementPanel: React.FC = () => {
   };
 
   // NEW: Interpretacion Semantica basada en PDF Page 10
+  // Solo plazo: sin costos reales cargados no se puede decir nada del costo (CPI).
   const getProjectSituation = () => {
-      const { CPI, SPI } = evmStats;
-      // Caso 1: Mayor Costo (CPI < 1), Mayor Avance (SPI > 1) -> Costoso pero Adelantado
-      if (CPI < 1 && SPI > 1) return "Sobre Presupuesto y Adelantado";
-      // Caso 2: Menor Costo (CPI > 1), Mayor Avance (SPI > 1) -> Eficiente y Adelantado (Ideal)
-      if (CPI > 1 && SPI > 1) return "Bajo Presupuesto y Adelantado (Excelente)";
-      // Caso 3: Mayor Costo (CPI < 1), Menor Avance (SPI < 1) -> Ineficiente y Atrasado (Critico)
-      if (CPI < 1 && SPI < 1) return "Sobre Presupuesto y Atrasado (Crítico)";
-      // Caso 4: Menor Costo (CPI > 1), Menor Avance (SPI < 1) -> Ahorro pero Lento
-      if (CPI > 1 && SPI < 1) return "Bajo Presupuesto y Atrasado";
-      
-      return "En Línea con lo Planificado";
+      if (spi == null) return 'Sin trabajo planificado a la fecha';
+      if (spi >= 1.02) return 'Adelantado respecto del plan';
+      if (spi >= 0.95) return 'En línea con lo planificado';
+      if (spi >= 0.85) return 'Atraso leve';
+      return 'Atrasado';
   };
 
   return (
@@ -413,6 +469,26 @@ export const ManagementPanel: React.FC = () => {
             </div>
          </div>
          <div className="flex items-center gap-3">
+            {useDb ? (
+              history.activeBaseline ? (
+                canEdit && (
+                  <button
+                     onClick={() => setShowIssueDialog(true)}
+                     className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg font-bold shadow-lg hover:bg-black transition-all"
+                  >
+                     <FileCheck size={18} /> Emitir Certificado
+                  </button>
+                )
+              ) : (
+                canEdit && (
+                  <button onClick={handleFixBaseline} className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg font-bold shadow-lg hover:bg-black transition-all"
+                     title="Para certificar y comparar contra el plan hace falta una línea base guardada">
+                     <Target size={18} /> Fijar línea base
+                  </button>
+                )
+              )
+            ) : (
+            <>
             <div className="flex flex-col items-end gap-1">
                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Período</label>
                <input
@@ -429,67 +505,62 @@ export const ManagementPanel: React.FC = () => {
             >
                <FileCheck size={18} /> Emitir Certificado
             </button>
+            </>
+            )}
          </div>
       </div>
 
-      {/* EVM INDICATORS ROW */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          
-          {/* CPI Card */}
-          <div className={`p-4 rounded-xl border flex flex-col justify-between ${getStatusColor(evmStats.CPI, 'CPI')}`}>
-              <div className="flex justify-between items-start">
-                  <div>
-                      <p className="text-xs font-bold uppercase opacity-70">Desempeño Costo (CPI)</p>
-                      <h3 className="text-3xl font-black mt-1">{evmStats.CPI.toFixed(2)}</h3>
-                  </div>
-                  <DollarSign size={24} className="opacity-50" />
-              </div>
-              <div className="mt-4 text-xs font-bold px-2 py-1 bg-white/50 rounded inline-block w-fit">
-                  {getStatusText(evmStats.CPI, 'CPI')}
-              </div>
+      {/* INDICADORES (solo plazo: CPI, CV y EAC necesitan costos reales cargados) */}
+      {useDb && !history.activeBaseline && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl p-4">
+              Esta obra no tiene una línea base guardada. La curva se compara contra el cronograma actual y el avance de hoy, sin historia.
+              {canEdit && ' Fijala para poder certificar y seguir el plan original.'}
           </div>
-
-          {/* SPI Card */}
-          <div className={`p-4 rounded-xl border flex flex-col justify-between ${getStatusColor(evmStats.SPI, 'SPI')}`}>
+      )}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* SPI */}
+          <div className={`p-4 rounded-xl border flex flex-col justify-between ${spi == null ? 'bg-slate-50 border-slate-200 text-slate-500' : getStatusColor(spi, 'SPI')}`}>
               <div className="flex justify-between items-start">
                   <div>
                       <p className="text-xs font-bold uppercase opacity-70">Desempeño Cronograma (SPI)</p>
-                      <h3 className="text-3xl font-black mt-1">{evmStats.SPI.toFixed(2)}</h3>
+                      <h3 className="text-3xl font-black mt-1">{spi == null ? '—' : spi.toFixed(2)}</h3>
                   </div>
                   <Clock size={24} className="opacity-50" />
               </div>
               <div className="mt-4 text-xs font-bold px-2 py-1 bg-white/50 rounded inline-block w-fit">
-                  {getStatusText(evmStats.SPI, 'SPI')}
+                  {spi == null ? 'Todavía no hay trabajo planificado' : getStatusText(spi, 'SPI')}
               </div>
           </div>
 
-          {/* Variances Card */}
+          {/* Avance físico vs planificado */}
           <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-center gap-3">
               <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Var. Costo (CV)</span>
-                  <span className={`font-mono font-bold ${evmStats.CV >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-                      {evmStats.CV >= 0 ? '+' : ''}${evmStats.CV.toLocaleString(undefined, {maximumFractionDigits: 0})}
-                  </span>
+                  <span className="text-xs font-bold text-slate-500 uppercase">Avance físico</span>
+                  <span className="font-mono font-bold text-emerald-700">{curve.summary.physicalPercent.toFixed(1)}%</span>
               </div>
               <div className="flex justify-between items-center">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Var. Cronograma (SV)</span>
-                  <span className={`font-mono font-bold ${evmStats.SV >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-                      {evmStats.SV >= 0 ? '+' : ''}${evmStats.SV.toLocaleString(undefined, {maximumFractionDigits: 0})}
-                  </span>
+                  <span className="text-xs font-bold text-slate-500 uppercase">Planificado a hoy</span>
+                  <span className="font-mono font-bold text-blue-700">{curve.summary.plannedPercent.toFixed(1)}%</span>
               </div>
           </div>
 
-          {/* Projections Card */}
+          {/* SV */}
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-center gap-2">
+              <span className="text-xs font-bold text-slate-500 uppercase">Var. Cronograma (SV)</span>
+              <span className={`text-2xl font-mono font-bold ${curve.summary.sv >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                  {curve.summary.sv >= 0 ? '+' : '−'}${Math.abs(curve.summary.sv).toLocaleString(undefined, {maximumFractionDigits: 0})}
+              </span>
+              <span className="text-[11px] text-slate-500">Trabajo ejecutado menos planificado, a costo presupuestado.</span>
+          </div>
+
+          {/* BAC y costos reales */}
           <div className="bg-slate-800 text-white p-4 rounded-xl shadow-sm flex flex-col justify-center gap-2 relative overflow-hidden">
               <div className="absolute -right-4 -top-4 opacity-10"><Target size={100} /></div>
               <div className="relative z-10">
-                  <p className="text-xs font-bold text-slate-400 uppercase">Estimado a Conclusión (EAC)</p>
-                  <p className="text-2xl font-mono font-bold text-blue-300">${evmStats.EAC.toLocaleString(undefined, {maximumFractionDigits: 0})}</p>
+                  <p className="text-xs font-bold text-slate-400 uppercase">Presupuesto {curve.source === 'baseline' ? 'de la línea base' : 'actual'} (BAC)</p>
+                  <p className="text-2xl font-mono font-bold text-blue-300">${curve.summary.bac.toLocaleString(undefined, {maximumFractionDigits: 0})}</p>
                   <div className="w-full h-px bg-slate-700 my-2"></div>
-                  <div className="flex justify-between text-xs">
-                      <span className="text-slate-400">Presupuesto (BAC)</span>
-                      <span className="font-mono text-slate-300">${evmStats.BAC.toLocaleString(undefined, {maximumFractionDigits: 0})}</span>
-                  </div>
+                  <p className="text-[11px] text-slate-300">Costo real, CPI y estimado a conclusión: disponibles cuando se carguen los gastos reales de la obra.</p>
               </div>
           </div>
       </div>
@@ -500,18 +571,17 @@ export const ManagementPanel: React.FC = () => {
           <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-slate-100">
               <div className="flex justify-between items-center mb-6">
                   <h3 className="font-bold text-slate-700 flex items-center gap-2">
-                      <Activity size={20} className="text-blue-500" /> Curva S: Análisis EVM
+                      <Activity size={20} className="text-blue-500" /> Curva S: planificado vs ejecutado
                   </h3>
                   <div className="flex gap-4 text-xs font-bold">
                       <div className="flex items-center gap-1"><div className="w-3 h-3 bg-blue-500 rounded-full"></div>Planificado (PV)</div>
                       <div className="flex items-center gap-1"><div className="w-3 h-3 bg-emerald-500 rounded-full"></div>Ganado (EV)</div>
-                      <div className="flex items-center gap-1"><div className="w-3 h-3 bg-red-500 rounded-full"></div>Real (AC)</div>
                   </div>
               </div>
               
               <div className="h-[400px]">
                   <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={sCurveData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                      <ComposedChart data={curveData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                           <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} />
                           <YAxis 
@@ -519,7 +589,8 @@ export const ManagementPanel: React.FC = () => {
                              tickFormatter={(value) => `$${value/1000}k`} 
                           />
                           <Tooltip 
-                             formatter={(value: number) => `$${value.toLocaleString()}`}
+                             formatter={(value: number) => value == null ? '—' : `$${value.toLocaleString()}`}
+                             labelFormatter={(label: string, payload: any[]) => payload?.[0]?.payload?.date ? `${label} · ${civil(payload[0].payload.date)}` : label}
                              labelStyle={{ color: '#64748b', fontWeight: 'bold' }}
                              contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                           />
@@ -533,8 +604,6 @@ export const ManagementPanel: React.FC = () => {
                           </defs>
                           {/* EV Line (Solid Green) */}
                           <Line type="monotone" dataKey="EV" stroke="#10b981" strokeWidth={3} dot={{r:3}} activeDot={{r:6}} />
-                          {/* AC Line (Solid Red) */}
-                          <Line type="monotone" dataKey="AC" stroke="#ef4444" strokeWidth={3} dot={{r:3}} activeDot={{r:6}} />
                       </ComposedChart>
                   </ResponsiveContainer>
               </div>
@@ -797,11 +866,61 @@ export const ManagementPanel: React.FC = () => {
           </div>
       </div>
 
+      {/* --- CERTIFICADOS (Supabase) --- */}
+      {useDb && history.certificates.length > 0 && (
+        <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
+          <h3 className="font-bold text-slate-700 mb-4 flex items-center gap-2">
+            <FileCheck size={18} className="text-blue-600" /> Certificados
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="text-xs uppercase text-slate-400 border-b border-slate-100">
+                <tr>
+                  <th className="pb-2 pr-4">N°</th>
+                  <th className="pb-2 pr-4">Período</th>
+                  <th className="pb-2 pr-4">Estado</th>
+                  <th className="pb-2 pr-4 text-right">Acumulado</th>
+                  <th className="pb-2 pr-4 text-right">Este período</th>
+                  <th className="pb-2"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {[...history.certificates].reverse().map(cert => {
+                  const isLastValid = cert.status !== 'voided' && !history.certificates.some(c => c.status !== 'voided' && c.number > cert.number);
+                  return (
+                    <tr key={cert.id} className={`hover:bg-slate-50 ${cert.status === 'voided' ? 'opacity-50' : ''}`}>
+                      <td className="py-2 pr-4 font-bold text-slate-800">N° {cert.number}</td>
+                      <td className="py-2 pr-4 font-mono text-slate-600">{civil(cert.periodStart)} – {civil(cert.periodEnd)}</td>
+                      <td className="py-2 pr-4 text-slate-600" title={cert.voidReason || undefined}>{CERT_STATUS[cert.status]}</td>
+                      <td className="py-2 pr-4 text-right font-mono font-bold text-slate-800">${cert.cumulativeAmount.toLocaleString()}</td>
+                      <td className={`py-2 pr-4 text-right font-mono ${cert.periodAmount >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                        {cert.periodAmount >= 0 ? '+' : '−'}${Math.abs(cert.periodAmount).toLocaleString()}
+                      </td>
+                      <td className="py-2 flex items-center gap-3">
+                        <button onClick={() => openDbCertificate(cert)} className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1">
+                          <FileText size={13} /> Ver
+                        </button>
+                        {isAdmin && cert.status === 'issued' && (
+                          <button onClick={() => handleApprove(cert)} className="text-xs font-bold text-emerald-700 hover:underline">Aprobar</button>
+                        )}
+                        {isAdmin && isLastValid && (
+                          <button onClick={() => handleVoid(cert)} className="text-xs font-bold text-red-600 hover:underline">Anular</button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* --- HISTORIAL DE CERTIFICADOS EMITIDOS --- */}
       {projectCertificates.length > 0 && (
         <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
           <h3 className="font-bold text-slate-700 mb-4 flex items-center gap-2">
-            <FileCheck size={18} className="text-blue-600" /> Certificados Emitidos
+            <FileCheck size={18} className="text-blue-600" /> {useDb ? 'Certificados guardados solo en este navegador' : 'Certificados Emitidos'}
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
@@ -829,7 +948,7 @@ export const ManagementPanel: React.FC = () => {
                     </td>
                     <td className="py-2">
                       <button
-                        onClick={() => setPreviewCert(cert)}
+                        onClick={() => setPreviewCert(legacyToView(cert))}
                         className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1"
                       >
                         <FileText size={13} /> Ver
@@ -841,6 +960,22 @@ export const ManagementPanel: React.FC = () => {
             </table>
           </div>
         </div>
+      )}
+
+      {showIssueDialog && (
+          <CertificateIssueDialog
+              projectId={project.id}
+              projectStart={project.startDate}
+              certificates={history.certificates}
+              additionalPrices={additionalPrices}
+              onClose={() => setShowIssueDialog(false)}
+              onIssued={async (id) => {
+                  setShowIssueDialog(false);
+                  const certs = await planningHistoryService.listCertificates(project.id).catch(() => []);
+                  const cert = certs.find(c => c.id === id);
+                  if (cert) openDbCertificate(cert);
+              }}
+          />
       )}
 
       {/* --- CERTIFICATE PREVIEW MODAL --- */}
@@ -896,8 +1031,9 @@ export const ManagementPanel: React.FC = () => {
                               <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Documento Oficial</div>
                               <h1 className="text-3xl font-black uppercase tracking-tight text-slate-900">Certificado de Obra N° {previewCert.number}</h1>
                               <div className="mt-2 text-sm font-medium">
-                                Período: {new Date(previewCert.period + '-02').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}
+                                Período: {previewCert.periodLabel}
                               </div>
+                              {previewCert.status && <div className="mt-1 text-xs font-bold uppercase text-slate-500">{previewCert.status}</div>}
                            </div>
                            {companyLogo ? (
                                <img src={companyLogo} alt="Logo" className="h-16 object-contain max-w-[200px]" />
@@ -925,7 +1061,7 @@ export const ManagementPanel: React.FC = () => {
                              </div>
                              <div className="flex justify-between border-b border-slate-200 pb-1">
                                  <span className="text-slate-500 font-medium">Fecha Emisión:</span>
-                                 <span className="font-bold text-slate-900">{new Date(previewCert.date).toLocaleDateString()}</span>
+                                 <span className="font-bold text-slate-900">{new Date(previewCert.issuedAt).toLocaleDateString('es-AR')}</span>
                              </div>
                         </div>
 
@@ -939,35 +1075,43 @@ export const ManagementPanel: React.FC = () => {
                                         <th className="p-2 border border-slate-300 text-right">Cant. Total</th>
                                         <th className="p-2 border border-slate-300 text-right">Precio Unit.</th>
                                         <th className="p-2 border border-slate-300 text-right">Monto Total</th>
-                                        <th className="p-2 border border-slate-300 text-center">% Avance</th>
-                                        <th className="p-2 border border-slate-300 text-right bg-slate-200 font-bold">A Certificar</th>
+                                        <th className="p-2 border border-slate-300 text-center">% Ant.</th>
+                                        <th className="p-2 border border-slate-300 text-center">% Acum.</th>
+                                        <th className="p-2 border border-slate-300 text-right">Este período</th>
+                                        <th className="p-2 border border-slate-300 text-right bg-slate-200 font-bold">Acumulado</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {(previewCert.items ?? []).map((row, i) => (
+                                    {previewCert.lines.map((row, i) => (
                                         <tr key={i} className="even:bg-slate-50">
-                                            <td className="p-2 border border-slate-300 font-medium">{row.description}</td>
+                                            <td className="p-2 border border-slate-300 font-medium">{row.description}{row.isAdditional && <span className="ml-1 text-[9px] font-bold uppercase text-amber-700">(adicional)</span>}</td>
                                             <td className="p-2 border border-slate-300 text-center">{row.unit}</td>
-                                            <td className="p-2 border border-slate-300 text-right">{row.quantity}</td>
-                                            <td className="p-2 border border-slate-300 text-right">${(row.unitPrice ?? 0).toLocaleString()}</td>
-                                            <td className="p-2 border border-slate-300 text-right">${(row.totalBudgeted ?? 0).toLocaleString()}</td>
-                                            <td className="p-2 border border-slate-300 text-center">{row.progressPercent}%</td>
-                                            <td className="p-2 border border-slate-300 text-right font-bold">${(row.amountCertified ?? 0).toLocaleString()}</td>
+                                            <td className="p-2 border border-slate-300 text-right">{row.quantity.toLocaleString()}</td>
+                                            <td className="p-2 border border-slate-300 text-right">${row.unitPrice.toLocaleString()}</td>
+                                            <td className="p-2 border border-slate-300 text-right">${row.totalAmount.toLocaleString()}</td>
+                                            <td className="p-2 border border-slate-300 text-center">{row.previousPercent == null ? '—' : `${row.previousPercent.toLocaleString()}%`}</td>
+                                            <td className="p-2 border border-slate-300 text-center">{row.cumulativePercent.toLocaleString()}%</td>
+                                            <td className="p-2 border border-slate-300 text-right">{row.periodAmount < 0 ? '−' : ''}${Math.abs(row.periodAmount).toLocaleString()}</td>
+                                            <td className="p-2 border border-slate-300 text-right font-bold">${row.cumulativeAmount.toLocaleString()}</td>
                                         </tr>
                                     ))}
                                 </tbody>
                                 <tfoot>
                                     <tr className="bg-slate-900 text-white font-bold">
-                                        <td colSpan={6} className="p-3 text-right uppercase tracking-wide">Total Certificado Acumulado</td>
-                                        <td className="p-3 text-right text-lg">${(previewCert.totalCertified ?? 0).toLocaleString()}</td>
+                                        <td colSpan={8} className="p-3 text-right uppercase tracking-wide">Total Certificado Acumulado</td>
+                                        <td className="p-3 text-right text-lg">${previewCert.cumulativeAmount.toLocaleString()}</td>
                                     </tr>
                                     <tr className="bg-emerald-50 font-bold text-emerald-800">
-                                        <td colSpan={6} className="p-2 text-right uppercase text-[10px]">Este Período</td>
-                                        <td className="p-2 text-right">+${(previewCert.thisPeriodAmount ?? 0).toLocaleString()}</td>
+                                        <td colSpan={8} className="p-2 text-right uppercase text-[10px]">Certificado anterior</td>
+                                        <td className="p-2 text-right">${previewCert.previousAmount.toLocaleString()}</td>
+                                    </tr>
+                                    <tr className="bg-emerald-50 font-bold text-emerald-800">
+                                        <td colSpan={8} className="p-2 text-right uppercase text-[10px]">Este Período</td>
+                                        <td className="p-2 text-right">{previewCert.periodAmount < 0 ? '−' : '+'}${Math.abs(previewCert.periodAmount).toLocaleString()}</td>
                                     </tr>
                                     <tr className="bg-slate-100 font-bold text-slate-600">
-                                        <td colSpan={6} className="p-2 text-right uppercase text-[10px]">Presupuesto Total (BAC)</td>
-                                        <td className="p-2 text-right">${(previewCert.totalBudgeted ?? 0).toLocaleString()}</td>
+                                        <td colSpan={8} className="p-2 text-right uppercase text-[10px]">Contrato{previewCert.additionalTotal > 0 ? ' + adicionales' : ''}</td>
+                                        <td className="p-2 text-right">${previewCert.contractTotal.toLocaleString()}{previewCert.additionalTotal > 0 ? ` + $${previewCert.additionalTotal.toLocaleString()}` : ''}</td>
                                     </tr>
                                 </tfoot>
                             </table>

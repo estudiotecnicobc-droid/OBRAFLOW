@@ -453,7 +453,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         type: 'ol',
         items: [
           'La obra pasa al estado **En obra**.',
-          'Se fija la **línea base** del cronograma con el presupuesto actual, para comparar después lo real contra lo previsto.',
+          'Se guarda la **línea base**: una foto fija de las fechas y los costos de cada tarea. No cambia aunque después modifiques el presupuesto o el cronograma, y contra ella se compara el avance y se certifica.',
           'Se habilita el módulo **Obra**: planificación, avance y control.',
         ],
       },
@@ -477,6 +477,29 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'p', text: 'Durante la obra, cargá el avance real para compararlo con lo planificado.' },
+      { type: 'tip', text: 'Si cambiás mucho el plan, podés guardar una línea base nueva con **Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
+    ],
+  },
+  {
+    id: 'avance-y-certificados',
+    section: 'obra',
+    title: 'Registrar el avance y emitir certificados',
+    summary: 'Medir con fecha, corregir y certificar por período.',
+    tab: 'management',
+    keywords: ['avance', 'medición', 'certificado', 'certificar', 'curva s', 'spi', 'control'],
+    blocks: [
+      {
+        type: 'ol',
+        items: [
+          'En **Planificación**, tocá el porcentaje de una tarea. Cargá la **fecha de medición** y lo ejecutado: en cantidad (por ejemplo, 35 m² de 100) o en porcentaje.',
+          'Cada medición queda en el **historial** de la tarea. Si te equivocaste, tocá **Corregir**: la medición original queda tachada y se guarda el motivo.',
+          'En **Avance y control** ves la curva de lo planificado contra lo ejecutado y el índice de cumplimiento del plazo (SPI).',
+          'Para certificar, tocá **Emitir certificado**, elegí el período y mirá la vista previa. Se certifica el avance medido hasta la fecha de cierre, a los precios de la línea base.',
+        ],
+      },
+      { type: 'p', text: 'Un certificado emitido no se modifica. Si después corregís una medición, la diferencia entra en el certificado siguiente (puede ser un importe negativo). Un administrador puede aprobarlo o anular el último.' },
+      { type: 'p', text: 'Las tareas que agregaste después de fijar la línea base se certifican como **adicionales**, a su precio actual.' },
+      { type: 'tip', text: 'El costo real, el CPI y el estimado a conclusión aparecen cuando se carguen los gastos reales de la obra. Mientras tanto no se muestran para no dar números que no salen de datos.' },
     ],
   },
   {
@@ -751,6 +774,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-14-avance-y-certificados',
+    date: '2026-12-14',
+    tag: 'nuevo',
+    title: 'Avance con fecha, línea base fija y certificados guardados',
+    body: 'Cada medición de avance queda con su fecha y su historial, y se puede corregir sin perder la original. La línea base es una foto fija que no cambia con el presupuesto. Los certificados se guardan en tu cuenta (ya no solo en el navegador), con período, anterior, acumulado y del período. La curva de control compara lo planificado con lo ejecutado de verdad.',
+    articleId: 'avance-y-certificados',
+  },
   {
     id: '2026-12-14-predecesora',
     date: '2026-12-14',
