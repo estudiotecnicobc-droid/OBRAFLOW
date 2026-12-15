@@ -7,7 +7,8 @@ import {
   Calendar, Clock, AlertCircle, ArrowDown, Calculator,
   ChevronsRight, Users, Check, Layout, List, PenTool,
   ZoomIn, ZoomOut, MoveRight, Download, Printer, FileText, ChevronLeft, ChevronRight, DollarSign, TrendingUp, Crosshair,
-  ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Flag, GitBranch, Activity, CalendarDays, Sparkles
+  ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Flag, GitBranch, Activity, CalendarDays, Sparkles,
+  Maximize2, Minimize2, SlidersHorizontal
 } from 'lucide-react';
 import { LinkType, ProjectDependency } from '../types';
 import { toLocalDate, diffDays } from '../services/calculationService';
@@ -16,6 +17,7 @@ import { comparePlanVsReal } from '../services/planVsReal';
 import { APUBuilder } from './APUBuilder';
 import { ResizableSplitPane } from './ResizableSplitPane';
 import { AutoPlanModal } from './AutoPlanModal';
+import { useIsMobile } from '../hooks/useMediaQuery';
 
 export const Planning: React.FC = () => {
   const {
@@ -46,9 +48,28 @@ export const Planning: React.FC = () => {
   const [showProgressLayer, setShowProgressLayer] = useState(true);
   const [showDependencies, setShowDependencies] = useState(true);
   const [showBaseline, setShowBaseline] = useState(true);
+  // Vista compacta: las opciones del Gantt se despliegan a pedido (se recuerda) y hay pantalla completa.
+  const [showOptions, setShowOptionsState] = useState<boolean>(() => {
+      try { return localStorage.getItem('obraflow_planning_options_open') === '1'; } catch { return false; }
+  });
+  const setShowOptions = (fn: (v: boolean) => boolean) => setShowOptionsState(v => {
+      const next = fn(v);
+      try { localStorage.setItem('obraflow_planning_options_open', next ? '1' : '0'); } catch { /* sin almacenamiento */ }
+      return next;
+  });
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+      if (!fullscreen) return;
+      const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFullscreen(false); };
+      window.addEventListener('keydown', onKey);
+      return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreen]);
 
   // Gantt Specific State
-  const [timeScale, setTimeScale] = useState<'day' | 'week' | 'month' | 'quarter' | 'project'>('day');
+  const isMobile = useIsMobile();
+  // En el celular la escala semanal muestra varias semanas en el ancho de la pantalla.
+  const [timeScale, setTimeScale] = useState<'day' | 'week' | 'month' | 'quarter' | 'project'>(
+      () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches ? 'week' : 'day'));
   const [ganttScale, setGanttScale] = useState(40); // Pixels per day
   const [controlSubView, setControlSubView] = useState<'table' | 'gantt'>('table');
   // scrollContainerRef: panel del Gantt (compartido entre el panel de Tabla y el de Control,
@@ -496,7 +517,7 @@ export const Planning: React.FC = () => {
       <table className="w-full text-left border-collapse">
           <thead className={`bg-slate-100 text-slate-500 uppercase text-[10px] font-bold ${showGanttPanel ? '' : 'sticky top-0 z-10'}`}>
               <tr style={showGanttPanel ? { height: HEADER_HEIGHT, whiteSpace: 'nowrap' } : undefined}>
-                  <th className="p-3 border-r border-slate-200 w-12 text-center">ID</th>
+                  <th className="hidden md:table-cell p-3 border-r border-slate-200 w-12 text-center">ID</th>
                   <th className="p-3 border-r border-slate-200 min-w-[200px]">Actividad</th>
                   <th className="p-3 border-r border-slate-200 w-24 text-center bg-blue-50/50">Cómputo</th>
                   <th className="p-3 border-r border-slate-200 w-24 text-center bg-orange-50/50">Frentes (Cuadrillas)</th>
@@ -517,7 +538,7 @@ export const Planning: React.FC = () => {
                   if (item.type === 'summary') {
                       return (
                           <tr key={item.id} style={rowStyle} className="bg-slate-100 font-bold text-slate-700">
-                              <td className="p-2 text-center text-slate-400"></td>
+                              <td className="hidden md:table-cell p-2 text-center text-slate-400"></td>
                               <td className="p-2 truncate" colSpan={5}>
                                   <button
                                       onClick={() => toggleSummary(item.id)}
@@ -549,7 +570,7 @@ export const Planning: React.FC = () => {
 
                   return (
                   <tr key={item.id} style={rowStyle} className={`hover:bg-slate-50 transition-colors group ${item.isCritical ? 'bg-red-50/30' : ''}`}>
-                      <td className="p-2 text-center text-slate-400 font-mono">{item.index}</td>
+                      <td className="hidden md:table-cell p-2 text-center text-slate-400 font-mono">{item.index}</td>
                       <td className="p-2 font-medium text-slate-700">
                           <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
@@ -1010,262 +1031,254 @@ export const Planning: React.FC = () => {
       </svg>
   );
 
-  return (
-    <div className="flex flex-col h-full space-y-6 animate-in fade-in duration-500">
-      
-      {/* Header */}
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
-         <div>
-            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-                <Calendar className="text-blue-600" /> Planificación de Obra
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">Motor de cálculo CPM (Ruta Crítica) basado en Rendimientos Maestros.</p>
-         </div>
-         
-      </div>
+  const fmtShortDate = (d: Date) => d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: '2-digit' });
+  const hasSchedule = criticalPathStats.totalDays > 0;
+  const showsGantt = (viewMode === 'table' && showGanttPanel) || (viewMode === 'control' && controlSubView === 'gantt');
+  const planVsRealChip = planVsReal
+      ? {
+          tone: planVsReal.status === 'ok' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : planVsReal.status === 'warning' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-red-50 border-red-200 text-red-800',
+          label: planVsReal.projectDelayDays > 0 ? `Atrasado ${planVsReal.projectDelayDays} d` : planVsReal.projectDelayDays < 0 ? `Adelantado ${-planVsReal.projectDelayDays} d` : 'En tiempo',
+          detail: `Fin de obra contra el plan base. ${planVsReal.late} atrasadas · ${planVsReal.early} adelantadas · ${planVsReal.onTime} en tiempo` +
+              (planVsReal.maxDelay ? ` · Mayor desfase: ${planVsReal.maxDelay.name} +${planVsReal.maxDelay.days} días` : ''),
+        }
+      : {
+          tone: 'bg-slate-50 border-slate-200 text-slate-600',
+          label: `${statusCounts.atrasada} atrasadas`,
+          detail: `Sin plan base elegido. Hoy: ${statusCounts.atrasada} atrasadas · ${statusCounts.en_curso} en curso · ${statusCounts.completada} completadas · ${statusCounts.no_iniciada} sin iniciar`,
+        };
+  const segBtn = (active: boolean) => `px-2 md:px-2.5 py-1 text-[11px] font-bold rounded-md transition-colors ${active ? 'bg-blue-100 text-blue-700' : 'text-slate-500 hover:bg-slate-100'}`;
+  const toolBtn = (active = false) => `flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${active ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}`;
 
-      {/* Cabecera de 4 tarjetas (C1): Inicio · Fin · Duración · Avance físico */}
-      {(() => {
-          const fmtDate = (d: Date) => d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: '2-digit' });
-          const fmtWeekday = (d: Date) => {
-              const w = d.toLocaleDateString('es-AR', { weekday: 'long' });
-              return w.charAt(0).toUpperCase() + w.slice(1);
-          };
-          const startD = toLocalDate(project.startDate);
-          const finishD = criticalPathStats.finishDate;
-          const hasSchedule = criticalPathStats.totalDays > 0;
-          const ringR = 20;
-          const ringC = 2 * Math.PI * ringR;
-          return (
-              <div className="bg-white rounded-xl shadow-sm border border-slate-100 grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-100">
-                  <div className="p-4">
-                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-600 uppercase"><CalendarDays size={12} /> Inicio</div>
-                      <div className="text-xl font-bold text-slate-800 mt-1">{fmtDate(startD)}</div>
-                      <div className="text-[11px] text-slate-400">{fmtWeekday(startD)}</div>
-                  </div>
-                  <div className="p-4">
-                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-blue-600 uppercase"><Clock size={12} /> Fin</div>
-                      <div className="text-xl font-bold text-slate-800 mt-1">{hasSchedule ? fmtDate(finishD) : '—'}</div>
-                      <div className="text-[11px] text-slate-400">{hasSchedule ? fmtWeekday(finishD) : 'Sin tareas programadas'}</div>
-                  </div>
-                  <div className="p-4">
-                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 uppercase"><Calendar size={12} /> Duración</div>
-                      <div className="text-xl font-bold text-slate-800 mt-1">{Math.ceil(naturalDays / 7)} sem</div>
-                      <div className="text-[11px] text-slate-400">{workingDaysCount} hábiles · {naturalDays} corridos</div>
-                  </div>
-                  <div className="p-4 flex items-center gap-3">
-                      <svg width="52" height="52" viewBox="0 0 52 52" className="flex-shrink-0">
-                          <circle cx="26" cy="26" r={ringR} fill="none" stroke="#e2e8f0" strokeWidth="6" />
-                          <circle
-                              cx="26" cy="26" r={ringR} fill="none" stroke="#f97316" strokeWidth="6" strokeLinecap="round"
-                              strokeDasharray={`${(ringC * physicalProgress) / 100} ${ringC}`}
-                              transform="rotate(-90 26 26)"
-                          />
-                      </svg>
-                      <div>
-                          <div className="text-[10px] font-bold text-slate-500 uppercase">Avance físico</div>
-                          <div className="text-xl font-bold text-slate-800">{physicalProgress}%</div>
-                      </div>
-                  </div>
-              </div>
-          );
-      })()}
+  return (
+    <div className={fullscreen
+        ? 'fixed inset-0 z-40 bg-slate-100 p-2 flex flex-col gap-2'
+        : 'flex flex-col h-full gap-3 animate-in fade-in duration-500'}>
+
+      {/* Cabecera compacta: título y datos de la obra en una sola línea (oculta en pantalla completa) */}
+      {!fullscreen && (
+          <div className="bg-white px-4 py-2.5 rounded-xl shadow-sm border border-slate-100 flex items-center gap-x-6 gap-y-1 flex-wrap print:hidden [@media(max-height:520px)]:hidden">
+              <h2 className="text-base font-bold text-slate-800 flex items-center gap-2 mr-auto">
+                  <Calendar size={18} className="text-blue-600" /> Planificación de Obra
+              </h2>
+              <span className="text-xs text-slate-500 flex items-center gap-1"><CalendarDays size={13} className="text-emerald-600" /> Inicio <b className="text-slate-800">{fmtShortDate(toLocalDate(project.startDate))}</b></span>
+              <span className="text-xs text-slate-500 flex items-center gap-1"><Clock size={13} className="text-blue-600" /> Fin <b className="text-slate-800">{hasSchedule ? fmtShortDate(criticalPathStats.finishDate) : '—'}</b></span>
+              <span className="hidden sm:inline text-xs text-slate-500" title={`${workingDaysCount} días hábiles · ${naturalDays} corridos`}>Duración <b className="text-slate-800">{Math.ceil(naturalDays / 7)} sem</b> <span className="text-slate-400">({workingDaysCount} háb.)</span></span>
+              <span className="text-xs text-slate-500 flex items-center gap-1.5">Avance
+                  <span className="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden inline-block"><span className="block h-full bg-orange-500" style={{ width: `${physicalProgress}%` }} /></span>
+                  <b className="text-slate-800">{physicalProgress}%</b>
+              </span>
+              <span className={`md:hidden flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] font-bold ${planVsRealChip.tone}`} title={planVsRealChip.detail}>
+                  <Activity size={12} /> {planVsRealChip.label}
+              </span>
+          </div>
+      )}
 
       {showAutoPlan && <AutoPlanModal onClose={() => setShowAutoPlan(false)} />}
 
       {/* Main Content */}
-      <div className="flex-1 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
-          
-          <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-slate-50 print:hidden flex-wrap gap-3">
-              <div className="flex gap-2">
-                  <button
-                    onClick={() => setViewMode('table')}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${viewMode === 'table' ? 'bg-white text-blue-600 shadow' : 'text-slate-500 hover:bg-slate-200'}`}
-                  >
-                      <List size={16} /> Tabla
-                  </button>
-                  <button
-                    onClick={() => setViewMode('control')}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${viewMode === 'control' ? 'bg-white text-blue-600 shadow' : 'text-slate-500 hover:bg-slate-200'}`}
-                  >
-                      <TrendingUp size={16} /> Seguimiento y Control
-                  </button>
-                  {viewMode === 'table' && (
-                      <button
-                          onClick={() => setShowGanttPanel(v => !v)}
-                          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors border ${showGanttPanel ? 'bg-blue-50 text-blue-600 border-blue-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'}`}
-                          title="El Gantt se abre al lado de la tabla, con el mismo scroll"
-                      >
-                          <Layout size={16} /> {showGanttPanel ? 'Ocultar Gantt' : 'Mostrar Gantt'}
-                      </button>
-                  )}
-                  {viewMode === 'table' && (
-                      <button
-                          onClick={() => setEditMode(v => !v)}
-                          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors border ${editMode ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'}`}
-                          title={editMode ? 'Volver a modo lectura' : 'Habilitar edición de cantidad, frentes, avance y precedencia'}
-                      >
-                          <PenTool size={16} /> {editMode ? 'Modo lectura' : 'Editar'}
-                      </button>
-                  )}
-                  {viewMode === 'table' && (
-                      <button
-                          onClick={() => setShowAutoPlan(true)}
-                          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors border bg-blue-600 text-white border-blue-600 hover:bg-blue-700"
-                          title="Arma el orden y las fechas de las tareas a partir del presupuesto"
-                      >
-                          <Sparkles size={16} /> Generar plan de trabajos
-                      </button>
-                  )}
+      <div className={`flex-1 min-h-0 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col ${fullscreen ? '' : isMobile ? 'min-h-[78dvh]' : 'min-h-[70vh]'} [@media(max-height:520px)]:min-h-[calc(100dvh-1.5rem)]`}>
+
+          {/* Barra única: vistas, acciones y controles del Gantt de uso diario */}
+          <div className="flex items-center gap-1.5 md:gap-2 px-2 md:px-3 py-2 border-b border-slate-200 bg-slate-50 print:hidden flex-wrap">
+              <div className="flex bg-white rounded-lg border border-slate-200 p-0.5">
+                  <button onClick={() => setViewMode('table')} className={segBtn(viewMode === 'table')} aria-label="Tabla" title="Tabla"><span className="flex items-center gap-1"><List size={14} /> <span className="hidden md:inline">Tabla</span></span></button>
+                  <button onClick={() => setViewMode('control')} className={segBtn(viewMode === 'control')} aria-label="Seguimiento" title="Seguimiento y control"><span className="flex items-center gap-1"><TrendingUp size={14} /> <span className="hidden md:inline">Seguimiento</span></span></button>
               </div>
 
+              {viewMode === 'table' && (
+                  <>
+                      <button onClick={() => setShowGanttPanel(v => !v)} className={toolBtn(showGanttPanel)} title="El Gantt se abre al lado de la tabla, con el mismo scroll" aria-label="Mostrar u ocultar Gantt">
+                          <Layout size={14} /> <span className="hidden md:inline">Gantt</span>
+                      </button>
+                      <button
+                          onClick={() => setEditMode(v => !v)}
+                          className={`hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${editMode ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}`}
+                          title={editMode ? 'Volver a modo lectura' : 'Habilitar edición de cantidad, frentes, avance y precedencia'}
+                      >
+                          <PenTool size={14} /> {editMode ? 'Lectura' : 'Editar'}
+                      </button>
+                      <button
+                          onClick={() => setShowAutoPlan(true)}
+                          className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border bg-blue-600 text-white border-blue-600 hover:bg-blue-700"
+                          title="Arma el orden y las fechas de las tareas a partir del presupuesto"
+                      >
+                          <Sparkles size={14} /> <span className="hidden 2xl:inline">Generar plan de trabajos</span><span className="2xl:hidden">Generar plan</span>
+                      </button>
+                  </>
+              )}
               {viewMode === 'control' && (
-                  <div className="flex bg-white rounded-lg border border-slate-200 p-1">
-                      <button onClick={() => setControlSubView('table')} className={`px-3 py-1 text-[10px] uppercase font-bold rounded transition-colors ${controlSubView === 'table' ? 'bg-blue-100 text-blue-700' : 'text-slate-500 hover:bg-slate-50'}`}>Tabla</button>
-                      <button onClick={() => setControlSubView('gantt')} className={`px-3 py-1 text-[10px] uppercase font-bold rounded transition-colors ${controlSubView === 'gantt' ? 'bg-blue-100 text-blue-700' : 'text-slate-500 hover:bg-slate-50'}`}>Gantt</button>
+                  <div className="flex bg-white rounded-lg border border-slate-200 p-0.5">
+                      <button onClick={() => setControlSubView('table')} className={segBtn(controlSubView === 'table')} aria-label="Tabla de control" title="Tabla de control">{isMobile ? <List size={14} /> : 'Tabla'}</button>
+                      <button onClick={() => setControlSubView('gantt')} className={segBtn(controlSubView === 'gantt')} aria-label="Gantt de control" title="Gantt de control">{isMobile ? <Layout size={14} /> : 'Gantt'}</button>
                   </div>
               )}
 
-          </div>
-
-          {((viewMode === 'table' && showGanttPanel) || (viewMode === 'control' && controlSubView === 'gantt')) && (() => {
-              const chip = (active: boolean) =>
-                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${active ? 'bg-white text-slate-700 border-slate-300 shadow-sm' : 'bg-white text-slate-400 border-slate-200 hover:text-slate-600'}`;
-              return (
-              <div className="px-4 py-3 border-b border-slate-200 bg-white space-y-2 print:hidden">
-                  {/* Fila 1: estructura, color, capas, cursor, hoy */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                      <button onClick={toggleCollapseAll} className={chip(true)} title={allCollapsed ? 'Expandir todas las partidas' : 'Colapsar todas las partidas'}>
-                          {allCollapsed ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />} {allCollapsed ? 'Expandir todo' : 'Colapsar todo'}
-                      </button>
-
-                      <div className="flex items-center gap-1 bg-white rounded-lg border border-slate-200 p-1">
-                          {(['status', 'category', 'critical'] as const).map(mode => (
-                              <button
-                                  key={mode}
-                                  onClick={() => setBarColorMode(mode)}
-                                  className={`px-3 py-1 text-xs font-bold rounded-md ${barColorMode === mode ? 'bg-orange-500 text-white' : 'text-slate-500 hover:bg-slate-50'}`}
-                                  title={mode === 'status' ? 'Color por estado (atrasada/en curso/completada)' : mode === 'category' ? 'Color por partida' : 'Rojo = ruta crítica, azul = resto'}
-                              >
-                                  {mode === 'status' ? 'Estado' : mode === 'category' ? 'Partida' : 'Ruta crítica'}
-                              </button>
-                          ))}
-                      </div>
-
-                      <button onClick={() => setShowProgressLayer(v => !v)} className={chip(showProgressLayer)} title="Mostrar el tramo de avance real dentro de cada barra">
-                          {showProgressLayer ? <Eye size={14} /> : <EyeOff size={14} />} Avance real
-                      </button>
-                      <button onClick={() => setShowDependencies(v => !v)} className={chip(showDependencies)} title="Mostrar las líneas de dependencia entre tareas">
-                          {showDependencies ? <Eye size={14} /> : <EyeOff size={14} />} Dependencias
-                      </button>
-
-                      <div className="flex items-center gap-1.5 bg-white rounded-lg border border-slate-200 px-2 py-1">
-                          <Crosshair size={14} className="text-violet-500" />
-                          <input
-                              type="date"
-                              value={cursorDate || ''}
-                              onChange={(e) => setCursorDate(e.target.value || null)}
-                              className="text-[11px] text-slate-600 outline-none w-28"
-                              title="Cursor de fecha: ¿cuánto debería estar hecho a esta fecha?"
-                          />
-                          {cursorDate && cursorStats && (
-                              <>
-                                  <span className="text-[11px] font-bold text-violet-600">{cursorStats.percent}% plan</span>
-                                  <button onClick={() => setCursorDate(null)} className="text-slate-300 hover:text-slate-500 text-xs leading-none" title="Apagar cursor">✕</button>
-                              </>
-                          )}
-                      </div>
-
-                      <button
-                          onClick={goToToday}
-                          disabled={todayLineX == null}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-200 rounded-lg text-xs font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                          title={todayLineX == null ? 'La obra todavía no arrancó' : 'Ir a la fecha de hoy'}
-                      >
-                          <CalendarDays size={14} /> Hoy
-                      </button>
-                  </div>
-
-                  {/* Fila 2: escala, zoom, plan base, exportar */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                      <div className="flex bg-white rounded-lg border border-slate-200 p-1">
+              {showsGantt && (
+                  <>
+                      <div className="w-px h-6 bg-slate-200 mx-1 hidden sm:block" />
+                      {isMobile ? (
+                          <select
+                              value={timeScale}
+                              onChange={(e) => setTimeScale(e.target.value as typeof timeScale)}
+                              className="text-xs font-bold text-blue-700 bg-white border border-slate-200 rounded-lg px-1.5 py-1.5"
+                              aria-label="Escala del Gantt"
+                          >
+                              <option value="day">Día</option>
+                              <option value="week">Sem.</option>
+                              <option value="month">Mes</option>
+                              <option value="quarter">Trim.</option>
+                              <option value="project">Todo</option>
+                          </select>
+                      ) : (
+                      <div className="flex bg-white rounded-lg border border-slate-200 p-0.5">
                           {(['day', 'week', 'month', 'quarter', 'project'] as const).map(mode => (
-                              <button
-                                  key={mode}
-                                  onClick={() => setTimeScale(mode)}
-                                  className={`px-3 py-1 text-[10px] uppercase font-bold rounded ${timeScale === mode ? 'bg-blue-100 text-blue-700' : 'text-slate-500 hover:bg-slate-50'}`}
-                              >
+                              <button key={mode} onClick={() => setTimeScale(mode)} className={segBtn(timeScale === mode)}>
                                   {mode === 'day' ? 'Día' : mode === 'week' ? 'Sem' : mode === 'month' ? 'Mes' : mode === 'quarter' ? 'Trim' : 'Todo'}
                               </button>
                           ))}
                       </div>
-
-                      <div className="flex items-center gap-1 bg-white rounded-lg p-1 border border-slate-200">
-                          <button onClick={() => setGanttScale(s => Math.max(1, s * 0.8))} className="p-1 hover:bg-slate-100 rounded text-slate-500" title="Alejar"><ZoomOut size={16}/></button>
-                          <button onClick={() => setGanttScale(s => Math.min(200, s * 1.2))} className="p-1 hover:bg-slate-100 rounded text-slate-500" title="Acercar"><ZoomIn size={16}/></button>
+                      )}
+                      <div className="hidden md:flex items-center bg-white rounded-lg p-0.5 border border-slate-200">
+                          <button onClick={() => setGanttScale(s => Math.max(1, s * 0.8))} className="p-1 hover:bg-slate-100 rounded text-slate-500" title="Alejar" aria-label="Alejar"><ZoomOut size={15}/></button>
+                          <button onClick={() => setGanttScale(s => Math.min(200, s * 1.2))} className="p-1 hover:bg-slate-100 rounded text-slate-500" title="Acercar" aria-label="Acercar"><ZoomIn size={15}/></button>
                       </div>
+                      <button
+                          onClick={goToToday}
+                          disabled={todayLineX == null}
+                          className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-200 rounded-lg text-xs font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          title={todayLineX == null ? 'La obra todavía no arrancó' : 'Ir a la fecha de hoy'}
+                          aria-label="Ir a hoy"
+                      >
+                          <CalendarDays size={14} /> <span className="hidden 2xl:inline">Hoy</span>
+                      </button>
+                  </>
+              )}
 
-                      {/* Plan base: elegir línea base, mostrar/ocultar, fijar una nueva */}
-                      <div className="flex items-center gap-1.5 bg-white rounded-lg border border-slate-200 px-2 py-1">
-                          <Flag size={14} className="text-slate-500" />
-                          <span className="text-xs font-bold text-slate-600">Plan base</span>
-                          <select
-                              value={selectedSnapshotId || ''}
-                              onChange={(e) => setSelectedSnapshotId(e.target.value || null)}
-                              className="text-[11px] text-slate-600 outline-none bg-transparent max-w-[160px]"
-                              title="Línea base contra la que se compara el cronograma"
-                          >
-                              <option value="">— ninguna —</option>
-                              {snapshots.map(s => (
-                                  <option key={s.id} value={s.id}>{s.name} · {new Date(s.date).toLocaleDateString()}</option>
-                              ))}
-                          </select>
-                          {selectedSnapshotId && (
-                              <button onClick={() => setShowBaseline(v => !v)} className="text-slate-400 hover:text-slate-600" title={showBaseline ? 'Ocultar plan base en el Gantt' : 'Mostrar plan base en el Gantt'}>
-                                  {showBaseline ? <Eye size={14} /> : <EyeOff size={14} />}
-                              </button>
-                          )}
-                          <button
-                              onClick={handleSnapshot}
-                              className="ml-1 px-2 py-0.5 bg-slate-900 text-white hover:bg-black rounded text-[10px] font-bold"
-                              title="Guardar el estado actual como nueva línea base"
-                          >
-                              Fijar
+              <div className="flex items-center gap-1.5 md:gap-2 ml-auto">
+                  {showsGantt && (
+                      <span className={`hidden md:flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-bold whitespace-nowrap ${planVsRealChip.tone}`} title={planVsRealChip.detail}>
+                          <Activity size={13} /> {planVsRealChip.label}
+                      </span>
+                  )}
+                  {(showsGantt || isMobile) && (
+                      <button onClick={() => setShowOptions(v => !v)} className={toolBtn(showOptions)} aria-expanded={showOptions} aria-label="Opciones del Gantt" title="Opciones: colores, capas, cursor de fecha, plan base y exportar">
+                          <SlidersHorizontal size={14} /> <span className="hidden 2xl:inline">Opciones</span>
+                      </button>
+                  )}
+                  <button
+                      onClick={() => setFullscreen(v => !v)}
+                      className={toolBtn(fullscreen)}
+                      title={fullscreen ? 'Salir de pantalla completa (Esc)' : 'Ver en pantalla completa'}
+                      aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+                  >
+                      {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                  </button>
+              </div>
+          </div>
+
+          {/* Opciones del Gantt: se despliegan solo cuando se piden */}
+          {(showsGantt || isMobile) && showOptions && (() => {
+              const chip = (active: boolean) =>
+                  `flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${active ? 'bg-white text-slate-700 border-slate-300 shadow-sm' : 'bg-white text-slate-400 border-slate-200 hover:text-slate-600'}`;
+              return (
+              <div className="px-3 py-2 border-b border-slate-200 bg-white flex items-center gap-2 flex-wrap print:hidden">
+                  {isMobile && viewMode === 'table' && (
+                      <>
+                          <button onClick={() => setEditMode(v => !v)} className={chip(editMode)}>
+                              <PenTool size={14} /> {editMode ? 'Modo lectura' : 'Editar'}
                           </button>
-                      </div>
-
-                      <div className="flex items-center gap-2 ml-auto">
-                          <button onClick={handleExportProject} className="p-2 bg-white border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-200 rounded-lg transition-colors" title="Exportar a MS Project (XML)">
-                              <Download size={16} />
+                          <button onClick={() => setShowAutoPlan(true)} className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border bg-blue-600 text-white border-blue-600">
+                              <Sparkles size={14} /> Generar plan de trabajos
                           </button>
-                          <button onClick={handlePrint} className="p-2 bg-white border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-200 rounded-lg transition-colors" title="Imprimir / PDF">
-                              <Printer size={16} />
-                          </button>
-                      </div>
-                  </div>
-
-                  {/* Banda "Plan vs Real" */}
-                  {planVsReal ? (
-                      <div className={`flex items-center gap-3 flex-wrap px-3 py-2 rounded-lg border text-xs ${planVsReal.status === 'ok' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : planVsReal.status === 'warning' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-red-50 border-red-200 text-red-900'}`}>
-                          <span className="flex items-center gap-1.5 font-bold"><Activity size={14} /> Plan vs Real</span>
-                          <span>
-                              Fin de obra:{' '}
-                              <b>{planVsReal.projectDelayDays > 0 ? `atrasado ${planVsReal.projectDelayDays} días` : planVsReal.projectDelayDays < 0 ? `adelantado ${-planVsReal.projectDelayDays} días` : 'en tiempo'}</b>
-                          </span>
-                          <span className="opacity-70">{planVsReal.late} atrasadas · {planVsReal.early} adelantadas · {planVsReal.onTime} en tiempo</span>
-                          {planVsReal.maxDelay && (
-                              <span className="opacity-70">Mayor desfase: <b>{planVsReal.maxDelay.name}</b> +{planVsReal.maxDelay.days} días</span>
-                          )}
-                      </div>
-                  ) : (
-                      <div className="flex items-center gap-3 flex-wrap px-3 py-2 rounded-lg border bg-slate-50 border-slate-200 text-xs text-slate-600">
-                          <span className="flex items-center gap-1.5 font-bold"><Activity size={14} /> Plan vs Real</span>
-                          <span>Fijá o elegí una línea base para comparar el plan contra lo real.</span>
-                          <span className="opacity-70">
-                              Hoy: {statusCounts.atrasada} atrasadas · {statusCounts.en_curso} en curso · {statusCounts.completada} completadas · {statusCounts.no_iniciada} sin iniciar
-                          </span>
+                      </>
+                  )}
+                  {showsGantt && <>
+                  {isMobile && (
+                      <div className="flex items-center bg-white rounded-lg p-0.5 border border-slate-200">
+                          <button onClick={() => setGanttScale(s => Math.max(1, s * 0.8))} className="p-1 hover:bg-slate-100 rounded text-slate-500" aria-label="Alejar"><ZoomOut size={15}/></button>
+                          <button onClick={() => setGanttScale(s => Math.min(200, s * 1.2))} className="p-1 hover:bg-slate-100 rounded text-slate-500" aria-label="Acercar"><ZoomIn size={15}/></button>
                       </div>
                   )}
+                  <button onClick={toggleCollapseAll} className={chip(true)} title={allCollapsed ? 'Expandir todas las partidas' : 'Colapsar todas las partidas'}>
+                      {allCollapsed ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />} {allCollapsed ? 'Expandir todo' : 'Colapsar todo'}
+                  </button>
+
+                  <div className="flex items-center gap-0.5 bg-white rounded-lg border border-slate-200 p-0.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase px-1.5">Color</span>
+                      {(['status', 'category', 'critical'] as const).map(mode => (
+                          <button
+                              key={mode}
+                              onClick={() => setBarColorMode(mode)}
+                              className={`px-2.5 py-1 text-xs font-bold rounded-md ${barColorMode === mode ? 'bg-orange-500 text-white' : 'text-slate-500 hover:bg-slate-50'}`}
+                              title={mode === 'status' ? 'Color por estado (atrasada/en curso/completada)' : mode === 'category' ? 'Color por partida' : 'Rojo = ruta crítica, azul = resto'}
+                          >
+                              {mode === 'status' ? 'Estado' : mode === 'category' ? 'Partida' : 'Ruta crítica'}
+                          </button>
+                      ))}
+                  </div>
+
+                  <button onClick={() => setShowProgressLayer(v => !v)} className={chip(showProgressLayer)} title="Mostrar el tramo de avance real dentro de cada barra">
+                      {showProgressLayer ? <Eye size={14} /> : <EyeOff size={14} />} Avance real
+                  </button>
+                  <button onClick={() => setShowDependencies(v => !v)} className={chip(showDependencies)} title="Mostrar las líneas de dependencia entre tareas">
+                      {showDependencies ? <Eye size={14} /> : <EyeOff size={14} />} Dependencias
+                  </button>
+
+                  <div className="flex items-center gap-1.5 bg-white rounded-lg border border-slate-200 px-2 py-1">
+                      <Crosshair size={14} className="text-violet-500" />
+                      <input
+                          type="date"
+                          value={cursorDate || ''}
+                          onChange={(e) => setCursorDate(e.target.value || null)}
+                          className="text-[11px] text-slate-600 outline-none w-28"
+                          title="Cursor de fecha: ¿cuánto debería estar hecho a esta fecha?"
+                      />
+                      {cursorDate && cursorStats && (
+                          <>
+                              <span className="text-[11px] font-bold text-violet-600">{cursorStats.percent}% plan</span>
+                              <button onClick={() => setCursorDate(null)} className="text-slate-300 hover:text-slate-500 text-xs leading-none" title="Apagar cursor">✕</button>
+                          </>
+                      )}
+                  </div>
+
+                  {/* Plan base: elegir línea base, mostrar/ocultar, fijar una nueva */}
+                  <div className="flex items-center gap-1.5 bg-white rounded-lg border border-slate-200 px-2 py-1">
+                      <Flag size={14} className="text-slate-500" />
+                      <span className="text-xs font-bold text-slate-600">Plan base</span>
+                      <select
+                          value={selectedSnapshotId || ''}
+                          onChange={(e) => setSelectedSnapshotId(e.target.value || null)}
+                          className="text-[11px] text-slate-600 outline-none bg-transparent max-w-[160px]"
+                          title="Línea base contra la que se compara el cronograma"
+                      >
+                          <option value="">— ninguna —</option>
+                          {snapshots.map(s => (
+                              <option key={s.id} value={s.id}>{s.name} · {new Date(s.date).toLocaleDateString()}</option>
+                          ))}
+                      </select>
+                      {selectedSnapshotId && (
+                          <button onClick={() => setShowBaseline(v => !v)} className="text-slate-400 hover:text-slate-600" title={showBaseline ? 'Ocultar plan base en el Gantt' : 'Mostrar plan base en el Gantt'}>
+                              {showBaseline ? <Eye size={14} /> : <EyeOff size={14} />}
+                          </button>
+                      )}
+                      <button
+                          onClick={handleSnapshot}
+                          className="ml-1 px-2 py-0.5 bg-slate-900 text-white hover:bg-black rounded text-[10px] font-bold"
+                          title="Guardar el estado actual como nueva línea base"
+                      >
+                          Fijar
+                      </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 ml-auto">
+                      <button onClick={handleExportProject} className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-200 rounded-lg transition-colors" title="Exportar a MS Project (XML)" aria-label="Exportar a MS Project">
+                          <Download size={15} />
+                      </button>
+                      <button onClick={handlePrint} className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-200 rounded-lg transition-colors" title="Imprimir / PDF" aria-label="Imprimir">
+                          <Printer size={15} />
+                      </button>
+                  </div>
+                  </>}
               </div>
               );
           })()}
@@ -1279,8 +1292,10 @@ export const Planning: React.FC = () => {
           {viewMode === 'table' && showGanttPanel && (
               <div className="flex-1 flex overflow-hidden">
                   <ResizableSplitPane
-                      storageKey="planning-table-gantt"
-                      initialLeftWidth={760}
+                      storageKey={isMobile ? 'planning-table-gantt-m' : 'planning-table-gantt-v2'}
+                      initialLeftWidth={isMobile ? 150 : 480}
+                      minLeftWidth={isMobile ? 110 : 200}
+                      splitterWidth={isMobile ? 12 : 4}
                       left={
                           <div className="h-full overflow-auto" ref={tableScrollRef} onScroll={handleTableScroll}>
                               {renderBudgetTable()}
@@ -1300,16 +1315,18 @@ export const Planning: React.FC = () => {
               // --- GANTT: lista simplificada + SVG, con el mismo ROW_HEIGHT que renderBudgetTable ---
               <div className="flex-1 flex overflow-hidden">
                       <ResizableSplitPane
-                          storageKey="planning-gantt-sidebar"
-                          initialLeftWidth={450}
+                          storageKey={isMobile ? 'planning-gantt-sidebar-m' : 'planning-gantt-sidebar'}
+                          initialLeftWidth={isMobile ? 150 : 450}
+                          minLeftWidth={isMobile ? 110 : 200}
+                          splitterWidth={isMobile ? 12 : 4}
                           left={
                               <div className="h-full bg-white overflow-y-auto flex flex-col print:hidden" ref={sidebarRef} onScroll={handleSidebarScroll}>
                           <div style={{ height: HEADER_HEIGHT }} className="bg-slate-100 border-b border-slate-200 flex items-center px-4 text-[11px] font-bold text-slate-600 uppercase sticky top-0 z-10 tracking-wide">
-                              <div className="w-10 text-center border-r border-slate-200/50 mr-2">ID</div>
+                              <div className="hidden md:block w-10 text-center border-r border-slate-200/50 mr-2">ID</div>
                               <div className="flex-1 px-2 border-r border-slate-200/50 mr-2">Tarea</div>
-                              <div className="w-16 text-center border-r border-slate-200/50 mr-2">Dur.</div>
-                              <div className="w-20 text-center border-r border-slate-200/50 mr-2">Inicio</div>
-                              <div className="w-20 text-center">Fin</div>
+                              <div className="hidden md:block w-16 text-center border-r border-slate-200/50 mr-2">Dur.</div>
+                              <div className="hidden md:block w-20 text-center border-r border-slate-200/50 mr-2">Inicio</div>
+                              <div className="hidden md:block w-20 text-center">Fin</div>
                           </div>
                           {ganttItems.map((item, idx) => (
                               <div
@@ -1318,7 +1335,7 @@ export const Planning: React.FC = () => {
                                   className={`flex items-center px-4 border-b border-slate-100 hover:bg-slate-50 text-xs group cursor-pointer transition-colors ${item.type === 'summary' ? 'bg-slate-50 font-bold text-slate-800' : 'text-slate-600'} ${item.isCritical && item.type !== 'summary' ? 'bg-red-50/20' : ''}`}
                                   onClick={() => item.type !== 'summary' && setEditingItemId(item.id)}
                               >
-                                  <div className="w-10 text-center text-slate-400 font-mono text-[10px] border-r border-slate-100 mr-2">{item.index || ''}</div>
+                                  <div className="hidden md:block w-10 text-center text-slate-400 font-mono text-[10px] border-r border-slate-100 mr-2">{item.index || ''}</div>
                                   <div className="flex-1 truncate font-medium px-2 flex items-center gap-2 border-r border-slate-100 mr-2" title={item.taskName}>
                                       {item.isCritical && item.type !== 'summary' && <div className="w-1.5 h-1.5 rounded-full bg-red-500 flex-shrink-0 shadow-sm" title="Ruta Crítica"></div>}
                                       {item.type === 'summary' ? (
@@ -1327,13 +1344,13 @@ export const Planning: React.FC = () => {
                                           <span className="truncate pl-1">{item.taskName}</span>
                                       )}
                                   </div>
-                                  <div className="w-16 text-center text-slate-500 font-mono text-[11px] border-r border-slate-100 mr-2">
+                                  <div className="hidden md:block w-16 text-center text-slate-500 font-mono text-[11px] border-r border-slate-100 mr-2">
                                       {item.type === 'summary' || item.hasYield ? `${item.duration}d` : (
                                           <span className="text-amber-600" title="Sin rendimiento cargado">s/r</span>
                                       )}
                                   </div>
-                                  <div className="w-20 text-center text-slate-500 text-[10px] font-mono border-r border-slate-100 mr-2">{toLocalDate(item.start).toLocaleDateString()}</div>
-                                  <div className="w-20 text-center text-slate-500 text-[10px] font-mono">{toLocalDate(item.end).toLocaleDateString()}</div>
+                                  <div className="hidden md:block w-20 text-center text-slate-500 text-[10px] font-mono border-r border-slate-100 mr-2">{toLocalDate(item.start).toLocaleDateString()}</div>
+                                  <div className="hidden md:block w-20 text-center text-slate-500 text-[10px] font-mono">{toLocalDate(item.end).toLocaleDateString()}</div>
                               </div>
                           ))}
 
@@ -1527,7 +1544,7 @@ export const Planning: React.FC = () => {
               </div>
           )}
           
-          <div className="bg-slate-50 px-3 py-2 border-t border-slate-200 flex justify-between items-center text-[10px] text-slate-500">
+          <div className="hidden md:flex [@media(max-height:520px)]:hidden bg-slate-50 px-3 py-2 border-t border-slate-200 justify-between items-center text-[10px] text-slate-500">
               <div className="flex gap-4">
                   <div className="flex items-center gap-1.5">
                       <div className="w-2 h-2 bg-red-500 rounded-full"></div>
