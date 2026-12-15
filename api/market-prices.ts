@@ -66,7 +66,13 @@ export default async function handler(req: any, res: any) {
     return;
   }
 
-  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body ?? {});
+  let body: any;
+  try {
+    body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body ?? {});
+  } catch {
+    res.status(400).json({ error: 'Pedido inválido' });
+    return;
+  }
   const query = String(body.query ?? '').trim().slice(0, MAX_QUERY);
   const candidates: Candidate[] = (Array.isArray(body.candidates) ? body.candidates : [])
     .slice(0, MAX_CANDIDATES)
@@ -90,6 +96,7 @@ export default async function handler(req: any, res: any) {
     });
     res.status(200).json({ text: response.text ?? '' });
   } catch (err: any) {
-    res.status(502).json({ error: String(err?.message ?? 'Error del servicio de IA') });
+    console.error('market-prices', err);
+    res.status(502).json({ error: 'El servicio de IA no respondió. Probá de nuevo en unos minutos.' });
   }
 }
