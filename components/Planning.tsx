@@ -8,7 +8,7 @@ import {
   ChevronsRight, Users, Check, Layout, List, PenTool,
   ZoomIn, ZoomOut, MoveRight, Download, Printer, FileText, ChevronLeft, ChevronRight, DollarSign, TrendingUp, Crosshair,
   ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Flag, GitBranch, Activity, CalendarDays, Sparkles,
-  Maximize2, Minimize2, SlidersHorizontal
+  Maximize2, Minimize2, SlidersHorizontal, ListTree
 } from 'lucide-react';
 import { LinkType, ProjectDependency } from '../types';
 import { toLocalDate, diffDays } from '../services/calculationService';
@@ -18,6 +18,10 @@ import { APUBuilder } from './APUBuilder';
 import { ResizableSplitPane } from './ResizableSplitPane';
 import { AutoPlanModal } from './AutoPlanModal';
 import { useIsMobile } from '../hooks/useMediaQuery';
+import { useAuth } from '../context/AuthContext';
+import { useProjectPlan } from '../hooks/useProjectPlan';
+import { PlanTasks, buildPlanItems } from './PlanTasks';
+import { officialRubro } from '../src/features/budgets/rubroMap';
 
 export const Planning: React.FC = () => {
   const {
@@ -27,11 +31,29 @@ export const Planning: React.FC = () => {
   } = useERP();
 
   const { evm, itemCosts, scheduledItems, cpmItems, criticalPathStats } = useProjectSchedule();
+  const { hasPermission } = useAuth();
+
+  // Plan de tareas (capa separada de los ítems). Si la base no tiene la
+  // migración, planState.status = 'unavailable' y la pestaña no aparece.
+  const planItems = useMemo(() => buildPlanItems(
+    project.items,
+    tasksMap,
+    new Map(itemCosts.map(c => [c.id, c.totalCost])),
+    officialRubro,
+  ), [project.items, tasksMap, itemCosts]);
+  const planSources = useMemo(() => planItems.filter(i => i.scheduled).map(i => i.source), [planItems]);
+  const planItemIds = useMemo(() => planItems.map(i => i.id), [planItems]);
+  const planDependencies = useMemo(
+    () => resolveDependencies(project.dependencies, project.items.map(i => ({ id: i.id, legacyDependencies: i.dependencies }))),
+    [project.dependencies, project.items],
+  );
+  const planState = useProjectPlan(project.id, planSources, planItemIds, planDependencies);
+  const tasksViewAvailable = planState.status === 'ready' || planState.status === 'error';
 
   // --- UI STATE ---
   // El Gantt dejó de ser una pestaña aparte (Etapa B): ahora es un panel que se abre al
   // lado de la tabla de Planificación, con scroll vertical compartido.
-  const [viewMode, setViewMode] = useState<'table' | 'control'>('table');
+  const [viewMode, setViewMode] = useState<'table' | 'control' | 'tasks'>('table');
   const [showGanttPanel, setShowGanttPanel] = useState(true);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(null);
@@ -1082,6 +1104,9 @@ export const Planning: React.FC = () => {
           <div className="flex items-center gap-1.5 md:gap-2 px-2 md:px-3 py-2 border-b border-slate-200 bg-slate-50 print:hidden flex-wrap">
               <div className="flex bg-white rounded-lg border border-slate-200 p-0.5">
                   <button onClick={() => setViewMode('table')} className={segBtn(viewMode === 'table')} aria-label="Tabla" title="Tabla"><span className="flex items-center gap-1"><List size={14} /> <span className="hidden md:inline">Tabla</span></span></button>
+                  {tasksViewAvailable && (
+                      <button onClick={() => setViewMode('tasks')} className={segBtn(viewMode === 'tasks')} aria-label="Tareas" title="Tareas del plan: desdoblar, juntar, esperas, hitos e ítems fuera del plan"><span className="flex items-center gap-1"><ListTree size={14} /> <span className="hidden md:inline">Tareas</span></span></button>
+                  )}
                   <button onClick={() => setViewMode('control')} className={segBtn(viewMode === 'control')} aria-label="Seguimiento" title="Seguimiento y control"><span className="flex items-center gap-1"><TrendingUp size={14} /> <span className="hidden md:inline">Seguimiento</span></span></button>
               </div>
 
@@ -1160,7 +1185,7 @@ export const Planning: React.FC = () => {
                           <Activity size={13} /> {planVsRealChip.label}
                       </span>
                   )}
-                  {(showsGantt || isMobile) && (
+                  {(showsGantt || (isMobile && viewMode !== 'tasks')) && (
                       <button onClick={() => setShowOptions(v => !v)} className={toolBtn(showOptions)} aria-expanded={showOptions} aria-label="Opciones del Gantt" title="Opciones: colores, capas, cursor de fecha, plan base y exportar">
                           <SlidersHorizontal size={14} /> <span className="hidden 2xl:inline">Opciones</span>
                       </button>
@@ -1177,7 +1202,7 @@ export const Planning: React.FC = () => {
           </div>
 
           {/* Opciones del Gantt: se despliegan solo cuando se piden */}
-          {(showsGantt || isMobile) && showOptions && (() => {
+          {(showsGantt || (isMobile && viewMode !== 'tasks')) && showOptions && (() => {
               const chip = (active: boolean) =>
                   `flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${active ? 'bg-white text-slate-700 border-slate-300 shadow-sm' : 'bg-white text-slate-400 border-slate-200 hover:text-slate-600'}`;
               return (
@@ -1282,6 +1307,26 @@ export const Planning: React.FC = () => {
               </div>
               );
           })()}
+
+          {viewMode === 'tasks' && (
+              <div className="flex-1 overflow-y-auto bg-slate-50">
+                  {planState.status === 'error' ? (
+                      <div className="p-4 text-xs text-red-700">
+                          No se pudo cargar el plan de tareas: {planState.error}.{' '}
+                          <button onClick={planState.reload} className="underline font-bold">Reintentar</button>
+                      </div>
+                  ) : (
+                      <PlanTasks
+                          planState={planState}
+                          items={planItems}
+                          startDate={project.startDate}
+                          workingDays={project.workingDays || [1, 2, 3, 4, 5]}
+                          holidays={project.nonWorkingDates || []}
+                          canEdit={hasPermission(['admin', 'project_manager'])}
+                      />
+                  )}
+              </div>
+          )}
 
           {viewMode === 'table' && !showGanttPanel && (
               <div className="flex-1 overflow-auto">

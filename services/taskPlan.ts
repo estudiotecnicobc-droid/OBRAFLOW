@@ -32,6 +32,27 @@ export interface PlanSourceItem {
 
 const WEIGHT_TOLERANCE = 0.01;
 
+/** Tarea 1:1 de un ítem: su duración, cuadrillas, rendimiento e inicio. */
+export function taskFromSourceItem(item: PlanSourceItem, id: string, sortOrder: number): PlanTask {
+  const hasYield = !!item.dailyYield && item.dailyYield > 0;
+  const manual = !!item.manualDuration && item.manualDuration > 0;
+  return {
+    id,
+    name: item.name,
+    kind: 'work',
+    rubro: item.rubro,
+    sortOrder,
+    durationMode: manual || !hasYield ? 'manual' : 'yield',
+    durationDays: manual ? Math.round(item.manualDuration!) : hasYield ? undefined : 1,
+    calendar: 'working',
+    workQuantity: item.quantity,
+    workUnit: item.unit,
+    dailyYield: hasYield ? item.dailyYield : undefined,
+    crews: Math.max(1, Math.round(item.crewsAssigned || 1)),
+    startNotBefore: item.startDate,
+  };
+}
+
 /**
  * Plan inicial: una tarea por ítem, con la duración, las cuadrillas, el inicio
  * y los vínculos que el ítem ya tiene. Reproduce el cronograma actual.
@@ -45,25 +66,9 @@ export function planFromBudget(
 ): ProjectPlan {
   const taskIdByItem = new Map<string, string>();
   const tasks: PlanTask[] = items.map((item, index) => {
-    const id = newId();
-    taskIdByItem.set(item.id, id);
-    const hasYield = !!item.dailyYield && item.dailyYield > 0;
-    const manual = !!item.manualDuration && item.manualDuration > 0;
-    return {
-      id,
-      name: item.name,
-      kind: 'work',
-      rubro: item.rubro,
-      sortOrder: index + 1,
-      durationMode: manual || !hasYield ? 'manual' : 'yield',
-      durationDays: manual ? Math.round(item.manualDuration!) : hasYield ? undefined : 1,
-      calendar: 'working',
-      workQuantity: item.quantity,
-      workUnit: item.unit,
-      dailyYield: hasYield ? item.dailyYield : undefined,
-      crews: Math.max(1, Math.round(item.crewsAssigned || 1)),
-      startNotBefore: item.startDate,
-    };
+    const task = taskFromSourceItem(item, newId(), index + 1);
+    taskIdByItem.set(item.id, task.id);
+    return task;
   });
 
   const seen = new Set<string>();
@@ -92,7 +97,7 @@ export function planFromBudget(
   };
 }
 
-function planDependencyToProject(dep: PlanDependency): ProjectDependency {
+export function planDependencyToProject(dep: PlanDependency): ProjectDependency {
   return {
     id: `${dep.predecessorId}-${dep.successorId}`,
     fromTaskId: dep.predecessorId,

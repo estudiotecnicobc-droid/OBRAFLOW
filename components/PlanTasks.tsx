@@ -1,0 +1,462 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Hammer, Hourglass, Flag, Scissors, Combine, Undo2, Ban, Trash2, Plus, Save, RotateCcw,
+  AlertTriangle, Info, CheckCircle2, Loader2, Pencil, ChevronDown,
+} from 'lucide-react';
+import { Holiday, PlanTask, PlanTaskKind } from '../types';
+import {
+  itemPlanStatus, planCostTotals, PlanSourceItem, schedulePlan, taskCosts, validatePlan,
+} from '../services/taskPlan';
+import {
+  addLooseTask, excludeItem, joinTasks, planItem, rejoinItem, removeTask, setPredecessor,
+  splitTask, successorsOf, updateTask,
+} from '../services/taskPlanEdit';
+import { toLocalDate } from '../services/calculationService';
+import { newPlanId, UseProjectPlan } from '../hooks/useProjectPlan';
+import { PlanSplitDialog } from './PlanSplitDialog';
+import { PlanLooseTaskDialog } from './PlanLooseTaskDialog';
+import { PlanJoinDialog } from './PlanJoinDialog';
+
+/** Ítem del presupuesto como lo necesita la vista de tareas. */
+export interface PlanItemInfo {
+  id: string;
+  name: string;
+  unit?: string;
+  cost: number;
+  /** Tiene tarea del APU: entra al plan automático, igual que hoy entra al cronograma. */
+  scheduled: boolean;
+  source: PlanSourceItem;
+}
+
+interface Props {
+  planState: UseProjectPlan;
+  items: PlanItemInfo[];
+  startDate: string;
+  workingDays: number[];
+  holidays: Holiday[];
+  canEdit: boolean;
+}
+
+const money = (n: number) => `$ ${Math.round(n).toLocaleString('es-AR')}`;
+const shortDate = (s: string) => toLocalDate(s).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
+const pct = (n: number) => `${Math.round(n * 100) / 100} %`;
+const KIND_ICON: Record<PlanTaskKind, React.ReactNode> = {
+  work: <Hammer size={14} className="text-blue-600" />,
+  wait: <Hourglass size={14} className="text-amber-600" />,
+  milestone: <Flag size={14} className="text-violet-600" />,
+};
+const smallBtn = 'flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded-md border border-slate-200 text-slate-600 bg-white hover:bg-slate-50';
+
+export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workingDays, holidays, canEdit }) => {
+  const { plan, apply } = planState;
+  const [filter, setFilter] = useState<'tasks' | 'pending' | 'excluded'>('tasks');
+  const [joinMode, setJoinMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [splitting, setSplitting] = useState<PlanTask | null>(null);
+  const [adding, setAdding] = useState<PlanTaskKind | null>(null);
+  const [joining, setJoining] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const itemsById = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
+  const itemIds = useMemo(() => items.map(i => i.id), [items]);
+  const costs = useMemo(() => new Map(items.map(i => [i.id, i.cost])), [items]);
+
+  const derived = useMemo(() => {
+    if (!plan) return null;
+    const schedule = schedulePlan(plan, startDate, workingDays, holidays);
+    const byTask = new Map<string, { itemId: string; weight: number }[]>();
+    const tasksByItem = new Map<string, string[]>();
+    plan.allocations.forEach(a => {
+      byTask.set(a.taskId, [...(byTask.get(a.taskId) ?? []), { itemId: a.budgetItemId, weight: a.costWeight }]);
+      tasksByItem.set(a.budgetItemId, [...(tasksByItem.get(a.budgetItemId) ?? []), a.taskId]);
+    });
+    const predecessor = new Map<string, string>();
+    plan.dependencies.forEach(d => { if (!predecessor.has(d.successorId)) predecessor.set(d.successorId, d.predecessorId); });
+    const incoming = new Map<string, number>();
+    plan.dependencies.forEach(d => incoming.set(d.successorId, (incoming.get(d.successorId) ?? 0) + 1));
+    return {
+      schedule,
+      byTask,
+      tasksByItem,
+      predecessor,
+      incoming,
+      taskCost: taskCosts(plan, costs),
+      totals: planCostTotals(plan, costs),
+      status: itemPlanStatus(plan, itemIds),
+      issues: validatePlan(plan, itemIds),
+      end: [...schedule.values()].reduce((max, s) => (s.end > max ? s.end : max), startDate),
+    };
+  }, [plan, startDate, workingDays, holidays, costs, itemIds]);
+
+  if (!plan || !derived) return null;
+
+  const run = (op: Parameters<typeof apply>[0]) => {
+    const message = apply(op);
+    setActionError(message);
+    return message;
+  };
+  const taskName = (id: string) => plan.tasks.find(t => t.id === id)?.name ?? '';
+  const exclusionReason = new Map(plan.exclusions.map(e => [e.budgetItemId, e.reason]));
+
+  const toggleSelected = (id: string) => setSelected(s => {
+    const next = new Set(s);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const selectedTasks = plan.tasks.filter(t => selected.has(t.id));
+
+  let lastRubro: string | undefined;
+
+  return (
+    <div className="p-3 md:p-4 space-y-3 max-w-5xl mx-auto">
+      {/* Estado del plan y guardado */}
+      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row md:items-center gap-3">
+        <div className="flex-1 min-w-0">
+          <h2 className="text-sm font-bold text-slate-800">Tareas del plan</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {plan.tasks.length} tareas · fin estimado {shortDate(derived.end)}
+            {' · '}
+            {planState.generated && !planState.dirty ? 'armado automáticamente, sin guardar'
+              : planState.dirty ? <span className="text-amber-700 font-bold">cambios sin guardar</span>
+              : <span className="text-emerald-700">guardado</span>}
+          </p>
+        </div>
+        {canEdit && (
+          <div className="flex gap-2">
+            {planState.dirty && (
+              <button onClick={() => { planState.discard(); setActionError(null); }} disabled={planState.saving} className={smallBtn}>
+                <RotateCcw size={13} /> Descartar
+              </button>
+            )}
+            {(planState.dirty || planState.generated) && (
+              <button
+                onClick={() => planState.save()}
+                disabled={planState.saving || derived.issues.length > 0}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-40"
+              >
+                {planState.saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Guardar plan
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {planState.generated && !planState.dirty && (
+        <div className="flex gap-2 text-xs text-blue-800 bg-blue-50 border border-blue-100 rounded-xl p-3">
+          <Info size={15} className="shrink-0 mt-0.5" />
+          <p>Se armó una tarea por cada ítem, con los vínculos y duraciones que ya tenía: las fechas son las mismas de la tabla. Desdoblá, juntá o sacá ítems del plan y guardalo cuando esté listo.</p>
+        </div>
+      )}
+      {planState.notice && (
+        <div className="flex gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-xl p-3">
+          <Info size={15} className="shrink-0 mt-0.5" /><p>{planState.notice}</p>
+        </div>
+      )}
+      {planState.conflict && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-red-800 bg-red-50 border border-red-100 rounded-xl p-3">
+          <AlertTriangle size={15} className="shrink-0" />
+          <p className="flex-1">Otra persona guardó el plan mientras lo editabas. Volvé a cargarlo para ver su versión (tus cambios sin guardar se pierden).</p>
+          <button onClick={planState.reload} className={smallBtn}>Volver a cargar</button>
+        </div>
+      )}
+      {(planState.error && !planState.conflict) || actionError || derived.issues.length > 0 ? (
+        <ul className="text-xs text-red-700 bg-red-50 border border-red-100 rounded-xl p-3 space-y-0.5">
+          {[...new Set([actionError, planState.conflict ? null : planState.error, ...derived.issues.map(i => i.message)].filter(Boolean))]
+            .slice(0, 5).map(m => <li key={m!}>• {m}</li>)}
+        </ul>
+      ) : null}
+
+      {/* Tres totales */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+        {[
+          { label: 'Presupuestado', value: derived.totals.budgeted, tone: 'text-slate-800' },
+          { label: 'En el plan', value: derived.totals.inPlan, tone: 'text-emerald-700' },
+          { label: 'Sin tiempo (fuera del plan)', value: derived.totals.notDistributed, tone: 'text-slate-600' },
+          { label: 'Pendiente de planificar', value: derived.totals.pending, tone: derived.totals.pending > 0 ? 'text-amber-700' : 'text-slate-600' },
+        ].map(t => (
+          <div key={t.label} className="bg-white border border-slate-200 rounded-xl px-3 py-2">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 leading-tight">{t.label}</p>
+            <p className={`text-sm font-bold tabular-nums mt-0.5 ${t.tone}`}>{money(t.value)}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Filtro y acciones */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex bg-white border border-slate-200 rounded-lg p-0.5">
+          {([
+            ['tasks', `Tareas (${plan.tasks.length})`],
+            ['pending', `Pendientes (${derived.status.pending.length})`],
+            ['excluded', `Fuera del plan (${derived.status.excluded.length})`],
+          ] as const).map(([key, label]) => (
+            <button key={key} onClick={() => setFilter(key)} className={`px-2.5 py-1 text-[11px] font-bold rounded-md ${filter === key ? 'bg-blue-100 text-blue-700' : 'text-slate-500 hover:bg-slate-100'}`}>{label}</button>
+          ))}
+        </div>
+        {canEdit && filter === 'tasks' && !joinMode && (
+          <div className="flex flex-wrap gap-2 md:ml-auto">
+            <button onClick={() => setAdding('wait')} className={smallBtn}><Plus size={12} /> Espera</button>
+            <button onClick={() => setAdding('milestone')} className={smallBtn}><Plus size={12} /> Hito</button>
+            <button onClick={() => setAdding('work')} className={smallBtn}><Plus size={12} /> Tarea sin costo</button>
+            <button onClick={() => { setJoinMode(true); setSelected(new Set()); }} className={smallBtn}><Combine size={12} /> Juntar</button>
+          </div>
+        )}
+      </div>
+
+      {joinMode && (
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 text-xs bg-blue-50 border border-blue-200 rounded-xl p-2.5">
+          <span className="flex-1 text-blue-800 font-bold">Elegí las tareas de ejecución a juntar · {selected.size} elegidas</span>
+          <button onClick={() => { setJoinMode(false); setSelected(new Set()); }} className={smallBtn}>Cancelar</button>
+          <button disabled={selected.size < 2} onClick={() => setJoining(true)} className="px-2.5 py-1 text-[11px] font-bold text-white bg-blue-600 rounded-md disabled:opacity-40">Juntar</button>
+        </div>
+      )}
+
+      {/* Lista de tareas */}
+      {filter === 'tasks' && (
+        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+          {plan.tasks.length === 0 && <p className="p-4 text-xs text-slate-500">El plan no tiene tareas.</p>}
+          {plan.tasks.map(task => {
+            const s = derived.schedule.get(task.id);
+            const own = derived.byTask.get(task.id) ?? [];
+            const soleItem = own.length === 1 ? own[0].itemId : null;
+            const soleItemSplit = soleItem ? (derived.tasksByItem.get(soleItem)?.length ?? 0) > 1 : false;
+            const pred = derived.predecessor.get(task.id);
+            const multiplePreds = (derived.incoming.get(task.id) ?? 0) > 1;
+            const blocked = successorsOf(plan, task.id);
+            const header = task.rubro && task.rubro !== lastRubro ? task.rubro : null;
+            lastRubro = task.rubro ?? lastRubro;
+            const durationLabel = task.kind === 'milestone' ? 'hito'
+              : `${s?.duration ?? task.durationDays ?? 0} d${task.calendar === 'calendar' ? ' corridos' : ''}`;
+            return (
+              <React.Fragment key={task.id}>
+                {header && <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 bg-slate-50/60">{header}</div>}
+                <div className={`px-3 py-2 ${joinMode && selected.has(task.id) ? 'bg-blue-50' : open === task.id ? 'bg-slate-50' : ''}`}>
+                  <div
+                    className={`flex items-start gap-2 ${canEdit ? 'cursor-pointer' : ''}`}
+                    onClick={() => {
+                      if (renaming === task.id) return;
+                      if (joinMode) { if (task.kind === 'work') toggleSelected(task.id); return; }
+                      if (canEdit) setOpen(o => (o === task.id ? null : task.id));
+                    }}
+                  >
+                    {joinMode && (
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        disabled={task.kind !== 'work'}
+                        checked={selected.has(task.id)}
+                        onChange={() => toggleSelected(task.id)}
+                        onClick={e => e.stopPropagation()}
+                        aria-label={`Elegir ${task.name}`}
+                      />
+                    )}
+                    <span className="mt-0.5 shrink-0" title={task.kind === 'work' ? 'Ejecución' : task.kind === 'wait' ? 'Espera' : 'Hito'}>{KIND_ICON[task.kind]}</span>
+                    <div className="flex-1 min-w-0">
+                      {renaming === task.id ? (
+                        <input
+                          autoFocus
+                          defaultValue={task.name}
+                          className="w-full px-2 py-1 text-sm border border-blue-300 rounded-md"
+                          onClick={e => e.stopPropagation()}
+                          onBlur={e => { const v = e.target.value.trim(); if (v && v !== task.name) run(p => updateTask(p, task.id, { name: v })); setRenaming(null); }}
+                          onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRenaming(null); }}
+                        />
+                      ) : (
+                        <p className="text-sm font-semibold text-slate-800 leading-snug">
+                          <span className="text-slate-400 font-normal mr-1">{task.sortOrder}.</span>{task.name}
+                          {canEdit && !joinMode && (
+                            <ChevronDown size={13} className={`inline ml-1 text-slate-300 align-middle transition-transform ${open === task.id ? 'rotate-180' : ''}`} />
+                          )}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {own.length === 0 && task.kind === 'work' && <span className="text-[11px] text-slate-400">Sin costo</span>}
+                        {own.map(o => {
+                          const item = itemsById.get(o.itemId);
+                          const split = (derived.tasksByItem.get(o.itemId)?.length ?? 0) > 1;
+                          if (own.length === 1 && !split && item?.name === task.name) return null;
+                          return (
+                            <span key={o.itemId} className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 max-w-full truncate">
+                              {item?.name ?? 'Ítem'}{split || own.length > 1 ? ` · ${pct(o.weight)}` : ''}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 md:flex md:items-baseline md:gap-4">
+                      {(derived.taskCost.get(task.id) ?? 0) > 0 && <p className="hidden md:block text-[11px] text-slate-400 tabular-nums">{money(derived.taskCost.get(task.id)!)}</p>}
+                      {s && <p className="text-xs font-semibold text-slate-700 tabular-nums md:hidden">{shortDate(s.start)}{task.kind !== 'milestone' && ` → ${shortDate(s.end)}`}</p>}
+                      <p className="text-[11px] text-slate-500 md:w-20">{durationLabel}</p>
+                      {s && <p className="hidden md:block text-xs font-semibold text-slate-700 tabular-nums w-24">{shortDate(s.start)}{task.kind !== 'milestone' && ` → ${shortDate(s.end)}`}</p>}
+                      {(derived.taskCost.get(task.id) ?? 0) > 0 && <p className="md:hidden text-[11px] text-slate-400 tabular-nums">{money(derived.taskCost.get(task.id)!)}</p>}
+                    </div>
+                  </div>
+
+                  {canEdit && !joinMode && open === task.id && (
+                    <div className="flex flex-wrap items-center gap-2 mt-2 pl-6">
+                      <label className="flex items-center gap-1 text-[11px] text-slate-500 min-w-0">
+                        Después de
+                        <select
+                          value={pred ?? ''}
+                          onChange={e => run(p => setPredecessor(p, task.id, e.target.value || null))}
+                          className="max-w-[12rem] md:max-w-[16rem] px-1.5 py-1 text-[11px] border border-slate-200 rounded-md bg-white"
+                        >
+                          <option value="">— inicio de obra</option>
+                          {plan.tasks.filter(t => t.id !== task.id && !blocked.has(t.id)).map(t => (
+                            <option key={t.id} value={t.id}>{t.sortOrder}. {t.name}</option>
+                          ))}
+                        </select>
+                        {multiplePreds && <span className="text-slate-400" title={`También: ${plan.dependencies.filter(d => d.successorId === task.id).slice(1).map(d => taskName(d.predecessorId)).join(', ')}`}>+{(derived.incoming.get(task.id) ?? 1) - 1}</span>}
+                      </label>
+                      {task.kind !== 'milestone' && task.durationMode === 'manual' && (
+                        <label className="flex items-center gap-1 text-[11px] text-slate-500">
+                          <input
+                            type="number" min={1} step={1} inputMode="numeric"
+                            value={task.durationDays ?? 1}
+                            onChange={e => { const v = Math.max(1, Math.round(Number(e.target.value) || 1)); run(p => updateTask(p, task.id, { durationDays: v })); }}
+                            className="w-14 px-1.5 py-1 border border-slate-200 rounded-md"
+                          />
+                          días
+                        </label>
+                      )}
+                      <div className="flex flex-wrap gap-1.5 md:ml-auto">
+                        <button onClick={() => setRenaming(task.id)} className={smallBtn}><Pencil size={12} /> Nombre</button>
+                        {task.kind === 'work' && (
+                          <button onClick={() => setSplitting(task)} className={smallBtn}><Scissors size={12} /> Desdoblar</button>
+                        )}
+                        {soleItem && soleItemSplit && (
+                          <button onClick={() => run(p => rejoinItem(p, itemsById.get(soleItem)!.source, newPlanId))} className={smallBtn} title="Volver a una sola tarea para este ítem">
+                            <Undo2 size={12} /> Volver a una
+                          </button>
+                        )}
+                        {soleItem && !soleItemSplit && (
+                          <button onClick={() => run(p => excludeItem(p, soleItem, 'Costo sin tiempo'))} className={smallBtn} title="Gastos generales, seguros, honorarios: costo sin tiempo">
+                            <Ban size={12} /> Sacar del plan
+                          </button>
+                        )}
+                        {own.length === 0 && (
+                          <button onClick={() => run(p => removeTask(p, task.id))} className={`${smallBtn} hover:text-red-600`}><Trash2 size={12} /> Quitar</button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </React.Fragment>
+            );
+          })}
+        </div>
+      )}
+
+      {filter === 'pending' && (
+        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+          {derived.status.pending.length === 0 ? (
+            <p className="p-4 text-xs text-slate-500 flex items-center gap-2"><CheckCircle2 size={14} className="text-emerald-600" /> Todos los ítems del presupuesto están en el plan o fuera de él.</p>
+          ) : derived.status.pending.map(id => {
+            const item = itemsById.get(id)!;
+            return (
+              <div key={id} className="px-3 py-2.5 flex flex-wrap items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-slate-800 truncate">{item.name}</p>
+                  <p className="text-[11px] text-slate-500 tabular-nums">{money(item.cost)} · nuevo en el presupuesto</p>
+                </div>
+                {canEdit && (
+                  <div className="flex gap-1.5">
+                    <button onClick={() => run(p => planItem(p, item.source, newPlanId))} className={smallBtn}><Plus size={12} /> Planificar</button>
+                    <button onClick={() => run(p => excludeItem(p, id, 'Costo sin tiempo'))} className={smallBtn}><Ban size={12} /> Fuera del plan</button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {filter === 'excluded' && (
+        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+          {derived.status.excluded.length === 0 ? (
+            <p className="p-4 text-xs text-slate-500">Ningún ítem está fuera del plan. Sacá los que tienen costo pero no tiempo propio: gastos generales, seguros, honorarios.</p>
+          ) : derived.status.excluded.map(id => {
+            const item = itemsById.get(id)!;
+            return (
+              <div key={id} className="px-3 py-2.5 flex flex-wrap items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-slate-800 truncate">{item.name}</p>
+                  <p className="text-[11px] text-slate-500 tabular-nums">{money(item.cost)}{exclusionReason.get(id) ? ` · ${exclusionReason.get(id)}` : ''}</p>
+                </div>
+                {canEdit && (
+                  <button onClick={() => run(p => planItem(p, item.source, newPlanId))} className={smallBtn}><Undo2 size={12} /> Volver al plan</button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {splitting && (
+        <PlanSplitDialog
+          task={splitting}
+          durationDays={derived.schedule.get(splitting.id)?.duration ?? splitting.durationDays ?? 1}
+          hasCost={(derived.byTask.get(splitting.id)?.length ?? 0) > 0}
+          onApply={(parts, templateKey) => run(p => splitTask(p, splitting.id, parts, newPlanId, templateKey))}
+          onClose={() => setSplitting(null)}
+        />
+      )}
+      {adding && (
+        <PlanLooseTaskDialog
+          kind={adding}
+          tasks={plan.tasks}
+          onApply={input => run(p => {
+            const next = addLooseTask(p, input, newPlanId);
+            if (validatePlan(next, itemIds).some(i => i.code === 'cycle')) throw new Error('En ese orden los vínculos formarían un ciclo');
+            return next;
+          })}
+          onClose={() => setAdding(null)}
+        />
+      )}
+      {joining && (
+        <PlanJoinDialog
+          tasks={selectedTasks}
+          suggestedDays={selectedTasks.reduce((acc, t) => acc + (derived.schedule.get(t.id)?.duration ?? 1), 0)}
+          onApply={(name, days) => {
+            const message = run(p => joinTasks(p, [...selected], name, days, newPlanId));
+            if (!message) { setJoinMode(false); setSelected(new Set()); }
+            return message;
+          }}
+          onClose={() => setJoining(false)}
+        />
+      )}
+    </div>
+  );
+};
+
+/** Ítems del presupuesto con su costo y lo que necesita el plan 1:1 (mismo criterio que el cronograma por ítem). */
+export function buildPlanItems(
+  projectItems: { id: string; taskId: string; name?: string; quantity: number; manualDuration?: number; startDate?: string; crewsAssigned?: number }[],
+  apuById: Map<string, { name: string; unit?: string; category?: string; dailyYield?: number }>,
+  costById: Map<string, number>,
+  rubroOf: (category?: string, name?: string) => string,
+): PlanItemInfo[] {
+  return projectItems.map(item => {
+    const apu = apuById.get(item.taskId);
+    const name = item.name || apu?.name || 'Ítem sin tarea';
+    return {
+      id: item.id,
+      name,
+      unit: apu?.unit,
+      cost: costById.get(item.id) ?? 0,
+      scheduled: !!apu,
+      source: {
+        id: item.id,
+        name,
+        rubro: apu ? rubroOf(apu.category, apu.name) : undefined,
+        quantity: item.quantity || 0,
+        unit: apu?.unit,
+        dailyYield: apu?.dailyYield,
+        crewsAssigned: item.crewsAssigned,
+        manualDuration: item.manualDuration,
+        startDate: item.startDate,
+      },
+    };
+  });
+}

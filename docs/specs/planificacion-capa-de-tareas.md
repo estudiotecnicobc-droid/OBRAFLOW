@@ -36,10 +36,20 @@ Cambios sobre tablas de #90: `project_baseline_items` admite fechas vacías para
 - **Inmutable:** la foto de tareas y asignaciones y el avance por tarea no se modifican ni se borran (salvo la cascada al borrar la obra).
 - **Claves compuestas** `(id, project_id, organization_id)`: una asignación o un vínculo no puede cruzar obras ni empresas.
 
+## Motor (PR #95)
+`services/taskPlan.ts`: plan 1:1 desde el presupuesto que reproduce el cronograma por ítem, cálculo con `computeSchedule` (hitos de 0 días, esperas en días corridos), validación igual a `save_project_plan`, tres totales y avance ponderado. `services/projectPlanService.ts`: lectura y guardado; `unavailable` si falta la migración.
+
+## Interfaz (PR siguiente al #95)
+- Planificación suma la vista **Tareas** solo si la base tiene la migración (`useProjectPlan` → `status = 'ready'`). Sin ella, la pantalla queda como hoy.
+- Obra sin plan: se arma el 1:1 en memoria con los ítems que tienen APU (los mismos que entran hoy al cronograma) y se guarda recién con «Guardar plan». Los ítems sin APU quedan pendientes.
+- Operaciones (`services/taskPlanEdit.ts`, puras): desdoblar en partes encadenadas (los vínculos entrantes van a la primera y los salientes a la última; el peso del ítem se reparte por % de costo), juntar tareas (los pesos del mismo ítem se suman; se conservan los vínculos con el resto), volver a una tarea, esperas, hitos y tareas sin costo intercaladas entre dos tareas, quitar una tarea sin ítems (une predecesoras con sucesoras), una predecesora FC por tarea sin ciclos, sacar del plan y volver a planificar, ajuste a los ítems borrados del presupuesto.
+- Plantillas de desdoble (`services/planTemplates.ts`): hormigón armado (encofrado 25 %, armadura 25 %, hormigonado 45 %, curado 7 días corridos, desencofrado 5 %), instalación en dos etapas (60/40), por sectores (reparte cantidad y conserva el rendimiento) y partes a mano. Se sugieren por el nombre de la tarea.
+- Edita quien tiene rol admin o editor (`project_manager`); la base lo vuelve a controlar.
+- Conflicto de revisión: aviso y «Volver a cargar».
+
 ## Pendiente (otros PR)
-1. Motor: `services/scheduleEngine.ts` recibe tareas; generación automática 1:1 desde el presupuesto (y migración de los vínculos actuales) cuando la obra no tiene plan.
-2. Interfaz: desdoblar (etapas o sectores), juntar ítems, esperas e hitos, sacar del plan, plantillas de desdoble, ítems pendientes de planificar, tres totales (presupuestado, en el plan, no distribuido).
-3. Adaptar el PR #91 (línea base, avance y curva PV/EV) a tareas.
+1. Gantt sobre tareas (hoy el Gantt sigue por ítem).
+2. Adaptar el PR #91 (línea base, avance y curva PV/EV) a tareas.
 
 ## Pruebas
 `supabase/tests/planificacion/20_capa_de_tareas.sql` (en CI, job «Aislamiento RLS»): permisos por rol, aislamiento entre empresas, inserts y updates directos rechazados, revisión vieja, pesos, esperas con costo, ítems y tareas de otra obra, exclusión y asignación a la vez, ciclos, hitos, línea base con pendientes, revisión vieja, tareas o ítems faltantes, foto con costo repartido una sola vez, excluidos sin fechas, avance por cantidad y por %, derivación al ítem, corrección retroactiva que rehace la historia del ítem, avance sin sincronizar, quitar tareas con y sin avance, cascadas.
