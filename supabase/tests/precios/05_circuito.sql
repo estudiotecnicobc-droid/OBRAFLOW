@@ -468,11 +468,18 @@ begin
   exception when insufficient_privilege then null; end;
   begin perform public.publish_price_observations(v_org, array[gen_random_uuid()], 'AMBA', false, 'LISTA'); raise exception 'Org B: publish permitido';
   exception when insufficient_privilege then null; end;
+  -- C-002: subir, homologar e invalidar precios en nombre de Org A
+  begin perform public.enqueue_price_import(v_org, v_org::text || '/40000000-0000-0000-0000-000000000001/lista.csv'); raise exception 'Org B: enqueue permitido';
+  exception when insufficient_privilege then null; end;
+  begin perform public.approve_supplier_mapping(v_org, '40000000-0000-0000-0000-000000000001', 'CEM-1', '30000000-0000-0000-0000-000000000001', 1); raise exception 'Org B: approve permitido';
+  exception when insufficient_privilege then null; end;
+  begin perform public.invalidate_price_observation(v_org, gen_random_uuid(), 'x'); raise exception 'Org B: invalidate permitido';
+  exception when insufficient_privilege then null; end;
   -- FROZEN de Org B apuntando al snapshot de Org A, con su propia org válida → 42501 (snapshot no accesible)
   begin perform public.resolve_reference_price('10000000-0000-0000-0000-000000000002', p_component_id => '90000000-0000-0000-0000-000000000001', p_mode => 'FROZEN', p_snapshot_id => v_snap);
     raise exception 'Org B: FROZEN sobre snapshot ajeno permitido';
   exception when insufficient_privilege then null; end;
-  raise notice 'Org B OK (RLS vacía en 7 tablas; resolve/get_frozen/freeze/publish/FROZEN → 42501)';
+  raise notice 'Org B OK (RLS vacía en 7 tablas; resolve/get_frozen/freeze/publish/enqueue/approve/invalidate/FROZEN → 42501)';
 end $$;
 
 -- --------------------------------------------------------------------------- usuario sin membresía (cccc)
