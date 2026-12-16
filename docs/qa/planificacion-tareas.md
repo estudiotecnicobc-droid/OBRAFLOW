@@ -22,6 +22,13 @@ Requiere la migración `20261215100000` en la base de la vista previa (staging).
 - [ ] «Volver al plan» y «Planificar» crean una tarea 1:1.
 - [ ] «Descartar» vuelve a lo guardado.
 
+## Gantt de tareas
+- [ ] «Gantt» muestra una fila por tarea con las mismas fechas que la lista.
+- [ ] El curado se ve rayado y cruza el fin de semana; los hitos, como rombo.
+- [ ] La ruta crítica en rojo llega hasta la última tarea; una tarea con holgura queda azul.
+- [ ] Días, Semanas y Meses cambian la escala; «Hoy» lleva a la fecha actual si está dentro de la obra.
+- [ ] Tocar una tarea abre la lista en esa tarea, con sus acciones.
+
 ## Permisos y concurrencia
 - [ ] Con rol lector se ve el plan sin botones de edición.
 - [ ] Dos pestañas: guardar en una y después en la otra → aviso de conflicto y «Volver a cargar».

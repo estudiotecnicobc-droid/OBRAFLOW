@@ -10,6 +10,7 @@ import {
   PlanSourceItem,
   schedulePlan,
   taskCosts,
+  criticalTasks,
   validatePlan,
 } from '../taskPlan';
 import { computeSchedule } from '../scheduleEngine';
@@ -266,5 +267,37 @@ describe('projectPlanService: conversión con la base', () => {
     expect(back.allocations).toEqual(plan.allocations);
     expect(back.dependencies).toEqual(plan.dependencies);
     expect(back.exclusions).toEqual(plan.exclusions);
+  });
+});
+
+describe('criticalTasks: ruta crítica del plan', () => {
+  it('sigue la cadena que fija el fin, con el curado incluido y sin el revoque que tiene holgura', () => {
+    const plan = splitPlan();
+    // PB → PA arranca 3 días después y termina último: la cadena crítica llega por PB.
+    const critical = criticalTasks(plan, '2026-03-02', WORKING, []);
+    expect([...critical].sort()).toEqual(['A', 'D', 'E', 'H', 'M', 'PA', 'PB', 'W'].sort());
+  });
+
+  it('una tarea con holgura no es crítica y un inicio forzado corta la cadena', () => {
+    const plan = splitPlan();
+    plan.tasks.push({ id: 'X', name: 'Limpieza', kind: 'work', sortOrder: 9, durationMode: 'manual', durationDays: 1, calendar: 'working', crews: 1 });
+    plan.dependencies.push({ predecessorId: 'E', successorId: 'X', linkType: LinkType.FS, lagDays: 0 });
+    expect(criticalTasks(plan, '2026-03-02', WORKING, []).has('X')).toBe(false);
+
+    plan.tasks.find(t => t.id === 'PB')!.startNotBefore = '2026-06-01';
+    const critical = criticalTasks(plan, '2026-03-02', WORKING, []);
+    expect([...critical].sort()).toEqual(['PA', 'PB']);
+  });
+
+  it('con dos predecesoras empatadas marca las dos', () => {
+    const t = (id: string): PlanTask => ({ id, name: id, kind: 'work', sortOrder: 0, durationMode: 'manual', durationDays: 2, calendar: 'working', crews: 1 });
+    const plan: ProjectPlan = {
+      revision: null, tasks: [t('a'), t('b'), t('c')], allocations: [], exclusions: [],
+      dependencies: [
+        { predecessorId: 'a', successorId: 'c', linkType: LinkType.FS, lagDays: 0 },
+        { predecessorId: 'b', successorId: 'c', linkType: LinkType.FS, lagDays: 0 },
+      ],
+    };
+    expect([...criticalTasks(plan, '2026-03-02', WORKING, [])].sort()).toEqual(['a', 'b', 'c']);
   });
 });

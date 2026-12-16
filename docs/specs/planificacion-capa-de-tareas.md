@@ -47,9 +47,14 @@ Cambios sobre tablas de #90: `project_baseline_items` admite fechas vacías para
 - Edita quien tiene rol admin o editor (`project_manager`); la base lo vuelve a controlar.
 - Conflicto de revisión: aviso y «Volver a cargar».
 
+## Gantt de tareas
+- En la vista Tareas, «Lista | Gantt». Solo lectura: una fila por tarea agrupada por rubro; ejecución, partes de un ítem desdoblado, esperas rayadas, hitos como rombo; vínculos FC/CC/FF/CF; hoy; escala días, semanas o meses; días no laborables sombreados en escala de días.
+- Ruta crítica (`criticalTasks` en `services/taskPlan.ts`): desde las tareas que terminan último, hacia atrás; una predecesora es crítica si su vínculo, solo, explica la fecha de la sucesora y sin vínculos la sucesora terminaría antes. Usa el mismo motor, así respeta días corridos, hitos, desfasajes y empates.
+- Tocar una tarea en el Gantt la abre en la lista para editarla.
+- El Gantt de la pestaña Tabla sigue por ítem hasta adaptar el #91 (avance y línea base) a tareas.
+
 ## Pendiente (otros PR)
-1. Gantt sobre tareas (hoy el Gantt sigue por ítem).
-2. Adaptar el PR #91 (línea base, avance y curva PV/EV) a tareas.
+1. Adaptar el PR #91 (línea base, avance y curva PV/EV) a tareas.
 
 ## Pruebas
 `supabase/tests/planificacion/20_capa_de_tareas.sql` (en CI, job «Aislamiento RLS»): permisos por rol, aislamiento entre empresas, inserts y updates directos rechazados, revisión vieja, pesos, esperas con costo, ítems y tareas de otra obra, exclusión y asignación a la vez, ciclos, hitos, línea base con pendientes, revisión vieja, tareas o ítems faltantes, foto con costo repartido una sola vez, excluidos sin fechas, avance por cantidad y por %, derivación al ítem, corrección retroactiva que rehace la historia del ítem, avance sin sincronizar, quitar tareas con y sin avance, cascadas.

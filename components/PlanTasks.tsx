@@ -1,11 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Hammer, Hourglass, Flag, Scissors, Combine, Undo2, Ban, Trash2, Plus, Save, RotateCcw,
-  AlertTriangle, Info, CheckCircle2, Loader2, Pencil, ChevronDown,
+  AlertTriangle, Info, CheckCircle2, Loader2, Pencil, ChevronDown, List, GanttChartSquare,
 } from 'lucide-react';
 import { Holiday, PlanTask, PlanTaskKind } from '../types';
 import {
-  itemPlanStatus, planCostTotals, PlanSourceItem, schedulePlan, taskCosts, validatePlan,
+  criticalTasks, itemPlanStatus, planCostTotals, PlanSourceItem, schedulePlan, taskCosts, validatePlan,
 } from '../services/taskPlan';
 import {
   addLooseTask, excludeItem, joinTasks, planItem, rejoinItem, removeTask, setPredecessor,
@@ -16,6 +16,7 @@ import { newPlanId, UseProjectPlan } from '../hooks/useProjectPlan';
 import { PlanSplitDialog } from './PlanSplitDialog';
 import { PlanLooseTaskDialog } from './PlanLooseTaskDialog';
 import { PlanJoinDialog } from './PlanJoinDialog';
+import { PlanTasksGantt } from './PlanTasksGantt';
 
 /** Ítem del presupuesto como lo necesita la vista de tareas. */
 export interface PlanItemInfo {
@@ -57,6 +58,8 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
   const [joining, setJoining] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<'list' | 'gantt'>('list');
+  const [focus, setFocus] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const itemsById = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
@@ -89,6 +92,25 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
       end: [...schedule.values()].reduce((max, s) => (s.end > max ? s.end : max), startDate),
     };
   }, [plan, startDate, workingDays, holidays, costs, itemIds]);
+
+  const critical = useMemo(
+    () => (plan && derived && view === 'gantt' ? criticalTasks(plan, startDate, workingDays, holidays, derived.schedule) : new Set<string>()),
+    [plan, derived, view, startDate, workingDays, holidays],
+  );
+  const splitItemOf = useMemo(() => {
+    const m = new Map<string, string>();
+    derived?.byTask.forEach((own, taskId) => {
+      if (own.length === 1 && (derived.tasksByItem.get(own[0].itemId)?.length ?? 0) > 1) m.set(taskId, own[0].itemId);
+    });
+    return m;
+  }, [derived]);
+
+  // Desde el Gantt, tocar una tarea la abre en la lista.
+  useEffect(() => {
+    if (!focus || view !== 'list') return;
+    document.getElementById(`plan-task-${focus}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setFocus(null);
+  }, [focus, view]);
 
   if (!plan || !derived) return null;
 
@@ -186,6 +208,10 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
       {/* Filtro y acciones */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex bg-white border border-slate-200 rounded-lg p-0.5">
+          <button onClick={() => setView('list')} className={`flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-md ${view === 'list' ? 'bg-blue-100 text-blue-700' : 'text-slate-500 hover:bg-slate-100'}`}><List size={12} /> Lista</button>
+          <button onClick={() => { setView('gantt'); setFilter('tasks'); setJoinMode(false); }} className={`flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-md ${view === 'gantt' ? 'bg-blue-100 text-blue-700' : 'text-slate-500 hover:bg-slate-100'}`}><GanttChartSquare size={12} /> Gantt</button>
+        </div>
+        {view === 'list' && <div className="flex bg-white border border-slate-200 rounded-lg p-0.5">
           {([
             ['tasks', `Tareas (${plan.tasks.length})`],
             ['pending', `Pendientes (${derived.status.pending.length})`],
@@ -193,8 +219,8 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
           ] as const).map(([key, label]) => (
             <button key={key} onClick={() => setFilter(key)} className={`px-2.5 py-1 text-[11px] font-bold rounded-md ${filter === key ? 'bg-blue-100 text-blue-700' : 'text-slate-500 hover:bg-slate-100'}`}>{label}</button>
           ))}
-        </div>
-        {canEdit && filter === 'tasks' && !joinMode && (
+        </div>}
+        {canEdit && view === 'list' && filter === 'tasks' && !joinMode && (
           <div className="flex flex-wrap gap-2 md:ml-auto">
             <button onClick={() => setAdding('wait')} className={smallBtn}><Plus size={12} /> Espera</button>
             <button onClick={() => setAdding('milestone')} className={smallBtn}><Plus size={12} /> Hito</button>
@@ -212,8 +238,26 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
         </div>
       )}
 
+      {view === 'gantt' && (
+        <>
+          <PlanTasksGantt
+            plan={plan}
+            schedule={derived.schedule}
+            critical={critical}
+            startDate={startDate}
+            workingDays={workingDays}
+            holidays={holidays}
+            splitItemOf={splitItemOf}
+            onSelect={id => { setView('list'); setFilter('tasks'); if (canEdit) setOpen(id); setFocus(id); }}
+          />
+          <p className="text-[11px] text-slate-500 px-1">
+            {critical.size} {critical.size === 1 ? 'tarea crítica' : 'tareas críticas'}: si se atrasan, se atrasa el fin de obra. Tocá una tarea para editarla en la lista.
+          </p>
+        </>
+      )}
+
       {/* Lista de tareas */}
-      {filter === 'tasks' && (
+      {view === 'list' && filter === 'tasks' && (
         <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
           {plan.tasks.length === 0 && <p className="p-4 text-xs text-slate-500">El plan no tiene tareas.</p>}
           {plan.tasks.map(task => {
@@ -231,7 +275,7 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
             return (
               <React.Fragment key={task.id}>
                 {header && <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 bg-slate-50/60">{header}</div>}
-                <div className={`px-3 py-2 ${joinMode && selected.has(task.id) ? 'bg-blue-50' : open === task.id ? 'bg-slate-50' : ''}`}>
+                <div id={`plan-task-${task.id}`} className={`px-3 py-2 ${joinMode && selected.has(task.id) ? 'bg-blue-50' : open === task.id ? 'bg-slate-50' : ''}`}>
                   <div
                     className={`flex items-start gap-2 ${canEdit ? 'cursor-pointer' : ''}`}
                     onClick={() => {
@@ -348,7 +392,7 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
         </div>
       )}
 
-      {filter === 'pending' && (
+      {view === 'list' && filter === 'pending' && (
         <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
           {derived.status.pending.length === 0 ? (
             <p className="p-4 text-xs text-slate-500 flex items-center gap-2"><CheckCircle2 size={14} className="text-emerald-600" /> Todos los ítems del presupuesto están en el plan o fuera de él.</p>
@@ -372,7 +416,7 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
         </div>
       )}
 
-      {filter === 'excluded' && (
+      {view === 'list' && filter === 'excluded' && (
         <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
           {derived.status.excluded.length === 0 ? (
             <p className="p-4 text-xs text-slate-500">Ningún ítem está fuera del plan. Sacá los que tienen costo pero no tiempo propio: gastos generales, seguros, honorarios.</p>

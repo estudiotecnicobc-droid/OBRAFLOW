@@ -309,3 +309,41 @@ export function itemProgressFromTasks(plan: ProjectPlan, taskProgress: Map<strin
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
+
+/**
+ * Ruta crítica del plan: tareas que fijan la fecha de fin. Se recorre hacia
+ * atrás desde las tareas que terminan último, y una predecesora es crítica si
+ * su vínculo, solo, explica la fecha de la sucesora (y sin vínculos la sucesora
+ * terminaría antes). Usa el mismo motor que el cronograma, así respeta días
+ * corridos, hitos, desfasajes y los cuatro tipos de vínculo.
+ */
+export function criticalTasks(
+  plan: ProjectPlan,
+  projectStartDate: string,
+  workingDays: number[],
+  nonWorkingDates: Holiday[],
+  schedule = schedulePlan(plan, projectStartDate, workingDays, nonWorkingDates),
+): Set<string> {
+  const critical = new Set<string>();
+  if (plan.tasks.length === 0) return critical;
+  const lastEnd = [...schedule.values()].reduce((max, s) => (s.end > max ? s.end : max), '');
+  const queue = plan.tasks.filter(t => schedule.get(t.id)?.end === lastEnd).map(t => t.id);
+  const endWith = (deps: PlanDependency[], taskId: string) =>
+    schedulePlan({ ...plan, dependencies: deps }, projectStartDate, workingDays, nonWorkingDates).get(taskId)?.end;
+
+  while (queue.length) {
+    const id = queue.shift()!;
+    if (critical.has(id)) continue;
+    critical.add(id);
+    const incoming = plan.dependencies.filter(d => d.successorId === id);
+    if (incoming.length === 0) continue;
+    const others = plan.dependencies.filter(d => d.successorId !== id);
+    const end = schedule.get(id)?.end;
+    const free = endWith(others, id);
+    if (free === end) continue; // la fija su propio inicio, no una predecesora
+    incoming.forEach(d => {
+      if (endWith([...others, d], id) === end) queue.push(d.predecessorId);
+    });
+  }
+  return critical;
+}
