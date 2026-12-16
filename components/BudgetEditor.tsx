@@ -15,7 +15,6 @@ import { BusinessConfig, Task, MasterTask, LaborCategory, ProjectTemplate, Maste
 import { useBudgetTemplates } from '../hooks/useBudgetTemplates';
 import { BudgetCostComparisonPanel } from '../src/features/budgets/components/BudgetCostComparisonPanel';
 import { BudgetIndexUpdatePanel } from '../src/features/budgets/components/BudgetIndexUpdatePanel';
-import { BudgetStalenessAlert } from './BudgetStalenessAlert';
 import { PROJECT_TEMPLATES } from '../constants';
 import { APUBuilder } from './APUBuilder';
 import { useMasterTasks } from '../hooks/useMasterTasks';
@@ -1417,16 +1416,6 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                           organizationId={project.organizationId}
                       />
                   )}
-              </div>
-          )}
-
-          {/* STALENESS ALERT */}
-          {!showComparison && project.id && project.id !== '__phantom__' && project.organizationId && (
-              <div className="px-6 pt-3 shrink-0">
-                  <BudgetStalenessAlert
-                      projectId={project.id}
-                      organizationId={project.organizationId}
-                  />
               </div>
           )}
 

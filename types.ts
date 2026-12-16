@@ -1110,69 +1110,7 @@ export interface RpcConsolidatedResult {
   computedAt: string; // ISO timestamp UTC
 }
 
-// ─── BUDGET COST SNAPSHOTS (migration 018) ───────────────────────────────────
-
-/** Fila de budget_cost_snapshots desnormalizada (vista v_budget_snapshot_summary). */
-export interface BudgetCostSnapshot {
-  id: string;
-  projectId: string;
-  organizationId: string;
-  costDate: string;               // YYYY-MM-DD
-  computedAt: string;             // ISO timestamp UTC
-  createdBy?: string;             // UUID usuario
-  itemCount: number;
-  grandTotal: number;
-  totalMaterial: number;
-  totalLabor: number;
-  totalEquipment: number;
-}
-
-/** Resultado completo de snapshot_budget_costs RPC. */
-export interface BudgetCostSnapshotResult {
-  snapshotId: string;
-  projectId: string;
-  costDate: string;
-  itemCount: number;
-  totals: {
-    material: number;
-    labor: number;
-    equipment: number;
-    grandTotal: number;
-  };
-  computedAt: string;
-  error?: string;
-}
-
-/** Resultado de get_budget_cost_staleness RPC. */
-export interface BudgetCostStaleness {
-  /** null = nunca calculado */
-  isStale: boolean | null;
-  neverCalculated: boolean;
-  lastSnapshotAt: string | null;
-  lastSnapshotCostDate: string | null;
-  lastSnapshotTotals: { material: number; labor: number; equipment: number; grandTotal: number } | null;
-  staleCount: number;
-  staleResources: Array<{
-    materialId: string;
-    materialName: string;
-    updatedAt: string;
-  }>;
-}
-
-/** Input de get_budget_for_calculator RPC. */
-export interface BudgetForCalculatorItem {
-  master_task_id: string;
-  quantity: number;
-  taskName: string;
-  itemCount: number;
-}
-
-/** Resultado de get_budget_for_calculator RPC. */
-export interface BudgetForCalculatorResult {
-  items: BudgetForCalculatorItem[];
-  itemsWithoutMaster: number;
-  projectId: string;
-}
+// ─── APU DUPLICADOS (migration 017) ──────────────────────────────────────────
 
 /** Resultado de detect_duplicate_apu_codes RPC. */
 export interface DuplicateAPUCodesResult {
