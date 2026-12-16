@@ -891,6 +891,7 @@ export const ManagementPanel: React.FC = () => {
         <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
           <h3 className="font-bold text-slate-700 mb-4 flex items-center gap-2">
             <FileCheck size={18} className="text-blue-600" /> Certificados
+            <span className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Provisionales</span>
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
@@ -1048,7 +1049,7 @@ export const ManagementPanel: React.FC = () => {
                         {/* Cert Header */}
                         <div className="flex justify-between items-start border-b-2 border-slate-900 pb-6 mb-8">
                            <div>
-                              <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Documento Oficial</div>
+                              <div className="text-xs font-bold text-amber-700 uppercase tracking-widest mb-1">Certificado provisional — documento interno sin validación contractual</div>
                               <h1 className="text-3xl font-black uppercase tracking-tight text-slate-900">Certificado de Obra N° {previewCert.number}</h1>
                               <div className="mt-2 text-sm font-medium">
                                 Período: {previewCert.periodLabel}

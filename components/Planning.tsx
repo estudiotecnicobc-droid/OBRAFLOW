@@ -1173,6 +1173,9 @@ export const Planning: React.FC = () => {
                   projectId={project.id}
                   item={{ id: bi.id, name: ic?.taskName || tasksMap[bi.taskId]?.name || 'Tarea', unit: ic?.unit || tasksMap[bi.taskId]?.unit || '', quantity: bi.quantity || 0, progress: bi.progress || 0 }}
                   entries={history.entries.filter(e => e.budgetItemId === bi.id)}
+                  hint={planState.plan?.revision != null && planState.plan.allocations.some(a => a.budgetItemId === bi.id)
+                      ? 'Este ítem se mide desde sus tareas (Planificación → Tareas). Cargá acá solo si querés certificar un avance distinto.'
+                      : undefined}
                   canEdit={canEditProgress}
                   onClose={() => setProgressItemId(null)}
                   // El servidor ya guardó el avance; solo se refleja en pantalla.
@@ -1411,6 +1414,7 @@ export const Planning: React.FC = () => {
                               projectId: project.id,
                               available: true,
                               entries: history.taskEntries,
+                              baseline: new Map(history.activeTasks.map(t => [t.sourceTaskId, { start: t.startDate, end: t.endDate }])),
                               onSaved: async (_taskId, itemIds) => {
                                   // El servidor ya derivó el avance de los ítems: se refleja en pantalla.
                                   try {

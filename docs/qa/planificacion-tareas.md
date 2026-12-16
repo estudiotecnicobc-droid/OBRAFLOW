@@ -29,6 +29,18 @@ Requiere la migración `20261215100000` en la base de la vista previa (staging).
 - [ ] Días, Semanas y Meses cambian la escala; «Hoy» lleva a la fecha actual si está dentro de la obra.
 - [ ] Tocar una tarea abre la lista en esa tarea, con sus acciones.
 
+## Línea base, avance y certificados con tareas
+- [ ] Con cambios sin guardar en Tareas, «Fijar» pide guardar el plan primero.
+- [ ] Con un ítem pendiente, fijar la línea base avisa que falta planificarlo.
+- [ ] Fijar la línea base con el plan guardado: en el Gantt de tareas aparece la línea base debajo de cada barra.
+- [ ] «Aprobar y pasar a obra» en una obra con plan guardado fija la línea base desde las tareas.
+- [ ] Antes de guardar el plan, «Avance» está deshabilitado.
+- [ ] Cargar 100 % en el encofrado de una losa desdoblada: la losa queda en 25 % en la tabla.
+- [ ] Un hito solo acepta 0 o 100.
+- [ ] Corregir una medición de tarea: la original queda tachada en el historial y el ítem se recalcula.
+- [ ] En Avance y control, la curva planificada no sube durante el curado; los gastos generales fuera del plan suben parejo.
+- [ ] El certificado dice «Certificado provisional — documento interno sin validación contractual», en pantalla y en el impreso.
+
 ## Permisos y concurrencia
 - [ ] Con rol lector se ve el plan sin botones de edición.
 - [ ] Dos pestañas: guardar en una y después en la otra → aviso de conflicto y «Volver a cargar».

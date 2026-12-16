@@ -53,8 +53,13 @@ Cambios sobre tablas de #90: `project_baseline_items` admite fechas vacías para
 - Tocar una tarea en el Gantt la abre en la lista para editarla.
 - El Gantt de la pestaña Tabla sigue por ítem hasta adaptar el #91 (avance y línea base) a tareas.
 
-## Pendiente (otros PR)
-1. Adaptar el PR #91 (línea base, avance y curva PV/EV) a tareas.
+## Seguimiento sobre tareas (incluye el PR #91)
+- **Línea base:** si la obra tiene plan guardado, «Fijar» y «Aprobar y pasar a obra» usan `create_project_baseline_from_plan` con la revisión del plan y las fechas de cada tarea (`buildPlanBaselineTasks`); sin plan, la línea base por ítem de siempre. Con cambios sin guardar en el plan, Planificación pide guardarlos antes.
+- **Avance:** en Tareas, «Avance» registra la medición de la tarea (`record_task_progress`, con `p_sync_items`); el servidor deriva el avance de los ítems y la pantalla lo refleja. Un hito se mide 0 % o 100 %. El diálogo de avance del ítem sigue disponible para certificar algo distinto, con una aclaración.
+- **Curva PV/EV:** con línea base de tareas, el PV sale de las fechas de cada tarea (`pvSpansFromPlan`: costo del ítem repartido por peso, en centavos); los ítems fuera del plan se reparten parejo en todo el plazo. Sin línea base, contra el plan guardado. El EV sigue siendo Σ costo del ítem × % vigente.
+- **Gantt de tareas:** avance dentro de la barra y línea base debajo.
+- **Certificados provisionales** (decisión del 16-dic): leyenda en el impreso, en el diálogo de emisión y en la lista.
+- **Contrato cliente ↔ base:** `services/__tests__/planContract.test.ts` genera `supabase/tests/planificacion/fixtures/contrato_cliente.json` y `30_contrato_cliente.sql` lo manda a las funciones reales en el job «Aislamiento RLS».
 
 ## Pruebas
 `supabase/tests/planificacion/20_capa_de_tareas.sql` (en CI, job «Aislamiento RLS»): permisos por rol, aislamiento entre empresas, inserts y updates directos rechazados, revisión vieja, pesos, esperas con costo, ítems y tareas de otra obra, exclusión y asignación a la vez, ciclos, hitos, línea base con pendientes, revisión vieja, tareas o ítems faltantes, foto con costo repartido una sola vez, excluidos sin fechas, avance por cantidad y por %, derivación al ítem, corrección retroactiva que rehace la historia del ítem, avance sin sincronizar, quitar tareas con y sin avance, cascadas.

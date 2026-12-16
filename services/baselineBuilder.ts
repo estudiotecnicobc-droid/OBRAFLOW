@@ -95,3 +95,35 @@ export function buildBaselineItems(params: {
     };
   });
 }
+
+export interface PlanBaselineTaskPayload {
+  task_id: string;
+  start_date: string;
+  end_date: string;
+  duration_days: number;
+}
+
+/**
+ * Fechas de cada tarea para create_project_baseline_from_plan. Un hito dura 0
+ * días y termina el día que empieza.
+ */
+export function buildPlanBaselineTasks(
+  tasks: { id: string; kind: 'work' | 'wait' | 'milestone' }[],
+  schedule: Map<string, BaselineScheduleInfo>,
+): PlanBaselineTaskPayload[] {
+  return tasks.map(t => {
+    const s = schedule.get(t.id);
+    if (!s) throw new Error('Hay tareas sin fecha calculada; volvé a calcular el plan');
+    const milestone = t.kind === 'milestone';
+    return {
+      task_id: t.id,
+      start_date: s.start.slice(0, 10),
+      end_date: (milestone ? s.start : s.end).slice(0, 10),
+      duration_days: milestone ? 0 : Math.max(0, Math.round(s.duration)),
+    };
+  });
+}
+
+/** Ítems para create_project_baseline_from_plan: los mismos de la línea base por ítem, sin fechas. */
+export const planBaselineItems = (items: BaselineItemPayload[]) =>
+  items.map(({ start_date, end_date, duration_days, ...rest }) => rest);

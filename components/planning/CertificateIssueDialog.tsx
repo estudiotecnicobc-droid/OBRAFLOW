@@ -86,6 +86,7 @@ export const CertificateIssueDialog: React.FC<Props> = ({ projectId, projectStar
           <button onClick={onClose} aria-label="Cerrar" className="text-slate-400 hover:text-slate-700 p-1"><X size={18} /></button>
         </div>
         <p className="text-sm text-slate-600">Se certifica el avance registrado hasta la fecha de cierre, a los precios de la línea base vigente. Una vez emitido no se modifica: si después se corrige una medición, el ajuste entra en el certificado siguiente.</p>
+        <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">Durante la beta los certificados son provisionales: documento interno, sin validación contractual.</p>
         <div className="grid grid-cols-2 gap-3">
           <label className="text-xs font-bold text-slate-600">Desde
             <input type="date" value={periodStart} min={minStart} max={today} onChange={e => { setPeriodStart(e.target.value); setLines(null); }}

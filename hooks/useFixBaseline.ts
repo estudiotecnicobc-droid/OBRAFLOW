@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useERP } from '../context/ERPContext';
 import { useProjectSchedule } from './useProjectSchedule';
-import { buildBaselineItems, SCHEDULE_ENGINE_VERSION } from '../services/baselineBuilder';
+import { buildBaselineItems, buildPlanBaselineTasks, planBaselineItems, SCHEDULE_ENGINE_VERSION } from '../services/baselineBuilder';
 import { planningHistoryService } from '../services/planningHistoryService';
 import { projectPlanService } from '../services/projectPlanService';
 import { schedulePlan } from '../services/taskPlan';
@@ -38,16 +38,8 @@ export function useFixBaseline() {
         engineVersion: `${SCHEDULE_ENGINE_VERSION}+tareas`,
         expectedRevision: plan.plan.revision,
         scheduleParams,
-        items: items.map(({ start_date, end_date, duration_days, ...rest }) => rest),
-        tasks: plan.plan.tasks.map(t => {
-          const s = schedule.get(t.id)!;
-          return {
-            task_id: t.id,
-            start_date: s.start,
-            end_date: t.kind === 'milestone' ? s.start : s.end,
-            duration_days: t.kind === 'milestone' ? 0 : s.duration,
-          };
-        }),
+        items: planBaselineItems(items),
+        tasks: buildPlanBaselineTasks(plan.plan.tasks, schedule),
       });
     } else {
       id = await planningHistoryService.createBaseline({

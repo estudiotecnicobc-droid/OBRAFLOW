@@ -482,6 +482,28 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
   },
   {
+    id: 'tareas-del-plan',
+    section: 'obra',
+    title: 'Tareas del plan: desdoblar, juntar, esperas e hitos',
+    summary: 'Planificar por tareas reales, no por ítems del presupuesto.',
+    tab: 'planning',
+    keywords: ['tareas', 'desdoblar', 'juntar', 'espera', 'curado', 'hito', 'ruta crítica', 'fuera del plan', 'sectores'],
+    blocks: [
+      { type: 'p', text: 'El presupuesto ordena costos y certificados; el cronograma, lo que se hace en obra. Un ítem puede ejecutarse en varias etapas o sectores, y hay tareas sin precio, como el curado o una inspección. Por eso Planificación tiene la vista **Tareas**.' },
+      {
+        type: 'ol',
+        items: [
+          'Entrá a **Planificación → Tareas**. Si la obra todavía no tiene plan, se arma solo: una tarea por ítem, con las mismas fechas de la tabla. Tocá **Guardar plan**.',
+          'Tocá una tarea y **Desdoblar**: la plantilla de hormigón armado la parte en encofrado, armadura, hormigonado, curado (7 días corridos) y desencofrado; también hay instalación en dos etapas y por sectores. El costo del ítem se reparte entre las partes, sin duplicarse.',
+          'Con **Juntar** unís varias tareas que hace la misma cuadrilla. Con **+ Espera** y **+ Hito** agregás tiempos sin trabajo y momentos clave entre dos tareas.',
+          'Los ítems que tienen costo pero no tiempo propio (gastos generales, seguros, honorarios) se sacan con **Sacar del plan**. Los ítems nuevos del presupuesto aparecen en **Pendientes**.',
+          'En **Gantt** ves el plan con la ruta crítica en rojo: las tareas que, si se atrasan, atrasan el fin de obra.',
+        ],
+      },
+      { type: 'tip', text: 'Arriba se ven tres totales: lo que está en el plan, lo que queda sin tiempo y lo pendiente de planificar. Al fijar la línea base tiene que estar todo planificado o fuera del plan.' },
+    ],
+  },
+  {
     id: 'avance-y-certificados',
     section: 'obra',
     title: 'Registrar el avance y emitir certificados',
@@ -498,6 +520,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
           'Para certificar, tocá **Emitir certificado**, elegí el período y mirá la vista previa. Se certifica el avance medido hasta la fecha de cierre, a los precios de la línea base.',
         ],
       },
+      { type: 'p', text: 'Si la obra tiene plan de tareas, el avance se carga en **Planificación → Tareas**: tocá la tarea y **Avance**. El avance de cada ítem del presupuesto se calcula solo, según el peso de sus tareas.' },
+      { type: 'p', text: 'Durante la beta los certificados son **provisionales**: un documento interno, sin validación contractual.' },
       { type: 'p', text: 'Un certificado emitido no se modifica. Si después corregís una medición, la diferencia entra en el certificado siguiente (puede ser un importe negativo). Un administrador puede aprobarlo o anular el último.' },
       { type: 'p', text: 'Las tareas que agregaste después de fijar la línea base se certifican como **adicionales**, a su precio actual.' },
       { type: 'tip', text: 'El costo real, el CPI y el estimado a conclusión aparecen cuando se carguen los gastos reales de la obra. Mientras tanto no se muestran para no dar números que no salen de datos.' },
@@ -775,6 +799,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-16-tareas-del-plan',
+    date: '2026-12-16',
+    tag: 'nuevo',
+    title: 'Planificación por tareas',
+    body: 'Planificación tiene la vista Tareas: desdoblá un ítem en etapas o sectores con plantillas (hormigón armado, instalaciones, por sectores), juntá tareas, agregá esperas como el curado e hitos, y sacá del plan los ítems sin tiempo propio. El Gantt de tareas marca la ruta crítica, y el avance se carga por tarea: el de los ítems se calcula solo.',
+    articleId: 'tareas-del-plan',
+  },
   {
     id: '2026-12-15-gantt-compacto',
     date: '2026-12-15',

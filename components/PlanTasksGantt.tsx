@@ -20,6 +20,8 @@ interface Props {
   splitItemOf: Map<string, string>;
   /** % de avance vigente por tarea: se pinta dentro de la barra. */
   progress?: Map<string, number>;
+  /** Fechas de cada tarea en la línea base vigente (se dibujan debajo de la barra). */
+  baseline?: Map<string, { start: string; end: string }>;
   onSelect?: (taskId: string) => void;
 }
 
@@ -38,11 +40,12 @@ const todayIso = () => { const d = new Date(); return iso(Date.UTC(d.getFullYear
 
 type Row = { kind: 'group'; label: string; y: number } | { kind: 'task'; task: PlanTask; y: number };
 
-export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, startDate, workingDays, holidays, splitItemOf, progress, onSelect }) => {
+export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, startDate, workingDays, holidays, splitItemOf, progress, baseline, onSelect }) => {
   const isMobile = useIsMobile();
   const [scale, setScale] = useState<Scale>('week');
   const [showLinks, setShowLinks] = useState(true);
   const [showCritical, setShowCritical] = useState(true);
+  const [showBaseline, setShowBaseline] = useState(true);
   const scroller = useRef<HTMLDivElement>(null);
   const left = isMobile ? 128 : 260;
   const px = PX[scale];
@@ -67,11 +70,12 @@ export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, star
     let min = startDate;
     let max = startDate;
     schedule.forEach(s => { if (s.start < min) min = s.start; if (s.end > max) max = s.end; });
+    baseline?.forEach(b => { if (b.start < min) min = b.start; if (b.end > max) max = b.end; });
     // Margen: desde el lunes anterior y una semana después del fin.
     const first = utc(min) - ((new Date(utc(min)).getUTCDay() + 6) % 7) * MS_DAY;
     const days = Math.max(14, Math.round((utc(max) - first) / MS_DAY) + 8);
     return { from: iso(first), days };
-  }, [schedule, startDate]);
+  }, [schedule, startDate, baseline]);
 
   const width = range.days * px;
   const x = (date: string) => offset(range.from, date) * px;
@@ -149,6 +153,9 @@ export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, star
         </div>
         <label className="flex items-center gap-1 text-[11px] text-slate-600"><input type="checkbox" checked={showCritical} onChange={e => setShowCritical(e.target.checked)} /> Ruta crítica</label>
         <label className="flex items-center gap-1 text-[11px] text-slate-600"><input type="checkbox" checked={showLinks} onChange={e => setShowLinks(e.target.checked)} /> Vínculos</label>
+        {baseline && baseline.size > 0 && (
+          <label className="flex items-center gap-1 text-[11px] text-slate-600"><input type="checkbox" checked={showBaseline} onChange={e => setShowBaseline(e.target.checked)} /> Línea base</label>
+        )}
         {todayX !== null && (
           <button onClick={goToday} className="flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"><CalendarDays size={12} /> Hoy</button>
         )}
@@ -158,6 +165,7 @@ export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, star
           <span className="flex items-center gap-1"><span className="w-3 h-2 rounded-sm border border-amber-400 bg-[repeating-linear-gradient(45deg,#fde68a_0,#fde68a_2px,#fffbeb_2px,#fffbeb_4px)]" /> Espera</span>
           <span className="flex items-center gap-1"><span className="w-2 h-2 rotate-45 bg-violet-600" /> Hito</span>
           {showCritical && <span className="flex items-center gap-1"><span className="w-3 h-2 rounded-sm bg-red-500" /> Crítica</span>}
+          {showBaseline && baseline && baseline.size > 0 && <span className="flex items-center gap-1"><span className="w-3 h-1 rounded-full bg-slate-400" /> Línea base</span>}
           {progress && progress.size > 0 && <span className="flex items-center gap-1"><span className="w-3 h-2 rounded-sm bg-emerald-600" /> Avance</span>}
         </div>
       </div>
@@ -207,6 +215,16 @@ export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, star
                   <span className="text-[10px] text-slate-400 shrink-0">{task.sortOrder}.</span>
                   <span className={`text-[11px] truncate ${showCritical && critical.has(task.id) ? 'text-red-700 font-semibold' : 'text-slate-700'}`}>{task.name}</span>
                 </button>
+                {showBaseline && baseline?.get(task.id) && (() => {
+                  const b = baseline.get(task.id)!;
+                  return (
+                    <div
+                      className="absolute rounded-full bg-slate-400/70"
+                      style={{ left: left + x(b.start), width: Math.max(3, (offset(b.start, b.end) + 1) * px - 1), top: ROW - 7, height: 3 }}
+                      title={`Línea base: ${b.start} → ${b.end}`}
+                    />
+                  );
+                })()}
                 {s && (task.kind === 'milestone' ? (
                   <div className={`absolute w-3 h-3 rotate-45 ${progress?.get(task.id) === 100 ? 'bg-emerald-600' : 'bg-violet-600'} border border-white shadow-sm`} style={{ left: left + x(s.start) + px / 2 - 6, top: ROW / 2 - 6 }} title={`${task.name} · ${s.start}`} />
                 ) : (

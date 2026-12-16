@@ -34,6 +34,8 @@ interface Props {
     projectId: string;
     available: boolean;
     entries: TaskProgressEntry[];
+    /** Fechas por tarea de la línea base vigente, si se fijó desde el plan. */
+    baseline?: Map<string, { start: string; end: string }>;
     /** Se registró avance en la tarea: el servidor ya derivó el de sus ítems. */
     onSaved: (taskId: string, itemIds: string[]) => void;
   };
@@ -251,6 +253,7 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
             schedule={derived.schedule}
             critical={critical}
             progress={taskPct}
+            baseline={progress?.baseline}
             startDate={startDate}
             workingDays={workingDays}
             holidays={holidays}
