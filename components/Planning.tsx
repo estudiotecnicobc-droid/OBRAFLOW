@@ -37,7 +37,7 @@ export const Planning: React.FC = () => {
   // migración, planState.status = 'unavailable' y la pestaña no aparece.
   const planItems = useMemo(() => buildPlanItems(
     project.items,
-    tasksMap,
+    new Map(Object.entries(tasksMap)),
     new Map(itemCosts.map(c => [c.id, c.totalCost])),
     officialRubro,
   ), [project.items, tasksMap, itemCosts]);
