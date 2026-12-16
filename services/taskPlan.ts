@@ -347,3 +347,21 @@ export function criticalTasks(
   }
   return critical;
 }
+
+/**
+ * % vigente de cada tarea: la última medición por fecha (y por carga, si hay
+ * dos el mismo día) que no fue reemplazada por una corrección.
+ */
+export function currentTaskProgress(entries: {
+  id: string; taskId: string; measuredOn: string; recordedAt: string; cumulativePercent: number; supersedesEntryId?: string | null;
+}[]): Map<string, number> {
+  const superseded = new Set(entries.map(e => e.supersedesEntryId).filter(Boolean));
+  const latest = new Map<string, { key: string; pct: number }>();
+  entries.forEach(e => {
+    if (superseded.has(e.id)) return;
+    const key = `${e.measuredOn}|${e.recordedAt}`;
+    const prev = latest.get(e.taskId);
+    if (!prev || key > prev.key) latest.set(e.taskId, { key, pct: e.cumulativePercent });
+  });
+  return new Map([...latest].map(([id, v]) => [id, v.pct]));
+}

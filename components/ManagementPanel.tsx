@@ -8,7 +8,9 @@ import { useProjectSchedule } from '../hooks/useProjectSchedule';
 import { useAuth } from '../context/AuthContext';
 import { usePlanningHistory, notifyPlanningHistoryChanged } from '../hooks/usePlanningHistory';
 import { useFixBaseline } from '../hooks/useFixBaseline';
-import { buildEvmCurve, todayInBuenosAires, CurveBaselineItem, CurveProgressEntry } from '../services/evmCurve';
+import { buildEvmCurve, todayInBuenosAires, CurveBaselineItem, CurveProgressEntry, pvSpansFromPlan } from '../services/evmCurve';
+import { useProjectTaskPlan } from '../hooks/useProjectTaskPlan';
+import { schedulePlan } from '../services/taskPlan';
 import { Certificate, planningHistoryService } from '../services/planningHistoryService';
 import { CertificateIssueDialog } from './planning/CertificateIssueDialog';
 
@@ -66,6 +68,8 @@ export const ManagementPanel: React.FC = () => {
 
   const { evm: evmStats, itemCosts, scheduledItems } = useProjectSchedule();
   const { hasPermission } = useAuth();
+  const { planState } = useProjectTaskPlan();
+  const savedPlan = planState.status === 'ready' && planState.plan && planState.plan.revision !== null && !planState.dirty ? planState.plan : null;
   const isAdmin = hasPermission(['admin']);
   const canEdit = hasPermission(['admin', 'project_manager']);
   const history = usePlanningHistory(project.id);
@@ -82,19 +86,35 @@ export const ManagementPanel: React.FC = () => {
     const holidays = (project.nonWorkingDates ?? []).map(h => h.date);
     if (useDb && history.activeBaseline) {
       const items: CurveBaselineItem[] = history.activeItems.map(i => ({
-        sourceBudgetItemId: i.sourceBudgetItemId, totalCost: i.totalCost, startDate: i.startDate, endDate: i.endDate,
+        sourceBudgetItemId: i.sourceBudgetItemId, totalCost: i.totalCost, startDate: i.startDate ?? '', endDate: i.endDate ?? '',
       }));
       const entries: CurveProgressEntry[] = history.entries;
-      return { ...buildEvmCurve({ items, entries, workingDays, holidays, today }), source: 'baseline' as const };
+      // Línea base fijada desde el plan de tareas: el PV sale de las fechas de cada tarea.
+      const pvSpans = history.activeBaseline.planRevision != null && history.activeTasks.length > 0
+        ? pvSpansFromPlan({ items: history.activeItems, tasks: history.activeTasks, allocations: history.activeAllocations })
+        : undefined;
+      return { ...buildEvmCurve({ items, entries, workingDays, holidays, today, pvSpans }), source: 'baseline' as const };
+    }
+    const entries: CurveProgressEntry[] = itemCosts.filter(ic => ic.progress > 0).map(ic => ({
+      id: ic.id, budgetItemId: ic.id, measuredOn: today, recordedAt: today, cumulativePercent: ic.progress,
+    }));
+    if (savedPlan) {
+      // Sin línea base pero con plan de tareas guardado: PV contra el plan actual.
+      const schedule = schedulePlan(savedPlan, project.startDate, project.workingDays ?? [1, 2, 3, 4, 5], project.nonWorkingDates ?? []);
+      const excluded = new Set(savedPlan.exclusions.map(e => e.budgetItemId));
+      const items: CurveBaselineItem[] = itemCosts.map(ic => ({ sourceBudgetItemId: ic.id, totalCost: ic.totalCost, startDate: '', endDate: '' }));
+      const pvSpans = pvSpansFromPlan({
+        items: itemCosts.map(ic => ({ sourceBudgetItemId: ic.id, totalCost: ic.totalCost, scheduleStatus: excluded.has(ic.id) ? 'excluded' as const : 'planned' as const })),
+        tasks: savedPlan.tasks.flatMap(t => { const s = schedule.get(t.id); return s ? [{ sourceTaskId: t.id, startDate: s.start, endDate: s.end }] : []; }),
+        allocations: savedPlan.allocations.map(a => ({ sourceTaskId: a.taskId, sourceBudgetItemId: a.budgetItemId, costWeight: a.costWeight })),
+      });
+      return { ...buildEvmCurve({ items, entries, workingDays, holidays, today, pvSpans }), source: 'current' as const };
     }
     const items: CurveBaselineItem[] = scheduledItems.map(si => ({
       sourceBudgetItemId: si.id, totalCost: itemCosts.find(c => c.id === si.id)?.totalCost || 0, startDate: si.start, endDate: si.end,
     }));
-    const entries: CurveProgressEntry[] = itemCosts.filter(ic => ic.progress > 0).map(ic => ({
-      id: ic.id, budgetItemId: ic.id, measuredOn: today, recordedAt: today, cumulativePercent: ic.progress,
-    }));
     return { ...buildEvmCurve({ items, entries, workingDays, holidays, today }), source: 'current' as const };
-  }, [useDb, history.activeBaseline, history.activeItems, history.entries, scheduledItems, itemCosts, project.workingDays, project.nonWorkingDates, today]);
+  }, [useDb, history.activeBaseline, history.activeItems, history.activeTasks, history.activeAllocations, history.entries, savedPlan, scheduledItems, itemCosts, project.startDate, project.workingDays, project.nonWorkingDates, today]);
   const curveData = useMemo(() => curve.points.map(p => ({ name: p.label, date: p.date, PV: p.PV, EV: p.EV })), [curve]);
   const spi = curve.summary.spi;
 

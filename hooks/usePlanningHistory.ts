@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Baseline, BaselineItem, Certificate, PlanningHistoryUnavailable, ProgressEntry, planningHistoryService,
+  Baseline, BaselineAllocation, BaselineItem, BaselineTask, Certificate, PlanningHistoryUnavailable, ProgressEntry,
+  TaskProgressEntry, planningHistoryService,
 } from '../services/planningHistoryService';
 
 const CHANGED = 'obraflow:planning-history-changed';
@@ -20,12 +21,18 @@ export interface PlanningHistory {
   activeItems: BaselineItem[];
   entries: ProgressEntry[];
   certificates: Certificate[];
+  /** Avance por tarea (vacío si la base no tiene la capa de tareas). */
+  taskEntries: TaskProgressEntry[];
+  /** Tareas y asignaciones de la línea base vigente, si se fijó desde el plan de tareas. */
+  activeTasks: BaselineTask[];
+  activeAllocations: BaselineAllocation[];
   reload: () => Promise<void>;
 }
 
 export function usePlanningHistory(projectId: string | undefined): PlanningHistory {
   const [state, setState] = useState<Omit<PlanningHistory, 'reload'>>({
     available: true, loading: true, error: null, baselines: [], activeBaseline: null, activeItems: [], entries: [], certificates: [],
+    taskEntries: [], activeTasks: [], activeAllocations: [],
   });
 
   const reload = useCallback(async () => {
@@ -37,8 +44,21 @@ export function usePlanningHistory(projectId: string | undefined): PlanningHisto
         planningHistoryService.listCertificates(projectId),
       ]);
       const activeBaseline = baselines[0] ?? null;
-      const activeItems = activeBaseline ? await planningHistoryService.listBaselineItems(activeBaseline.id) : [];
-      setState({ available: true, loading: false, error: null, baselines, activeBaseline, activeItems, entries, certificates });
+      const fromPlan = activeBaseline?.planRevision != null;
+      const [activeItems, activeTasks, activeAllocations, taskEntries] = await Promise.all([
+        activeBaseline ? planningHistoryService.listBaselineItems(activeBaseline.id) : Promise.resolve([]),
+        fromPlan ? planningHistoryService.listBaselineTasks(activeBaseline!.id) : Promise.resolve([]),
+        fromPlan ? planningHistoryService.listBaselineAllocations(activeBaseline!.id) : Promise.resolve([]),
+        // La capa de tareas (migración 20261215100000) puede faltar aunque estén la línea base y el avance.
+        planningHistoryService.listTaskProgressEntries(projectId).catch(e => {
+          if (e instanceof PlanningHistoryUnavailable) return [] as TaskProgressEntry[];
+          throw e;
+        }),
+      ]);
+      setState({
+        available: true, loading: false, error: null, baselines, activeBaseline, activeItems, entries, certificates,
+        taskEntries, activeTasks, activeAllocations,
+      });
     } catch (e) {
       if (e instanceof PlanningHistoryUnavailable) {
         setState(s => ({ ...s, available: false, loading: false, error: null }));

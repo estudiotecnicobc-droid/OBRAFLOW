@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Hammer, Hourglass, Flag, Scissors, Combine, Undo2, Ban, Trash2, Plus, Save, RotateCcw,
-  AlertTriangle, Info, CheckCircle2, Loader2, Pencil, ChevronDown, List, GanttChartSquare,
+  AlertTriangle, Info, CheckCircle2, Loader2, Pencil, ChevronDown, List, GanttChartSquare, TrendingUp,
 } from 'lucide-react';
 import { Holiday, PlanTask, PlanTaskKind } from '../types';
 import {
-  criticalTasks, itemPlanStatus, planCostTotals, PlanSourceItem, schedulePlan, taskCosts, validatePlan,
+  criticalTasks, currentTaskProgress, itemPlanStatus, planCostTotals, schedulePlan, taskCosts, validatePlan,
 } from '../services/taskPlan';
 import {
   addLooseTask, excludeItem, joinTasks, planItem, rejoinItem, removeTask, setPredecessor,
@@ -17,17 +17,10 @@ import { PlanSplitDialog } from './PlanSplitDialog';
 import { PlanLooseTaskDialog } from './PlanLooseTaskDialog';
 import { PlanJoinDialog } from './PlanJoinDialog';
 import { PlanTasksGantt } from './PlanTasksGantt';
-
-/** Ítem del presupuesto como lo necesita la vista de tareas. */
-export interface PlanItemInfo {
-  id: string;
-  name: string;
-  unit?: string;
-  cost: number;
-  /** Tiene tarea del APU: entra al plan automático, igual que hoy entra al cronograma. */
-  scheduled: boolean;
-  source: PlanSourceItem;
-}
+import { PlanItemInfo } from '../services/planItems';
+import { TaskProgressEntry, planningHistoryService } from '../services/planningHistoryService';
+import { ProgressDialog } from './planning/ProgressDialog';
+export type { PlanItemInfo } from '../services/planItems';
 
 interface Props {
   planState: UseProjectPlan;
@@ -36,6 +29,14 @@ interface Props {
   workingDays: number[];
   holidays: Holiday[];
   canEdit: boolean;
+  /** Avance por tarea (línea base y registro de avance en la base). */
+  progress?: {
+    projectId: string;
+    available: boolean;
+    entries: TaskProgressEntry[];
+    /** Se registró avance en la tarea: el servidor ya derivó el de sus ítems. */
+    onSaved: (taskId: string, itemIds: string[]) => void;
+  };
 }
 
 const money = (n: number) => `$ ${Math.round(n).toLocaleString('es-AR')}`;
@@ -48,7 +49,7 @@ const KIND_ICON: Record<PlanTaskKind, React.ReactNode> = {
 };
 const smallBtn = 'flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded-md border border-slate-200 text-slate-600 bg-white hover:bg-slate-50';
 
-export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workingDays, holidays, canEdit }) => {
+export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workingDays, holidays, canEdit, progress }) => {
   const { plan, apply } = planState;
   const [filter, setFilter] = useState<'tasks' | 'pending' | 'excluded'>('tasks');
   const [joinMode, setJoinMode] = useState(false);
@@ -60,6 +61,8 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
   const [open, setOpen] = useState<string | null>(null);
   const [view, setView] = useState<'list' | 'gantt'>('list');
   const [focus, setFocus] = useState<string | null>(null);
+  const [measuring, setMeasuring] = useState<PlanTask | null>(null);
+  const taskPct = useMemo(() => currentTaskProgress(progress?.entries ?? []), [progress?.entries]);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const itemsById = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
@@ -113,6 +116,9 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
   }, [focus, view]);
 
   if (!plan || !derived) return null;
+
+  // El avance se carga sobre tareas guardadas: con cambios sin guardar, la tarea puede no existir todavía.
+  const canMeasure = !!progress?.available && plan.revision !== null && !planState.dirty;
 
   const run = (op: Parameters<typeof apply>[0]) => {
     const message = apply(op);
@@ -244,6 +250,7 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
             plan={plan}
             schedule={derived.schedule}
             critical={critical}
+            progress={taskPct}
             startDate={startDate}
             workingDays={workingDays}
             holidays={holidays}
@@ -331,7 +338,10 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
                     <div className="text-right shrink-0 md:flex md:items-baseline md:gap-4">
                       {(derived.taskCost.get(task.id) ?? 0) > 0 && <p className="hidden md:block text-[11px] text-slate-400 tabular-nums">{money(derived.taskCost.get(task.id)!)}</p>}
                       {s && <p className="text-xs font-semibold text-slate-700 tabular-nums md:hidden">{shortDate(s.start)}{task.kind !== 'milestone' && ` → ${shortDate(s.end)}`}</p>}
-                      <p className="text-[11px] text-slate-500 md:w-20">{durationLabel}</p>
+                      <p className="text-[11px] text-slate-500 md:w-20">
+                        {durationLabel}
+                        {(taskPct.get(task.id) ?? 0) > 0 && <span className="ml-1.5 font-bold text-emerald-700">{pct(taskPct.get(task.id)!)}</span>}
+                      </p>
                       {s && <p className="hidden md:block text-xs font-semibold text-slate-700 tabular-nums w-24">{shortDate(s.start)}{task.kind !== 'milestone' && ` → ${shortDate(s.end)}`}</p>}
                       {(derived.taskCost.get(task.id) ?? 0) > 0 && <p className="md:hidden text-[11px] text-slate-400 tabular-nums">{money(derived.taskCost.get(task.id)!)}</p>}
                     </div>
@@ -365,6 +375,16 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
                         </label>
                       )}
                       <div className="flex flex-wrap gap-1.5 md:ml-auto">
+                        {progress?.available && (
+                          <button
+                            onClick={() => setMeasuring(task)}
+                            disabled={!canMeasure}
+                            className={`${smallBtn} disabled:opacity-40`}
+                            title={canMeasure ? 'Registrar avance o ver el historial' : 'Guardá el plan para cargar avance'}
+                          >
+                            <TrendingUp size={12} /> Avance
+                          </button>
+                        )}
                         <button onClick={() => setRenaming(task.id)} className={smallBtn}><Pencil size={12} /> Nombre</button>
                         {task.kind === 'work' && (
                           <button onClick={() => setSplitting(task)} className={smallBtn}><Scissors size={12} /> Desdoblar</button>
@@ -437,6 +457,29 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
         </div>
       )}
 
+      {measuring && progress && (
+        <ProgressDialog
+          projectId={progress.projectId}
+          item={{
+            id: measuring.id,
+            name: measuring.name,
+            unit: measuring.workUnit ?? '',
+            quantity: measuring.kind === 'work' ? measuring.workQuantity ?? 0 : 0,
+            progress: taskPct.get(measuring.id) ?? 0,
+          }}
+          entries={progress.entries.filter(e => e.taskId === measuring.id)}
+          onRecord={params => planningHistoryService.recordTaskProgress({ taskId: measuring.id, ...params })}
+          title={measuring.kind === 'milestone' ? 'Cumplimiento del hito' : 'Avance de la tarea'}
+          hint={(derived.byTask.get(measuring.id)?.length ?? 0) > 0
+            ? 'El avance de sus ítems del presupuesto se calcula solo, según el peso de cada tarea.'
+            : 'Tarea sin costo: su avance no cambia el de los ítems.'}
+          binary={measuring.kind === 'milestone'}
+          canEdit={canEdit}
+          onClose={() => setMeasuring(null)}
+          onSaved={() => progress.onSaved(measuring.id, (derived.byTask.get(measuring.id) ?? []).map(o => o.itemId))}
+        />
+      )}
+
       {splitting && (
         <PlanSplitDialog
           task={splitting}
@@ -474,33 +517,3 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
   );
 };
 
-/** Ítems del presupuesto con su costo y lo que necesita el plan 1:1 (mismo criterio que el cronograma por ítem). */
-export function buildPlanItems(
-  projectItems: { id: string; taskId: string; name?: string; quantity: number; manualDuration?: number; startDate?: string; crewsAssigned?: number }[],
-  apuById: Map<string, { name: string; unit?: string; category?: string; dailyYield?: number }>,
-  costById: Map<string, number>,
-  rubroOf: (category?: string, name?: string) => string,
-): PlanItemInfo[] {
-  return projectItems.map(item => {
-    const apu = apuById.get(item.taskId);
-    const name = item.name || apu?.name || 'Ítem sin tarea';
-    return {
-      id: item.id,
-      name,
-      unit: apu?.unit,
-      cost: costById.get(item.id) ?? 0,
-      scheduled: !!apu,
-      source: {
-        id: item.id,
-        name,
-        rubro: apu ? rubroOf(apu.category, apu.name) : undefined,
-        quantity: item.quantity || 0,
-        unit: apu?.unit,
-        dailyYield: apu?.dailyYield,
-        crewsAssigned: item.crewsAssigned,
-        manualDuration: item.manualDuration,
-        startDate: item.startDate,
-      },
-    };
-  });
-}

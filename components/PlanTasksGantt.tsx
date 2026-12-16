@@ -18,6 +18,8 @@ interface Props {
   holidays: Holiday[];
   /** Color por ítem desdoblado: las partes de un mismo ítem comparten tono. */
   splitItemOf: Map<string, string>;
+  /** % de avance vigente por tarea: se pinta dentro de la barra. */
+  progress?: Map<string, number>;
   onSelect?: (taskId: string) => void;
 }
 
@@ -36,7 +38,7 @@ const todayIso = () => { const d = new Date(); return iso(Date.UTC(d.getFullYear
 
 type Row = { kind: 'group'; label: string; y: number } | { kind: 'task'; task: PlanTask; y: number };
 
-export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, startDate, workingDays, holidays, splitItemOf, onSelect }) => {
+export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, startDate, workingDays, holidays, splitItemOf, progress, onSelect }) => {
   const isMobile = useIsMobile();
   const [scale, setScale] = useState<Scale>('week');
   const [showLinks, setShowLinks] = useState(true);
@@ -156,6 +158,7 @@ export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, star
           <span className="flex items-center gap-1"><span className="w-3 h-2 rounded-sm border border-amber-400 bg-[repeating-linear-gradient(45deg,#fde68a_0,#fde68a_2px,#fffbeb_2px,#fffbeb_4px)]" /> Espera</span>
           <span className="flex items-center gap-1"><span className="w-2 h-2 rotate-45 bg-violet-600" /> Hito</span>
           {showCritical && <span className="flex items-center gap-1"><span className="w-3 h-2 rounded-sm bg-red-500" /> Crítica</span>}
+          {progress && progress.size > 0 && <span className="flex items-center gap-1"><span className="w-3 h-2 rounded-sm bg-emerald-600" /> Avance</span>}
         </div>
       </div>
 
@@ -205,13 +208,17 @@ export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, star
                   <span className={`text-[11px] truncate ${showCritical && critical.has(task.id) ? 'text-red-700 font-semibold' : 'text-slate-700'}`}>{task.name}</span>
                 </button>
                 {s && (task.kind === 'milestone' ? (
-                  <div className="absolute w-3 h-3 rotate-45 bg-violet-600 border border-white shadow-sm" style={{ left: left + x(s.start) + px / 2 - 6, top: ROW / 2 - 6 }} title={`${task.name} · ${s.start}`} />
+                  <div className={`absolute w-3 h-3 rotate-45 ${progress?.get(task.id) === 100 ? 'bg-emerald-600' : 'bg-violet-600'} border border-white shadow-sm`} style={{ left: left + x(s.start) + px / 2 - 6, top: ROW / 2 - 6 }} title={`${task.name} · ${s.start}`} />
                 ) : (
                   <div
                     className={`absolute rounded-sm ${task.kind === 'wait' ? 'border border-amber-400 bg-[repeating-linear-gradient(45deg,#fde68a_0,#fde68a_3px,#fffbeb_3px,#fffbeb_6px)]' : t.bar}`}
                     style={{ left: left + x(s.start), width: Math.max(3, (offset(s.start, s.end) + 1) * px - 1), top: 8, height: ROW - 16 }}
-                    title={`${task.name} · ${s.start} → ${s.end} · ${s.duration} d${task.calendar === 'calendar' ? ' corridos' : ''}`}
-                  />
+                    title={`${task.name} · ${s.start} → ${s.end} · ${s.duration} d${task.calendar === 'calendar' ? ' corridos' : ''}${progress?.get(task.id) ? ` · ${progress.get(task.id)} %` : ''}`}
+                  >
+                    {task.kind === 'work' && (progress?.get(task.id) ?? 0) > 0 && (
+                      <div className="h-full rounded-sm bg-emerald-600/80" style={{ width: `${Math.min(100, progress!.get(task.id)!)}%` }} />
+                    )}
+                  </div>
                 ))}
               </div>
             );

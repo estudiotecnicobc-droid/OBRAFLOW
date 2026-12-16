@@ -11,6 +11,7 @@ import {
   schedulePlan,
   taskCosts,
   criticalTasks,
+  currentTaskProgress,
   validatePlan,
 } from '../taskPlan';
 import { computeSchedule } from '../scheduleEngine';
@@ -299,5 +300,21 @@ describe('criticalTasks: ruta crítica del plan', () => {
       ],
     };
     expect([...criticalTasks(plan, '2026-03-02', WORKING, [])].sort()).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('currentTaskProgress', () => {
+  it('toma la última medición vigente de cada tarea y saltea las corregidas', () => {
+    const e = (id: string, taskId: string, measuredOn: string, recordedAt: string, pct: number, supersedesEntryId?: string) =>
+      ({ id, taskId, measuredOn, recordedAt, cumulativePercent: pct, supersedesEntryId });
+    const map = currentTaskProgress([
+      e('1', 'A', '2026-03-02', '2026-03-02T10:00', 20),
+      e('2', 'A', '2026-03-05', '2026-03-05T10:00', 60),
+      e('3', 'A', '2026-03-05', '2026-03-06T09:00', 55, '2'),
+      e('4', 'B', '2026-03-03', '2026-03-03T10:00', 100),
+      e('5', 'B', '2026-03-01', '2026-03-07T10:00', 30),
+    ]);
+    expect(map.get('A')).toBe(55);
+    expect(map.get('B')).toBe(100);
   });
 });

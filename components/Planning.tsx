@@ -24,9 +24,8 @@ import { useFixBaseline } from '../hooks/useFixBaseline';
 import { planningHistoryService, BaselineItem } from '../services/planningHistoryService';
 import { ProgressDialog } from './planning/ProgressDialog';
 import { useIsMobile } from '../hooks/useMediaQuery';
-import { useProjectPlan } from '../hooks/useProjectPlan';
-import { PlanTasks, buildPlanItems } from './PlanTasks';
-import { officialRubro } from '../src/features/budgets/rubroMap';
+import { useProjectTaskPlan } from '../hooks/useProjectTaskPlan';
+import { PlanTasks } from './PlanTasks';
 
 export const Planning: React.FC = () => {
   const {
@@ -40,19 +39,7 @@ export const Planning: React.FC = () => {
 
   // Plan de tareas (capa separada de los ítems). Si la base no tiene la
   // migración, planState.status = 'unavailable' y la pestaña no aparece.
-  const planItems = useMemo(() => buildPlanItems(
-    project.items,
-    tasksMap,
-    new Map(itemCosts.map(c => [c.id, c.totalCost])),
-    officialRubro,
-  ), [project.items, tasksMap, itemCosts]);
-  const planSources = useMemo(() => planItems.filter(i => i.scheduled).map(i => i.source), [planItems]);
-  const planItemIds = useMemo(() => planItems.map(i => i.id), [planItems]);
-  const planDependencies = useMemo(
-    () => resolveDependencies(project.dependencies, project.items.map(i => ({ id: i.id, legacyDependencies: i.dependencies }))),
-    [project.dependencies, project.items],
-  );
-  const planState = useProjectPlan(project.id, planSources, planItemIds, planDependencies);
+  const { planState, items: planItems } = useProjectTaskPlan();
   const tasksViewAvailable = planState.status === 'ready' || planState.status === 'error';
 
   const canEditProgress = hasPermission(['admin', 'project_manager']);
@@ -266,6 +253,10 @@ export const Planning: React.FC = () => {
   // evm.BAC es la suma de totalCost de todos los ítems — equivalente al reduce anterior.
   const handleSnapshot = async () => {
       if (useDb) {
+          if (planState.status === 'ready' && planState.dirty) {
+              alert('El plan de tareas tiene cambios sin guardar. Guardalo (o descartá los cambios) antes de fijar la línea base.');
+              return;
+          }
           const name = prompt('Nombre para la nueva línea base:', `Línea base ${history.baselines.length + 1}`);
           if (!name) return;
           try {
@@ -334,7 +325,7 @@ export const Planning: React.FC = () => {
           const items = selectedSnapshotId ? dbBaselineItems[selectedSnapshotId] : undefined;
           if (!items) return null;
           // Foto fija: fechas guardadas al fijar la línea base, sin recalcular.
-          return new Map(items.map(i => [i.sourceBudgetItemId, { start: i.startDate, end: i.endDate }]));
+          return new Map(items.filter(i => i.startDate && i.endDate).map(i => [i.sourceBudgetItemId, { start: i.startDate!, end: i.endDate! }]));
       }
       if (!selectedSnapshot) return null;
       const items = selectedSnapshot.items || [];
@@ -1416,6 +1407,18 @@ export const Planning: React.FC = () => {
                           workingDays={project.workingDays || [1, 2, 3, 4, 5]}
                           holidays={project.nonWorkingDates || []}
                           canEdit={hasPermission(['admin', 'project_manager'])}
+                          progress={useDb ? {
+                              projectId: project.id,
+                              available: true,
+                              entries: history.taskEntries,
+                              onSaved: async (_taskId, itemIds) => {
+                                  // El servidor ya derivó el avance de los ítems: se refleja en pantalla.
+                                  try {
+                                      const current = await planningHistoryService.itemProgress(itemIds);
+                                      current.forEach((value, id) => updateBudgetItem(id, { progress: value }));
+                                  } catch (e) { console.error(e); }
+                              },
+                          } : undefined}
                       />
                   )}
               </div>

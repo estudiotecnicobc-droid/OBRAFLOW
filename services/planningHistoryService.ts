@@ -16,6 +16,8 @@ export interface Baseline {
   scheduleStart: string;
   scheduleEnd: string;
   engineVersion: string;
+  /** Revisión del plan de tareas que se fotografió; null en una línea base por ítem. */
+  planRevision: number | null;
 }
 
 export interface BaselineItem {
@@ -29,10 +31,45 @@ export interface BaselineItem {
   quantity: number;
   unitCost: number;
   totalCost: number;
+  /** null en los ítems fuera del plan (costo sin tiempo) de una línea base de tareas. */
+  startDate: string | null;
+  endDate: string | null;
+  durationDays: number | null;
+  sortOrder: number;
+  scheduleStatus: 'planned' | 'excluded';
+}
+
+export interface BaselineTask {
+  sourceTaskId: string;
+  name: string;
+  kind: 'work' | 'wait' | 'milestone';
+  rubro: string | null;
+  sortOrder: number;
   startDate: string;
   endDate: string;
   durationDays: number;
-  sortOrder: number;
+  calendar: 'working' | 'calendar';
+}
+
+export interface BaselineAllocation {
+  sourceTaskId: string;
+  sourceBudgetItemId: string;
+  costWeight: number;
+}
+
+export interface TaskProgressEntry {
+  id: string;
+  taskId: string;
+  taskName: string | null;
+  measuredOn: string;
+  recordedAt: string;
+  method: 'percent' | 'quantity';
+  quantityDone: number | null;
+  workQuantity: number | null;
+  cumulativePercent: number;
+  supersedesEntryId: string | null;
+  correctionReason: string | null;
+  note: string | null;
 }
 
 export interface ProgressEntry {
@@ -104,12 +141,27 @@ function fail(error: { code?: string; message: string } | null): never | void {
 const baselineFromRow = (r: any): Baseline => ({
   id: r.id, projectId: r.project_id, number: r.number, name: r.name, createdAt: r.created_at,
   totalCost: n(r.total_cost), scheduleStart: r.schedule_start, scheduleEnd: r.schedule_end, engineVersion: r.engine_version,
+  planRevision: r.plan_revision ?? null,
 });
 
 const baselineItemFromRow = (r: any): BaselineItem => ({
   id: r.id, baselineId: r.baseline_id, sourceBudgetItemId: r.source_budget_item_id, taskId: r.task_id, rubro: r.rubro,
   description: r.description, unit: r.unit, quantity: n(r.quantity), unitCost: n(r.unit_cost), totalCost: n(r.total_cost),
-  startDate: r.start_date, endDate: r.end_date, durationDays: r.duration_days, sortOrder: r.sort_order,
+  startDate: r.start_date ?? null, endDate: r.end_date ?? null, durationDays: r.duration_days ?? null, sortOrder: r.sort_order,
+  scheduleStatus: r.schedule_status === 'excluded' ? 'excluded' : 'planned',
+});
+
+const baselineTaskFromRow = (r: any): BaselineTask => ({
+  sourceTaskId: r.source_task_id, name: r.name, kind: r.kind, rubro: r.rubro, sortOrder: r.sort_order,
+  startDate: r.start_date, endDate: r.end_date, durationDays: r.duration_days, calendar: r.calendar,
+});
+
+const taskEntryFromRow = (r: any): TaskProgressEntry => ({
+  id: r.id, taskId: r.task_id, taskName: r.task_name, measuredOn: r.measured_on, recordedAt: r.recorded_at, method: r.method,
+  quantityDone: r.quantity_done == null ? null : n(r.quantity_done),
+  workQuantity: r.work_quantity == null ? null : n(r.work_quantity),
+  cumulativePercent: n(r.cumulative_percent), supersedesEntryId: r.supersedes_entry_id,
+  correctionReason: r.correction_reason, note: r.note,
 });
 
 const entryFromRow = (r: any): ProgressEntry => ({
@@ -160,6 +212,62 @@ export const planningHistoryService = {
     });
     fail(error);
     return data as string;
+  },
+
+  async listBaselineTasks(baselineId: string): Promise<BaselineTask[]> {
+    const { data, error } = await supabase.from('project_baseline_tasks').select('*').eq('baseline_id', baselineId).order('sort_order');
+    fail(error);
+    return (data || []).map(baselineTaskFromRow);
+  },
+
+  async listBaselineAllocations(baselineId: string): Promise<BaselineAllocation[]> {
+    const { data, error } = await supabase.from('project_baseline_allocations')
+      .select('source_task_id, source_budget_item_id, cost_weight').eq('baseline_id', baselineId);
+    fail(error);
+    return (data || []).map((r: any) => ({ sourceTaskId: r.source_task_id, sourceBudgetItemId: r.source_budget_item_id, costWeight: n(r.cost_weight) }));
+  },
+
+  /** Línea base de una obra con plan de tareas: fechas por tarea; el servidor copia tareas, asignaciones y vínculos. */
+  async createBaselineFromPlan(params: {
+    projectId: string; name: string; engineVersion: string; expectedRevision: number;
+    scheduleParams: Record<string, unknown>; items: Omit<BaselineItemPayload, 'start_date' | 'end_date' | 'duration_days'>[];
+    tasks: { task_id: string; start_date: string; end_date: string; duration_days: number }[];
+  }): Promise<string> {
+    const { data, error } = await supabase.rpc('create_project_baseline_from_plan', {
+      p_project_id: params.projectId, p_name: params.name, p_engine_version: params.engineVersion,
+      p_expected_revision: params.expectedRevision, p_schedule_params: params.scheduleParams,
+      p_items: params.items, p_tasks: params.tasks,
+    });
+    fail(error);
+    return data as string;
+  },
+
+  async listTaskProgressEntries(projectId: string): Promise<TaskProgressEntry[]> {
+    const { data, error } = await supabase.from('task_progress_entries').select('*').eq('project_id', projectId)
+      .order('measured_on').order('recorded_at');
+    fail(error);
+    return (data || []).map(taskEntryFromRow);
+  },
+
+  /** Avance de una tarea; el servidor deriva el avance de sus ítems (Σ peso × %). */
+  async recordTaskProgress(params: {
+    taskId: string; measuredOn: string; method: 'percent' | 'quantity'; value: number;
+    note?: string; supersedes?: string; reason?: string;
+  }): Promise<{ entryId: string; progress: number; itemsSynced: number }> {
+    const { data, error } = await supabase.rpc('record_task_progress', {
+      p_task_id: params.taskId, p_measured_on: params.measuredOn, p_method: params.method, p_value: params.value,
+      p_note: params.note ?? null, p_supersedes: params.supersedes ?? null, p_reason: params.reason ?? null, p_sync_items: true,
+    });
+    fail(error);
+    return { entryId: (data as any).entry_id, progress: n((data as any).cumulative_percent), itemsSynced: n((data as any).items_synced) };
+  },
+
+  /** Avance vigente de ítems (budget_items.progress, que actualiza el servidor al medir). */
+  async itemProgress(itemIds: string[]): Promise<Map<string, number>> {
+    if (itemIds.length === 0) return new Map();
+    const { data, error } = await supabase.from('budget_items').select('id, progress').in('id', itemIds);
+    fail(error);
+    return new Map((data || []).map((r: any) => [r.id, n(r.progress)]));
   },
 
   async listProgressEntries(projectId: string): Promise<ProgressEntry[]> {

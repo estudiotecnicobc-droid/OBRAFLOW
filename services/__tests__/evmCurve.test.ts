@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildBaselineItems } from '../baselineBuilder';
 import { buildEvmCurve, percentAt, effectiveEntries, plannedValueByDay, todayInBuenosAires } from '../evmCurve';
+import { pvSpansFromPlan } from '../evmCurve';
 
 const LV = [1, 2, 3, 4, 5];
 
@@ -82,5 +83,49 @@ describe('buildBaselineItems', () => {
 describe('todayInBuenosAires', () => {
   it('no salta al día siguiente después de las 21 h', () => {
     expect(todayInBuenosAires(new Date('2026-12-15T01:30:00Z'))).toBe('2026-12-14');
+  });
+});
+
+describe('curva con plan de tareas', () => {
+  // Losa de $1.000 en encofrado (25 %) y hormigonado (75 %) con curado en el medio;
+  // gastos generales de $300 fuera del plan, repartidos en todo el plazo.
+  const items = [
+    { sourceBudgetItemId: 'losa', totalCost: 1000, startDate: '2026-03-02', endDate: '2026-03-13', scheduleStatus: 'planned' as const },
+    { sourceBudgetItemId: 'gg', totalCost: 300, startDate: null as unknown as string, endDate: null as unknown as string, scheduleStatus: 'excluded' as const },
+  ];
+  const tasks = [
+    { sourceTaskId: 'enc', startDate: '2026-03-02', endDate: '2026-03-03' },
+    { sourceTaskId: 'cur', startDate: '2026-03-04', endDate: '2026-03-10' },
+    { sourceTaskId: 'hor', startDate: '2026-03-11', endDate: '2026-03-13' },
+  ];
+  const allocations = [
+    { sourceTaskId: 'enc', sourceBudgetItemId: 'losa', costWeight: 25 },
+    { sourceTaskId: 'hor', sourceBudgetItemId: 'losa', costWeight: 75 },
+  ];
+
+  it('reparte el costo por tarea y los ítems fuera del plan en todo el plazo, sin perder centavos', () => {
+    const spans = pvSpansFromPlan({ items, tasks, allocations });
+    expect(spans).toEqual([
+      { totalCost: 250, startDate: '2026-03-02', endDate: '2026-03-03' },
+      { totalCost: 750, startDate: '2026-03-11', endDate: '2026-03-13' },
+      { totalCost: 300, startDate: '2026-03-02', endDate: '2026-03-13' },
+    ]);
+    const odd = pvSpansFromPlan({
+      items: [{ sourceBudgetItemId: 'x', totalCost: 100 }],
+      tasks: tasks.slice(0, 3),
+      allocations: [33.33, 33.33, 33.34].map((w, i) => ({ sourceTaskId: tasks[i].sourceTaskId, sourceBudgetItemId: 'x', costWeight: w })),
+    });
+    expect(odd.reduce((s, t) => s + t.totalCost, 0)).toBe(100);
+  });
+
+  it('la curva llega al total y no suma valor durante el curado', () => {
+    const { points, summary } = buildEvmCurve({
+      items: items as any, entries: [], workingDays: [1, 2, 3, 4, 5], holidays: [], today: '2026-03-10',
+      pvSpans: pvSpansFromPlan({ items, tasks, allocations }),
+    });
+    expect(summary.bac).toBe(1300);
+    expect(points[points.length - 1].PV).toBe(1300);
+    // Al 10/3: encofrado completo (250) + 7 de 10 días hábiles de gastos generales (210).
+    expect(summary.pvToday).toBe(460);
   });
 });

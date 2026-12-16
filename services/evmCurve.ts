@@ -74,7 +74,7 @@ export function workingDaysBetween(start: string, end: string, workingDays: numb
 }
 
 /** Valor planificado por día, en centavos. */
-export function plannedValueByDay(items: CurveBaselineItem[], workingDays: number[], holidays: string[]): Map<string, number> {
+export function plannedValueByDay(items: (CurveSpan & { sourceBudgetItemId?: string })[], workingDays: number[], holidays: string[]): Map<string, number> {
   const holidaySet = new Set(holidays);
   const byDay = new Map<string, number>();
   const add = (day: string, c: number) => byDay.set(day, (byDay.get(day) || 0) + c);
@@ -115,24 +115,74 @@ export function percentAt(list: CurveProgressEntry[] | undefined, date: string):
   return pct;
 }
 
+/** Tramo de costo en el tiempo (una tarea, o un ítem fuera del plan repartido en todo el plazo). */
+export interface CurveSpan {
+  totalCost: number;
+  startDate: string;
+  endDate: string;
+}
+
+/**
+ * Tramos de PV de una línea base con plan de tareas. El costo de cada ítem se
+ * reparte entre sus tareas según el peso (en centavos, el residuo a la última);
+ * cada tarea lo distribuye en sus días hábiles. Los ítems fuera del plan (costo
+ * sin tiempo: gastos generales, seguros) se reparten parejo en todo el plazo.
+ * La suma de los tramos es igual al total de la línea base.
+ */
+export function pvSpansFromPlan(params: {
+  items: { sourceBudgetItemId: string; totalCost: number; scheduleStatus?: 'planned' | 'excluded' }[];
+  tasks: { sourceTaskId: string; startDate: string; endDate: string }[];
+  allocations: { sourceTaskId: string; sourceBudgetItemId: string; costWeight: number }[];
+}): CurveSpan[] {
+  const { items, tasks, allocations } = params;
+  if (tasks.length === 0) return [];
+  const taskById = new Map(tasks.map(t => [t.sourceTaskId, t]));
+  const costByTask = new Map<string, number>();
+  const start = tasks.reduce((m, t) => (t.startDate < m ? t.startDate : m), tasks[0].startDate);
+  const end = tasks.reduce((m, t) => (t.endDate > m ? t.endDate : m), tasks[0].endDate);
+  let spreadCents = 0;
+  for (const item of items) {
+    const total = cents(item.totalCost);
+    const own = allocations.filter(a => a.sourceBudgetItemId === item.sourceBudgetItemId && taskById.has(a.sourceTaskId));
+    if (own.length === 0 || item.scheduleStatus === 'excluded') { spreadCents += total; continue; }
+    const weight = own.reduce((s, a) => s + a.costWeight, 0);
+    let used = 0;
+    own.forEach((a, i) => {
+      const share = i === own.length - 1 ? total - used : Math.round(total * a.costWeight / weight);
+      used += share;
+      costByTask.set(a.sourceTaskId, (costByTask.get(a.sourceTaskId) || 0) + share);
+    });
+  }
+  const spans: CurveSpan[] = [];
+  costByTask.forEach((c, taskId) => {
+    const t = taskById.get(taskId)!;
+    spans.push({ totalCost: c / 100, startDate: t.startDate, endDate: t.endDate });
+  });
+  if (spreadCents > 0) spans.push({ totalCost: spreadCents / 100, startDate: start, endDate: end });
+  return spans;
+}
+
 export function buildEvmCurve(params: {
   items: CurveBaselineItem[];
   entries: CurveProgressEntry[];
   workingDays: number[];
   holidays: string[];
   today: string;
+  /** Tramos del plan de tareas; si no se dan, el PV sale de las fechas de cada ítem. */
+  pvSpans?: CurveSpan[];
 }): { points: CurvePoint[]; summary: CurveSummary } {
   const { items, entries, workingDays, holidays, today } = params;
   const bacCents = items.reduce((s, i) => s + cents(i.totalCost), 0);
   const bac = bacCents / 100;
-  if (items.length === 0) {
+  const spans: CurveSpan[] = params.pvSpans ?? items;
+  if (items.length === 0 || spans.length === 0) {
     return { points: [], summary: { bac: 0, pvToday: 0, evToday: 0, sv: 0, spi: null, plannedPercent: 0, physicalPercent: 0 } };
   }
 
-  const pvDay = plannedValueByDay(items, workingDays, holidays);
+  const pvDay = plannedValueByDay(spans, workingDays, holidays);
   const byItem = effectiveEntries(entries);
-  const start = items.reduce((m, i) => (i.startDate < m ? i.startDate : m), items[0].startDate);
-  const end = items.reduce((m, i) => (i.endDate > m ? i.endDate : m), items[0].endDate);
+  const start = spans.reduce((m, i) => (i.startDate < m ? i.startDate : m), spans[0].startDate);
+  const end = spans.reduce((m, i) => (i.endDate > m ? i.endDate : m), spans[0].endDate);
   const last = today > end ? today : end;
   const sortedDays = [...pvDay.keys()].sort();
 
