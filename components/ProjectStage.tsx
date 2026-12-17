@@ -4,6 +4,8 @@ import { useERP } from '../context/ERPContext';
 import { useAuth } from '../context/AuthContext';
 import { useProjectSchedule } from '../hooks/useProjectSchedule';
 import { ProjectStatus } from '../types';
+import { useFixBaseline } from '../hooks/useFixBaseline';
+import { PlanningHistoryUnavailable } from '../services/planningHistoryService';
 
 export type ProjectStage = 'budget' | 'works';
 
@@ -13,11 +15,28 @@ export const getProjectStage = (status?: ProjectStatus | string): ProjectStage =
 export const PassToWorksDialog: React.FC<{ onClose: () => void; onDone?: () => void }> = ({ onClose, onDone }) => {
   const { project, updateProjectSettings, createSnapshot } = useERP();
   const { evm } = useProjectSchedule();
+  const fixBaseline = useFixBaseline();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const confirm = () => {
+  const confirm = async () => {
     const today = new Date().toLocaleDateString('es-AR');
-    createSnapshot(`Línea base al pasar a obra (${today})`, evm.BAC);
+    const name = `Línea base al pasar a obra (${today})`;
+    setSaving(true);
+    setError(null);
+    try {
+      await fixBaseline(name);
+    } catch (e) {
+      if (!(e instanceof PlanningHistoryUnavailable)) {
+        setError(`No se pudo fijar la línea base: ${e instanceof Error ? e.message : e}`);
+        setSaving(false);
+        return;
+      }
+      // Base sin las tablas de planificación todavía: línea base en el navegador, como antes.
+      createSnapshot(name, evm.BAC);
+    }
     updateProjectSettings({ status: 'active' });
+    setSaving(false);
     onClose();
     onDone?.();
   };
@@ -35,9 +54,10 @@ export const PassToWorksDialog: React.FC<{ onClose: () => void; onDone?: () => v
           <li>Se fija la <strong>línea base</strong> del cronograma con el presupuesto actual.</li>
           <li>Se habilita el módulo <strong>Obra</strong>: planificación, avance y control.</li>
         </ol>
+        {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
         <div className="flex justify-end gap-3 pt-2">
           <button onClick={onClose} className="px-4 py-2.5 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancelar</button>
-          <button onClick={confirm} className="px-4 py-2.5 rounded-lg bg-green-700 hover:bg-green-800 text-white text-sm font-bold">Aprobar y pasar a obra</button>
+          <button onClick={confirm} disabled={saving} className="px-4 py-2.5 rounded-lg bg-green-700 hover:bg-green-800 text-white text-sm font-bold disabled:opacity-50">{saving ? 'Fijando línea base…' : 'Aprobar y pasar a obra'}</button>
         </div>
       </div>
     </div>

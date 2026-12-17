@@ -1,0 +1,138 @@
+import type { ProjectPlan } from '../types';
+
+/** Medición mínima para saber el avance vigente y la fecha de la última. */
+export interface MedicionBase {
+  id: string;
+  measuredOn: string;
+  recordedAt: string;
+  cumulativePercent: number;
+  supersedesEntryId?: string | null;
+}
+
+export interface ItemParaAvance {
+  id: string;
+  taskName: string;
+  category: string;
+  unit: string;
+  quantity: number;
+  progress: number;
+}
+
+export interface FilaAvance {
+  tipo: 'tarea' | 'item';
+  id: string;
+  nombre: string;
+  rubro: string;
+  unidad: string;
+  cantidad: number;
+  porcentaje: number;
+  ultimaMedicion: string | null;
+  hito: boolean;
+  /** Ítems del presupuesto que mueve (tareas del plan). */
+  itemIds: string[];
+}
+
+export type FiltroAvance = 'todas' | 'pendientes' | 'en_curso' | 'terminadas';
+
+/** Última medición vigente (no corregida) por clave. */
+export function ultimaMedicionPor<T extends MedicionBase>(entries: T[], clave: (e: T) => string): Map<string, T> {
+  const corregidas = new Set(entries.map(e => e.supersedesEntryId).filter(Boolean) as string[]);
+  const ultima = new Map<string, T>();
+  for (const e of entries) {
+    if (corregidas.has(e.id)) continue;
+    const k = clave(e);
+    const prev = ultima.get(k);
+    if (!prev || `${e.measuredOn}|${e.recordedAt}` > `${prev.measuredOn}|${prev.recordedAt}`) ultima.set(k, e);
+  }
+  return ultima;
+}
+
+const SIN_RUBRO = 'Sin rubro';
+
+export function filasDesdeItems(items: ItemParaAvance[], entries: (MedicionBase & { budgetItemId: string })[]): FilaAvance[] {
+  const ultima = ultimaMedicionPor(entries, e => e.budgetItemId);
+  return items.map(i => ({
+    tipo: 'item' as const,
+    id: i.id,
+    nombre: i.taskName,
+    rubro: i.category || SIN_RUBRO,
+    unidad: i.unit,
+    cantidad: i.quantity,
+    porcentaje: i.progress || 0,
+    ultimaMedicion: ultima.get(i.id)?.measuredOn ?? null,
+    hito: false,
+    itemIds: [i.id],
+  }));
+}
+
+/**
+ * Tareas del plan que se miden (trabajos e hitos; las esperas no) y, aparte, los ítems
+ * que quedaron fuera del plan pero tienen costo, que se miden por ítem.
+ */
+export function filasDesdePlan(
+  plan: ProjectPlan,
+  items: ItemParaAvance[],
+  taskEntries: (MedicionBase & { taskId: string })[],
+  itemEntries: (MedicionBase & { budgetItemId: string })[],
+): FilaAvance[] {
+  const ultima = ultimaMedicionPor(taskEntries, e => e.taskId);
+  const itemsPorId = new Map(items.map(i => [i.id, i]));
+  const porTarea = new Map<string, string[]>();
+  plan.allocations.forEach(a => porTarea.set(a.taskId, [...(porTarea.get(a.taskId) ?? []), a.budgetItemId]));
+
+  const tareas: FilaAvance[] = [...plan.tasks]
+    .filter(t => t.kind !== 'wait')
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map(t => {
+      const ids = porTarea.get(t.id) ?? [];
+      const primerItem = ids.length ? itemsPorId.get(ids[0]) : undefined;
+      const u = ultima.get(t.id);
+      return {
+        tipo: 'tarea' as const,
+        id: t.id,
+        nombre: t.name,
+        rubro: t.rubro || primerItem?.category || SIN_RUBRO,
+        unidad: t.workUnit ?? '',
+        cantidad: t.kind === 'work' ? t.workQuantity ?? 0 : 0,
+        porcentaje: u?.cumulativePercent ?? 0,
+        ultimaMedicion: u?.measuredOn ?? null,
+        hito: t.kind === 'milestone',
+        itemIds: ids,
+      };
+    });
+
+  const excluidos = new Set(plan.exclusions.map(e => e.budgetItemId));
+  const fuera = filasDesdeItems(items.filter(i => excluidos.has(i.id)), itemEntries)
+    .map(f => ({ ...f, rubro: `${f.rubro} · fuera del plan` }));
+  return [...tareas, ...fuera];
+}
+
+export function filtrarFilas(filas: FilaAvance[], filtro: FiltroAvance, texto: string): FilaAvance[] {
+  const q = texto.trim().toLocaleLowerCase('es');
+  return filas.filter(f => {
+    if (filtro === 'pendientes' && f.porcentaje > 0) return false;
+    if (filtro === 'en_curso' && (f.porcentaje <= 0 || f.porcentaje >= 100)) return false;
+    if (filtro === 'terminadas' && f.porcentaje < 100) return false;
+    return !q || f.nombre.toLocaleLowerCase('es').includes(q) || f.rubro.toLocaleLowerCase('es').includes(q);
+  });
+}
+
+export function agruparPorRubro(filas: FilaAvance[]): [string, FilaAvance[]][] {
+  const grupos = new Map<string, FilaAvance[]>();
+  filas.forEach(f => grupos.set(f.rubro, [...(grupos.get(f.rubro) ?? []), f]));
+  return [...grupos];
+}
+
+/**
+ * Ítems cuyo avance no tiene respaldo en el historial con fecha: se cargó en la tabla
+ * (antes de que existiera el registro con fecha) y no aparece en la curva.
+ */
+export function avanceSinFecha(items: ItemParaAvance[], entries: (MedicionBase & { budgetItemId: string })[]): ItemParaAvance[] {
+  const ultima = ultimaMedicionPor(entries, e => e.budgetItemId);
+  return items.filter(i => {
+    const p = i.progress || 0;
+    if (p <= 0) return false;
+    const u = ultima.get(i.id);
+    return !u || Math.abs(u.cumulativePercent - p) > 0.005;
+  });
+}

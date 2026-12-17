@@ -453,7 +453,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         type: 'ol',
         items: [
           'La obra pasa al estado **En obra**.',
-          'Se fija la **línea base** del cronograma con el presupuesto actual, para comparar después lo real contra lo previsto.',
+          'Se guarda la **línea base**: una foto fija de las fechas y los costos de cada tarea. No cambia aunque después modifiques el presupuesto o el cronograma, y contra ella se compara el avance y se certifica.',
           'Se habilita el módulo **Obra**: planificación, avance y control.',
         ],
       },
@@ -478,6 +478,57 @@ export const HELP_ARTICLES: HelpArticle[] = [
       },
       { type: 'p', text: 'Durante la obra, cargá el avance real para compararlo con lo planificado.' },
       { type: 'tip', text: 'Para ver más Gantt, tocá el botón de **pantalla completa** (arriba a la derecha; se sale con Esc). Los colores, las capas, el cursor de fecha, el plan base y exportar están en **Opciones** (el ícono de controles), que se abre solo cuando lo necesitás.' },
+      { type: 'tip', text: 'Si cambiás mucho el plan, podés guardar una línea base nueva con **Opciones → Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
+    ],
+  },
+  {
+    id: 'tareas-del-plan',
+    section: 'obra',
+    title: 'Tareas del plan: desdoblar, juntar, esperas e hitos',
+    summary: 'Planificar por tareas reales, no por ítems del presupuesto.',
+    tab: 'planning',
+    keywords: ['tareas', 'desdoblar', 'juntar', 'espera', 'curado', 'hito', 'ruta crítica', 'fuera del plan', 'sectores'],
+    blocks: [
+      { type: 'p', text: 'El presupuesto ordena costos y certificados; el cronograma, lo que se hace en obra. Un ítem puede ejecutarse en varias etapas o sectores, y hay tareas sin precio, como el curado o una inspección. Por eso Planificación tiene la vista **Tareas**.' },
+      {
+        type: 'ol',
+        items: [
+          'Entrá a **Planificación → Tareas**. Si la obra todavía no tiene plan, se arma solo: una tarea por ítem, con las mismas fechas de la tabla. Tocá **Guardar plan**.',
+          'Tocá una tarea y **Desdoblar**: la plantilla de hormigón armado la parte en encofrado, armadura, hormigonado, curado (7 días corridos) y desencofrado; también hay instalación en dos etapas y por sectores. El costo del ítem se reparte entre las partes, sin duplicarse.',
+          'Con **Juntar** unís varias tareas que hace la misma cuadrilla. Con **+ Espera** y **+ Hito** agregás tiempos sin trabajo y momentos clave entre dos tareas.',
+          'Los ítems que tienen costo pero no tiempo propio (gastos generales, seguros, honorarios) se sacan con **Sacar del plan**. Los ítems nuevos del presupuesto aparecen en **Pendientes**.',
+          'En **Gantt** ves el plan con la ruta crítica en rojo: las tareas que, si se atrasan, atrasan el fin de obra.',
+        ],
+      },
+      { type: 'tip', text: 'Arriba se ven tres totales: lo que está en el plan, lo que queda sin tiempo y lo pendiente de planificar. Al fijar la línea base tiene que estar todo planificado o fuera del plan.' },
+    ],
+  },
+  {
+    id: 'avance-y-certificados',
+    section: 'obra',
+    title: 'Cargar el avance y ver cómo va la obra',
+    summary: 'Planificación arma el plan; Avance y control registra lo hecho, compara y certifica.',
+    tab: 'management',
+    keywords: ['avance', 'medición', 'certificado', 'certificar', 'curva s', 'spi', 'control', 'atraso', 'seguimiento'],
+    blocks: [
+      { type: 'p', text: '**Planificación** es para armar el plan antes de empezar: tareas, orden, plazos y la línea base. Lo que se va haciendo en la obra se carga en **Avance y control**.' },
+      {
+        type: 'ol',
+        items: [
+          'En **Avance y control → Cargar avance**, buscá la tarea y tocá **Registrar**. Poné la **fecha de medición** y lo ejecutado: en cantidad (por ejemplo, 35 m² de 100) o en porcentaje.',
+          'Cada medición queda en el **historial** de la tarea. Si te equivocaste, tocá **Corregir**: la medición original queda tachada y se guarda el motivo.',
+          'En **Cómo va la obra** ves en una frase si la obra va al día, atrasada o adelantada, cuánto debería estar hecho y cuánto está hecho, y la curva semana a semana.',
+          'Para certificar, tocá **Emitir certificado**, elegí el período y mirá la vista previa. Se certifica el avance medido hasta la fecha de cierre, a los precios de la línea base. Los emitidos están en la pestaña **Certificados**.',
+        ],
+      },
+      { type: 'p', text: 'El avance se mide en proporción al costo: terminar la estructura mueve la obra más que terminar la limpieza. Por eso «la obra va 5 puntos atrasada» quiere decir 5 % del presupuesto.' },
+      { type: 'p', text: 'Si la obra tiene plan de tareas, se mide por tarea y el avance de cada ítem del presupuesto se calcula solo, según el peso de sus tareas. Los ítems que quedaron fuera del plan se miden aparte, al final de la lista.' },
+      { type: 'p', text: 'Si cargaste porcentajes en la tabla de Planificación antes de que existiera el registro con fecha, aparece un aviso: mientras tanto se cuentan como medidos hoy. Tocá **Registrar con fecha** para que la curva muestre cuándo se hicieron.' },
+      { type: 'p', text: 'El **Gantt de seguimiento** muestra las barras del plan fijado debajo de las actuales, para ver qué se corrió.' },
+      { type: 'p', text: 'Durante la beta los certificados son **provisionales**: un documento interno, sin validación contractual.' },
+      { type: 'p', text: 'Un certificado emitido no se modifica. Si después corregís una medición, la diferencia entra en el certificado siguiente (puede ser un importe negativo). Un administrador puede aprobarlo o anular el último.' },
+      { type: 'p', text: 'Las tareas que agregaste después de fijar la línea base se certifican como **adicionales**, a su precio actual.' },
+      { type: 'tip', text: 'Los términos técnicos (valor ganado, SPI) están en **Detalle técnico**, debajo de la curva. El costo real, el CPI y el estimado a conclusión aparecen cuando se carguen los gastos reales de la obra.' },
     ],
   },
   {
@@ -753,6 +804,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-17-avance-y-control',
+    date: '2026-12-17',
+    tag: 'mejora',
+    title: 'Avance y control, más claro',
+    body: 'Planificación queda para armar el plan, y lo que se va haciendo se carga en Avance y control → Cargar avance, con fecha. La pantalla abre con una frase que dice si la obra va al día, atrasada o adelantada, cuánto debería estar hecho y cuánto está hecho, y una curva en % de obra. El Gantt de seguimiento y los certificados tienen su pestaña, y los términos técnicos quedan en Detalle técnico. La curva de Inicio ahora dibuja la línea de lo hecho con el mismo avance.',
+    articleId: 'avance-y-certificados',
+  },
+  {
     id: '2026-12-16-avance-visible',
     date: '2026-12-16',
     tag: 'corrección',
@@ -761,12 +820,35 @@ export const CHANGELOG: ChangelogEntry[] = [
     articleId: 'plan-de-trabajos',
   },
   {
+    id: '2026-12-16-tareas-del-plan',
+    date: '2026-12-16',
+    tag: 'nuevo',
+    title: 'Planificación por tareas',
+    body: 'Planificación tiene la vista Tareas: desdoblá un ítem en etapas o sectores con plantillas (hormigón armado, instalaciones, por sectores), juntá tareas, agregá esperas como el curado e hitos, y sacá del plan los ítems sin tiempo propio. El Gantt de tareas marca la ruta crítica, y el avance se carga por tarea: el de los ítems se calcula solo.',
+    articleId: 'tareas-del-plan',
+  },
+  {
     id: '2026-12-15-gantt-compacto',
     date: '2026-12-15',
     tag: 'mejora',
     title: 'Más lugar para el Gantt',
     body: 'En Planificación, los datos de la obra entran en una sola línea, los controles en una sola barra y las opciones del Gantt se abren solo cuando las pedís. Hay un botón de pantalla completa para ver el cronograma de punta a punta. En el celular el Gantt se ve al lado de la lista de tareas, en escala semanal, y Editar y Generar plan están en Opciones.',
     articleId: 'plan-de-trabajos',
+  },
+  {
+    id: '2026-12-14-avance-y-certificados',
+    date: '2026-12-14',
+    tag: 'nuevo',
+    title: 'Avance con fecha, línea base fija y certificados guardados',
+    body: 'Cada medición de avance queda con su fecha y su historial, y se puede corregir sin perder la original. La línea base es una foto fija que no cambia con el presupuesto. Los certificados se guardan en tu cuenta (ya no solo en el navegador), con período, anterior, acumulado y del período. La curva de control compara lo planificado con lo ejecutado de verdad.',
+    articleId: 'avance-y-certificados',
+  },
+  {
+    id: '2026-12-14-predecesora',
+    date: '2026-12-14',
+    tag: 'corrección',
+    title: 'Cambiar la predecesora ya no deja vínculos repetidos',
+    body: 'En Planificación, al elegir otra predecesora desde la columna «Precedencia» la anterior se reemplaza. Antes quedaban las dos y había que pasar primero por «Inicio». Si la nueva predecesora formaría un ciclo, se avisa y no se guarda.',
   },
   {
     id: '2026-11-09-landing-demo',

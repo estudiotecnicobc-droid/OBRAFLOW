@@ -8,7 +8,7 @@ import {
   ChevronsRight, Users, Check, Layout, List, PenTool,
   ZoomIn, ZoomOut, MoveRight, Download, Printer, FileText, ChevronLeft, ChevronRight, DollarSign, TrendingUp, Crosshair,
   ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Flag, GitBranch, Activity, CalendarDays, Sparkles,
-  Maximize2, Minimize2, SlidersHorizontal
+  Maximize2, Minimize2, SlidersHorizontal, ListTree
 } from 'lucide-react';
 import { LinkType, ProjectDependency } from '../types';
 import { toLocalDate, diffDays } from '../services/calculationService';
@@ -17,21 +17,56 @@ import { comparePlanVsReal } from '../services/planVsReal';
 import { APUBuilder } from './APUBuilder';
 import { ResizableSplitPane } from './ResizableSplitPane';
 import { AutoPlanModal } from './AutoPlanModal';
+import { setSinglePredecessor } from '../services/dependencyEdit';
+import { useAuth } from '../context/AuthContext';
+import { usePlanningHistory } from '../hooks/usePlanningHistory';
+import { useFixBaseline } from '../hooks/useFixBaseline';
+import { planningHistoryService, BaselineItem } from '../services/planningHistoryService';
+import { ProgressDialog } from './planning/ProgressDialog';
 import { useIsMobile } from '../hooks/useMediaQuery';
+import { abrirAvanceYControlEn } from '../services/controlNavigation';
+import { useProjectTaskPlan } from '../hooks/useProjectTaskPlan';
+import { PlanTasks } from './PlanTasks';
 
-export const Planning: React.FC = () => {
+interface PlanningProps {
+  /** 'plan': armar y fijar el plan. 'control': solo el seguimiento (dentro de Avance y control). */
+  mode?: 'plan' | 'control';
+  onNavigate?: (tab: string) => void;
+}
+
+export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate }) => {
   const {
     project, tasks, tasksMap, updateBudgetItem,
     createSnapshot, snapshots, measurementSheets,
-    addDependency, removeDependency
+    updateProjectSettings
   } = useERP();
 
   const { evm, itemCosts, scheduledItems, cpmItems, criticalPathStats } = useProjectSchedule();
+  const { hasPermission } = useAuth();
+
+  // Plan de tareas (capa separada de los ítems). Si la base no tiene la
+  // migración, planState.status = 'unavailable' y la pestaña no aparece.
+  const { planState, items: planItems } = useProjectTaskPlan();
+  const tasksViewAvailable = planState.status === 'ready' || planState.status === 'error';
+
+  const canEditProgress = hasPermission(['admin', 'project_manager']);
+  // Línea base fija y avance con fecha en Supabase. Si la base todavía no tiene las tablas
+  // (useDb = false) se sigue usando la línea base del navegador como antes.
+  const history = usePlanningHistory(project.id);
+  // Hasta saber si la base tiene las tablas nuevas se muestra el modo anterior.
+  const useDb = history.available && !history.loading;
+  const fixBaseline = useFixBaseline();
+  const [progressItemId, setProgressItemId] = useState<string | null>(null);
+  const baselineTouched = useRef(false);
+  const [dbBaselineItems, setDbBaselineItems] = useState<Record<string, BaselineItem[]>>({});
 
   // --- UI STATE ---
   // El Gantt dejó de ser una pestaña aparte (Etapa B): ahora es un panel que se abre al
   // lado de la tabla de Planificación, con scroll vertical compartido.
-  const [viewMode, setViewMode] = useState<'table' | 'control'>('table');
+  const [viewMode, setViewMode] = useState<'table' | 'control' | 'tasks'>(mode === 'control' ? 'control' : 'table');
+  const isControlMode = mode === 'control';
+  // En Planificación el avance no se carga: se va a Avance y control (si no hay navegación, se abre el diálogo).
+  const irACargarAvance = onNavigate && useDb ? () => { abrirAvanceYControlEn('cargar'); onNavigate('management'); } : null;
   const [showGanttPanel, setShowGanttPanel] = useState(true);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(null);
@@ -71,7 +106,7 @@ export const Planning: React.FC = () => {
   const [timeScale, setTimeScale] = useState<'day' | 'week' | 'month' | 'quarter' | 'project'>(
       () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches ? 'week' : 'day'));
   const [ganttScale, setGanttScale] = useState(40); // Pixels per day
-  const [controlSubView, setControlSubView] = useState<'table' | 'gantt'>('table');
+  const [controlSubView, setControlSubView] = useState<'table' | 'gantt'>(mode === 'control' ? 'gantt' : 'table');
   // scrollContainerRef: panel del Gantt (compartido entre el panel de Tabla y el de Control,
   // nunca se montan los dos a la vez). tableScrollRef: tabla de Planificación cuando el panel
   // de Gantt está abierto. sidebarRef: lista simplificada del Gantt en Seguimiento y Control.
@@ -226,11 +261,65 @@ export const Planning: React.FC = () => {
 
   // --- SNAPSHOT HANDLER ---
   // evm.BAC es la suma de totalCost de todos los ítems — equivalente al reduce anterior.
-  const handleSnapshot = () => {
+  const handleSnapshot = async () => {
+      if (useDb) {
+          if (planState.status === 'ready' && planState.dirty) {
+              alert('El plan de tareas tiene cambios sin guardar. Guardalo (o descartá los cambios) antes de fijar la línea base.');
+              return;
+          }
+          const name = prompt('Nombre para la nueva línea base:', `Línea base ${history.baselines.length + 1}`);
+          if (!name) return;
+          try {
+              const id = await fixBaseline(name);
+              setSelectedSnapshotId(id);
+          } catch (e) {
+              alert(`No se pudo fijar la línea base: ${e instanceof Error ? e.message : e}`);
+          }
+          return;
+      }
       const name = prompt("Nombre para la línea base (Snapshot):", `Linea Base ${snapshots.length + 1}`);
       if (name) {
           createSnapshot(name, evm.BAC);
       }
+  };
+
+  // Línea base de Supabase: por defecto la vigente; los ítems de otras se cargan al elegirlas.
+  useEffect(() => {
+      if (useDb && !baselineTouched.current && !selectedSnapshotId && history.activeBaseline) setSelectedSnapshotId(history.activeBaseline.id);
+  }, [useDb, history.activeBaseline, selectedSnapshotId]);
+  useEffect(() => {
+      if (!useDb || !selectedSnapshotId || dbBaselineItems[selectedSnapshotId]) return;
+      if (history.activeBaseline?.id === selectedSnapshotId) {
+          setDbBaselineItems(m => ({ ...m, [selectedSnapshotId]: history.activeItems }));
+          return;
+      }
+      if (!history.baselines.some(b => b.id === selectedSnapshotId)) return;
+      planningHistoryService.listBaselineItems(selectedSnapshotId)
+          .then(items => setDbBaselineItems(m => ({ ...m, [selectedSnapshotId]: items })))
+          .catch(() => undefined);
+  }, [useDb, history.activeBaseline, history.activeItems, history.baselines, selectedSnapshotId, dbBaselineItems]);
+
+  const baselineOptions = useDb
+      ? history.baselines.map(b => ({ id: b.id, label: `${b.number}. ${b.name} · ${new Date(b.createdAt).toLocaleDateString()}` }))
+      : snapshots.map(s => ({ id: s.id, label: `${s.name} · ${new Date(s.date).toLocaleDateString()}` }));
+
+  const baselineQtyOf = (itemId: string, taskId: string): number => {
+      if (useDb) {
+          return (dbBaselineItems[selectedSnapshotId || ''] || []).find(i => i.sourceBudgetItemId === itemId)?.quantity || 0;
+      }
+      const snapshot = snapshots.find(s => s.id === selectedSnapshotId);
+      return (snapshot ? (snapshot.items.find(i => i.id === itemId) || snapshot.items.find(i => i.taskId === taskId)) : undefined)?.quantity || 0;
+  };
+
+  /** Costo base de un ítem según la línea base elegida (Supabase o navegador). */
+  const baselineCostOf = (itemId: string, taskId: string, unitCost: number): number => {
+      if (useDb) {
+          const bi = (dbBaselineItems[selectedSnapshotId || ''] || []).find(i => i.sourceBudgetItemId === itemId);
+          return bi ? bi.totalCost : 0;
+      }
+      const snapshot = snapshots.find(s => s.id === selectedSnapshotId);
+      const baseItem = snapshot ? (snapshot.items.find(i => i.id === itemId) || snapshot.items.find(i => i.taskId === taskId)) : undefined;
+      return (baseItem?.quantity || 0) * unitCost;
   };
 
   // --- PLAN BASE EN EL GANTT (Etapa C1) ---
@@ -242,6 +331,12 @@ export const Planning: React.FC = () => {
   );
 
   const baselineSchedule = useMemo(() => {
+      if (useDb) {
+          const items = selectedSnapshotId ? dbBaselineItems[selectedSnapshotId] : undefined;
+          if (!items) return null;
+          // Foto fija: fechas guardadas al fijar la línea base, sin recalcular.
+          return new Map(items.filter(i => i.startDate && i.endDate).map(i => [i.sourceBudgetItemId, { start: i.startDate!, end: i.endDate! }]));
+      }
       if (!selectedSnapshot) return null;
       const items = selectedSnapshot.items || [];
       const deps = resolveDependencies(project.dependencies, items.map(i => ({ id: i.id, legacyDependencies: i.dependencies })));
@@ -263,7 +358,7 @@ export const Planning: React.FC = () => {
           workingDays,
           project.nonWorkingDates || [],
       );
-  }, [selectedSnapshot, tasks, project.dependencies, project.startDate, project.nonWorkingDates, workingDays]);
+  }, [useDb, dbBaselineItems, selectedSnapshotId, selectedSnapshot, tasks, project.dependencies, project.startDate, project.nonWorkingDates, workingDays]);
 
   // Banda "Plan vs Real": contra la línea base si hay una elegida; si no, conteo por estado.
   const planVsReal = useMemo(() => {
@@ -492,19 +587,16 @@ export const Planning: React.FC = () => {
   };
 
   const handleSetPredecessor = (itemId: string, predId: string) => {
-      // Remove existing predecessors (Single select logic)
-      const existing = allDependencies.filter(d => d.toTaskId === itemId);
-      existing.forEach(d => removeDependency(d.id));
-      
-      if (predId) {
-          addDependency({
-              id: crypto.randomUUID(),
-              fromTaskId: predId,
-              toTaskId: itemId,
-              type: LinkType.FS,
-              lag: 0
-          });
+      // Una sola escritura con la lista final: llamar a removeDependency y addDependency
+      // en el mismo render dejaba la predecesora anterior duplicada.
+      const result = setSinglePredecessor(allDependencies, itemId, predId);
+      if (result.ok === false) {
+          alert(result.reason === 'cycle'
+              ? 'No se puede elegir esa predecesora porque generaría un ciclo.'
+              : 'Una tarea no puede ser predecesora de sí misma.');
+          return;
       }
+      updateProjectSettings({ dependencies: result.dependencies });
   };
 
   // --- TABLA DE PRESUPUESTO/PLANIFICACIÓN ---
@@ -605,7 +697,15 @@ export const Planning: React.FC = () => {
                             className={`flex items-center justify-center gap-1 ${showGanttPanel ? '' : 'flex-col'}`}
                             title={medPercent != null ? `Según Planilla de Mediciones: ${medPercent}%` : undefined}
                           >
-                              {editMode ? (
+                              {useDb ? (
+                                  <button
+                                    onClick={() => irACargarAvance ? irACargarAvance() : setProgressItemId(item.id)}
+                                    className={`font-bold text-slate-700 rounded px-1.5 py-0.5 ${editMode ? 'border border-slate-300 hover:border-emerald-500' : 'hover:bg-slate-100'}`}
+                                    title={irACargarAvance ? 'El avance se carga en Avance y control' : canEditProgress ? 'Registrar avance o ver el historial' : 'Ver historial de avance'}
+                                  >
+                                      {item.progress || 0}%
+                                  </button>
+                              ) : editMode ? (
                                   <div className="flex items-center gap-1">
                                       <input
                                         type="number"
@@ -1065,7 +1165,7 @@ export const Planning: React.FC = () => {
         : 'flex flex-col h-full gap-3 animate-in fade-in duration-500'}>
 
       {/* Cabecera compacta: título y datos de la obra en una sola línea (oculta en pantalla completa) */}
-      {!fullscreen && (
+      {!fullscreen && !isControlMode && (
           <div className="bg-white px-4 py-2.5 rounded-xl shadow-sm border border-slate-100 flex items-center gap-x-6 gap-y-1 flex-wrap print:hidden [@media(max-height:520px)]:hidden">
               <h2 className="text-base font-bold text-slate-800 flex items-center gap-2 mr-auto">
                   <Calendar size={18} className="text-blue-600" /> Planificación de Obra
@@ -1084,16 +1184,44 @@ export const Planning: React.FC = () => {
       )}
 
       {showAutoPlan && <AutoPlanModal onClose={() => setShowAutoPlan(false)} />}
+      {progressItemId && (() => {
+          const bi = project.items.find(i => i.id === progressItemId);
+          const ic = itemCosts.find(c => c.id === progressItemId);
+          if (!bi) return null;
+          return (
+              <ProgressDialog
+                  projectId={project.id}
+                  item={{ id: bi.id, name: ic?.taskName || tasksMap[bi.taskId]?.name || 'Tarea', unit: ic?.unit || tasksMap[bi.taskId]?.unit || '', quantity: bi.quantity || 0, progress: bi.progress || 0 }}
+                  entries={history.entries.filter(e => e.budgetItemId === bi.id)}
+                  hint={planState.plan?.revision != null && planState.plan.allocations.some(a => a.budgetItemId === bi.id)
+                      ? 'Este ítem se mide desde sus tareas (Planificación → Tareas). Cargá acá solo si querés certificar un avance distinto.'
+                      : undefined}
+                  canEdit={canEditProgress}
+                  onClose={() => setProgressItemId(null)}
+                  // El servidor ya guardó el avance; solo se refleja en pantalla.
+                  onSaved={(progress) => updateBudgetItem(bi.id, { progress })}
+              />
+          );
+      })()}
 
       {/* Main Content */}
       <div className={`flex-1 min-h-0 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col ${fullscreen ? '' : isMobile ? 'min-h-[78dvh]' : 'min-h-[70vh]'} [@media(max-height:520px)]:min-h-[calc(100dvh-1.5rem)]`}>
 
           {/* Barra única: vistas, acciones y controles del Gantt de uso diario */}
           <div className="flex items-center gap-1.5 md:gap-2 px-2 md:px-3 py-2 border-b border-slate-200 bg-slate-50 print:hidden flex-wrap">
+              {!isControlMode && (
               <div className="flex bg-white rounded-lg border border-slate-200 p-0.5">
                   <button onClick={() => setViewMode('table')} className={segBtn(viewMode === 'table')} aria-label="Tabla" title="Tabla"><span className="flex items-center gap-1"><List size={14} /> <span className="hidden md:inline">Tabla</span></span></button>
-                  <button onClick={() => setViewMode('control')} className={segBtn(viewMode === 'control')} aria-label="Seguimiento" title="Seguimiento y control"><span className="flex items-center gap-1"><TrendingUp size={14} /> <span className="hidden md:inline">Seguimiento</span></span></button>
+                  {tasksViewAvailable && (
+                      <button onClick={() => setViewMode('tasks')} className={segBtn(viewMode === 'tasks')} aria-label="Tareas" title="Tareas del plan: desdoblar, juntar, esperas, hitos e ítems fuera del plan"><span className="flex items-center gap-1"><ListTree size={14} /> <span className="hidden md:inline">Tareas</span></span></button>
+                  )}
               </div>
+              )}
+              {!isControlMode && irACargarAvance && (
+                  <button onClick={irACargarAvance} className={toolBtn()} title="El avance de obra se carga en Avance y control" aria-label="Cargar avance">
+                      <TrendingUp size={14} /> <span className="hidden 2xl:inline">Cargar avance</span>
+                  </button>
+              )}
 
               {viewMode === 'table' && (
                   <>
@@ -1170,7 +1298,7 @@ export const Planning: React.FC = () => {
                           <Activity size={13} /> {planVsRealChip.label}
                       </span>
                   )}
-                  {(showsGantt || isMobile) && (
+                  {(showsGantt || (isMobile && viewMode !== 'tasks')) && (
                       <button onClick={() => setShowOptions(v => !v)} className={toolBtn(showOptions)} aria-expanded={showOptions} aria-label="Opciones del Gantt" title="Opciones: colores, capas, cursor de fecha, plan base y exportar">
                           <SlidersHorizontal size={14} /> <span className="hidden 2xl:inline">Opciones</span>
                       </button>
@@ -1187,7 +1315,7 @@ export const Planning: React.FC = () => {
           </div>
 
           {/* Opciones del Gantt: se despliegan solo cuando se piden */}
-          {(showsGantt || isMobile) && showOptions && (() => {
+          {(showsGantt || (isMobile && viewMode !== 'tasks')) && showOptions && (() => {
               const chip = (active: boolean) =>
                   `flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${active ? 'bg-white text-slate-700 border-slate-300 shadow-sm' : 'bg-white text-slate-400 border-slate-200 hover:text-slate-600'}`;
               return (
@@ -1257,13 +1385,13 @@ export const Planning: React.FC = () => {
                       <span className="text-xs font-bold text-slate-600">Plan base</span>
                       <select
                           value={selectedSnapshotId || ''}
-                          onChange={(e) => setSelectedSnapshotId(e.target.value || null)}
+                          onChange={(e) => { baselineTouched.current = true; setSelectedSnapshotId(e.target.value || null); }}
                           className="text-[11px] text-slate-600 outline-none bg-transparent max-w-[160px]"
                           title="Línea base contra la que se compara el cronograma"
                       >
                           <option value="">— ninguna —</option>
-                          {snapshots.map(s => (
-                              <option key={s.id} value={s.id}>{s.name} · {new Date(s.date).toLocaleDateString()}</option>
+                          {baselineOptions.map(o => (
+                              <option key={o.id} value={o.id}>{o.label}</option>
                           ))}
                       </select>
                       {selectedSnapshotId && (
@@ -1292,6 +1420,40 @@ export const Planning: React.FC = () => {
               </div>
               );
           })()}
+
+          {viewMode === 'tasks' && (
+              <div className="flex-1 overflow-y-auto bg-slate-50">
+                  {planState.status === 'error' ? (
+                      <div className="p-4 text-xs text-red-700">
+                          No se pudo cargar el plan de tareas: {planState.error}.{' '}
+                          <button onClick={planState.reload} className="underline font-bold">Reintentar</button>
+                      </div>
+                  ) : (
+                      <PlanTasks
+                          planState={planState}
+                          items={planItems}
+                          startDate={project.startDate}
+                          workingDays={project.workingDays || [1, 2, 3, 4, 5]}
+                          holidays={project.nonWorkingDates || []}
+                          canEdit={hasPermission(['admin', 'project_manager'])}
+                          progress={useDb ? {
+                              projectId: project.id,
+                              available: true,
+                              entries: history.taskEntries,
+                              baseline: new Map(history.activeTasks.map(t => [t.sourceTaskId, { start: t.startDate, end: t.endDate }])),
+                              recordIn: irACargarAvance ?? undefined,
+                              onSaved: async (_taskId, itemIds) => {
+                                  // El servidor ya derivó el avance de los ítems: se refleja en pantalla.
+                                  try {
+                                      const current = await planningHistoryService.itemProgress(itemIds);
+                                      current.forEach((value, id) => updateBudgetItem(id, { progress: value }));
+                                  } catch (e) { console.error(e); }
+                              },
+                          } : undefined}
+                      />
+                  )}
+              </div>
+          )}
 
           {viewMode === 'table' && !showGanttPanel && (
               <div className="flex-1 overflow-auto">
@@ -1331,7 +1493,7 @@ export const Planning: React.FC = () => {
                           splitterWidth={isMobile ? 12 : 4}
                           left={
                               <div className="h-full bg-white overflow-y-auto flex flex-col print:hidden" ref={sidebarRef} onScroll={handleSidebarScroll}>
-                          <div style={{ height: HEADER_HEIGHT }} className="bg-slate-100 border-b border-slate-200 flex items-center px-4 text-[11px] font-bold text-slate-600 uppercase sticky top-0 z-10 tracking-wide">
+                          <div style={{ height: HEADER_HEIGHT }} className="shrink-0 bg-slate-100 border-b border-slate-200 flex items-center px-4 text-[11px] font-bold text-slate-600 uppercase sticky top-0 z-10 tracking-wide">
                               <div className="hidden md:block w-10 text-center border-r border-slate-200/50 mr-2">ID</div>
                               <div className="flex-1 px-2 border-r border-slate-200/50 mr-2">Tarea</div>
                               <div className="hidden md:block w-16 text-center border-r border-slate-200/50 mr-2">Dur.</div>
@@ -1342,7 +1504,7 @@ export const Planning: React.FC = () => {
                               <div
                                   key={item.id}
                                   style={{ height: ROW_HEIGHT }}
-                                  className={`flex items-center px-4 border-b border-slate-100 hover:bg-slate-50 text-xs group cursor-pointer transition-colors ${item.type === 'summary' ? 'bg-slate-50 font-bold text-slate-800' : 'text-slate-600'} ${item.isCritical && item.type !== 'summary' ? 'bg-red-50/20' : ''}`}
+                                  className={`flex shrink-0 items-center px-4 border-b border-slate-100 hover:bg-slate-50 text-xs group cursor-pointer transition-colors ${item.type === 'summary' ? 'bg-slate-50 font-bold text-slate-800' : 'text-slate-600'} ${item.isCritical && item.type !== 'summary' ? 'bg-red-50/20' : ''}`}
                                   onClick={() => item.type !== 'summary' && setEditingItemId(item.id)}
                               >
                                   <div className="hidden md:block w-10 text-center text-slate-400 font-mono text-[10px] border-r border-slate-100 mr-2">{item.index || ''}</div>
@@ -1399,11 +1561,11 @@ export const Planning: React.FC = () => {
                           <select 
                               className="text-sm border border-slate-300 rounded-lg p-1.5 bg-white focus:ring-2 focus:ring-blue-500 outline-none"
                               value={selectedSnapshotId || ''}
-                              onChange={(e) => setSelectedSnapshotId(e.target.value)}
+                              onChange={(e) => { baselineTouched.current = true; setSelectedSnapshotId(e.target.value || null); }}
                           >
                               <option value="">-- Seleccionar Snapshot --</option>
-                              {snapshots.map(s => (
-                                  <option key={s.id} value={s.id}>{s.name} ({new Date(s.date).toLocaleDateString()})</option>
+                              {baselineOptions.map(o => (
+                                  <option key={o.id} value={o.id}>{o.label}</option>
                               ))}
                           </select>
                       </div>
@@ -1413,14 +1575,8 @@ export const Planning: React.FC = () => {
                           const controlData = project.items.map(item => {
                               const ic = itemCosts.find(c => c.id === item.id);
                               if (!ic) return null;
-                              const snapshot = snapshots.find(s => s.id === selectedSnapshotId);
-                              let baseQty = 0;
-                              if (snapshot) {
-                                  const baseItem = snapshot.items.find(i => i.id === item.id) || snapshot.items.find(i => i.taskId === item.taskId);
-                                  if (baseItem) baseQty = baseItem.quantity;
-                              }
                               const currentCost  = ic.totalCost;
-                              const baselineCost = baseQty * ic.unitCost;
+                              const baselineCost = baselineCostOf(item.id, item.taskId, ic.unitCost);
                               const earnedValue  = ic.earnedValue;
                               return { baselineCost, currentCost, earnedValue };
                           }).filter(Boolean) as any[];
@@ -1491,15 +1647,9 @@ export const Planning: React.FC = () => {
                                   if (!ic || !task) return null;
 
                                   // Costos desde itemCosts — sin recálculo de calculateUnitPrice.
-                                  const snapshot = snapshots.find(s => s.id === selectedSnapshotId);
-                                  let baseQty = 0;
-                                  if (snapshot) {
-                                      const baseItem = snapshot.items.find(i => i.id === item.id) || snapshot.items.find(i => i.taskId === item.taskId);
-                                      if (baseItem) baseQty = baseItem.quantity;
-                                  }
-
                                   const currentCost  = ic.totalCost;
-                                  const baselineCost = baseQty * ic.unitCost;
+                                  const baselineCost = baselineCostOf(item.id, item.taskId, ic.unitCost);
+                                  const baseQty      = baselineQtyOf(item.id, item.taskId);
                                   const deviation    = currentCost - baselineCost;
                                   const progress     = ic.progress;
                                   const earnedValue  = ic.earnedValue;

@@ -179,7 +179,7 @@ const AppContent = () => {
       case 'dashboard':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker', 'client']}><Dashboard key="dashboard" onNavigate={setActiveTab} /></ProtectedRoute>;
       case 'management': 
-        return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'client']}>{gate('management', 'Avance y control', <ManagementPanel />)}</ProtectedRoute>;
+        return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'client']}>{gate('management', 'Avance y control', <ManagementPanel onNavigate={setActiveTab} />)}</ProtectedRoute>;
       case 'subcontractors': 
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><Subcontractors /></ProtectedRoute>;
       case 'budget':
@@ -190,7 +190,7 @@ const AppContent = () => {
       case 'apu':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><APUBuilder /></ProtectedRoute>;
       case 'planning': 
-        return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker']}>{gate('planning', 'Planificación', <Planning />)}</ProtectedRoute>;
+        return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker']}>{gate('planning', 'Planificación', <Planning onNavigate={setActiveTab} />)}</ProtectedRoute>;
       case 'reception': 
         return <ProtectedRoute allowedRoles={['admin', 'worker']}><MaterialReception /></ProtectedRoute>;
       case 'tools': 

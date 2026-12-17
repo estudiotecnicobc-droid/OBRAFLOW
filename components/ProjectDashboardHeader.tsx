@@ -2,6 +2,10 @@ import React, { useMemo } from 'react';
 import { CalendarDays, Flag } from 'lucide-react';
 import { useERP } from '../context/ERPContext';
 import { useProjectSchedule } from '../hooks/useProjectSchedule';
+import { useObraCurve } from '../hooks/useObraCurve';
+import { curvaEnPorcentaje } from '../services/obraStatus';
+import { parseCivil } from '../services/evmCurve';
+import { abrirAvanceYControlEn } from '../services/controlNavigation';
 
 const DAY = 86400000;
 const MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
@@ -33,9 +37,11 @@ const Ring: React.FC<{ value: number; color: string; label: string; title: strin
   );
 };
 
-export const ProjectDashboardHeader: React.FC = () => {
+export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => void }> = ({ onNavigate }) => {
   const { project } = useERP();
-  const { itemCosts, cpmItems, evm, criticalPathStats } = useProjectSchedule();
+  const { cpmItems, evm, criticalPathStats } = useProjectSchedule();
+  // La misma curva que Avance y control: plan (línea base o cronograma) y avance con fecha.
+  const { curve, today: hoyCivil, sinFecha } = useObraCurve();
 
   const data = useMemo(() => {
     if (!project.startDate || cpmItems.length === 0) return null;
@@ -49,36 +55,29 @@ export const ProjectDashboardHeader: React.FC = () => {
     const weeks = Math.max(1, Math.ceil(totalDays / 7));
     const week = Math.min(weeks, Math.floor(elapsed / 7) + 1);
 
-    const costById = new Map<string, number>(itemCosts.map(ic => [ic.id, ic.totalCost] as [string, number]));
-    const bac = itemCosts.reduce((a, ic) => a + ic.totalCost, 0);
-    const plannedAt = (t: number) => {
-      if (bac <= 0) return 0;
-      let pv = 0;
-      for (const it of cpmItems) {
-        const cost = costById.get(it.id) ?? 0;
-        const s = it.earlyStart, f = it.earlyFinish;
-        const share = t >= f ? 1 : t <= s ? 0 : (t - s) / Math.max(f - s, DAY);
-        pv += cost * share;
-      }
-      return pv / bac;
-    };
-    const curve = Array.from({ length: weeks + 1 }, (_, w) => plannedAt(Math.min(end, start + w * 7 * DAY)));
-    const planToday = plannedAt(now);
-    const physical = evm.BAC > 0 ? evm.EV / evm.BAC : 0;
+    const serie = curvaEnPorcentaje(curve.points, curve.summary.bac, { fecha: hoyCivil, plan: curve.summary.plannedPercent, hecho: curve.summary.physicalPercent });
+    const planToday = curve.summary.plannedPercent / 100;
+    const physical = curve.summary.physicalPercent / 100;
     const financial = evm.BAC > 0 ? evm.AC / evm.BAC : 0;
 
     const fmt = (t: number) => { const d = new Date(t); return { day: d.getDate(), month: MONTHS[d.getMonth()], year: d.getFullYear() }; };
-    return { start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, curve, planToday, physical, financial, todayFrac: elapsed / totalDays };
-  }, [project.startDate, cpmItems, itemCosts, evm, criticalPathStats]);
+    // Eje en tiempo: del inicio de la curva (o de la obra) al final del plan.
+    const t0 = serie.length ? Math.min(serie[0].t, start) : start;
+    const t1 = serie.length ? Math.max(serie[serie.length - 1].t, end) : end;
+    return { start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, serie, t0, t1, planToday, physical, financial, todayFrac: elapsed / totalDays, now: parseCivil(hoyCivil).getTime() };
+  }, [project.startDate, cpmItems, evm, criticalPathStats, curve, hoyCivil]);
 
   if (!data) return null;
 
   const W = 640, H = 220, L = 40, T = 14, B = 196;
-  const x = (w: number) => L + (w / data.weeks) * (W - L - 10);
+  const span = Math.max(1, data.t1 - data.t0);
+  const xt = (t: number) => L + ((t - data.t0) / span) * (W - L - 10);
   const y = (v: number) => B - v * (B - T);
-  const planPts = data.curve.map((v, w) => `${x(w).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const todayX = L + data.todayFrac * (W - L - 10);
-  const step = Math.max(1, Math.ceil(data.weeks / 6));
+  const planPts = data.serie.map(p => `${xt(p.t).toFixed(1)},${y(p.plan / 100).toFixed(1)}`).join(' ');
+  const realPts = data.serie.filter(p => p.hecho != null).map(p => `${xt(p.t).toFixed(1)},${y(p.hecho! / 100).toFixed(1)}`).join(' ');
+  const todayX = xt(Math.min(Math.max(data.now, data.t0), data.t1));
+  const ticks = Array.from({ length: 6 }, (_, i) => data.t0 + (span * i) / 5);
+  const tickLabel = (t: number) => { const d = new Date(t); return `${d.getDate()}/${d.getMonth() + 1}`; };
   const deltaPts = Math.round((data.physical - data.planToday) * 100);
 
   return (
@@ -124,16 +123,21 @@ export const ProjectDashboardHeader: React.FC = () => {
                 <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="10" fill="#64748b">{v * 100} %</text>
               </g>
             ))}
-            {Array.from({ length: data.weeks + 1 }, (_, w) => w).filter(w => w % step === 0).map(w => (
-              <text key={w} x={x(w)} y={B + 18} textAnchor="middle" fontSize="10" fill="#64748b">S{w}</text>
+            {ticks.map(t => (
+              <text key={t} x={xt(t)} y={B + 18} textAnchor="middle" fontSize="10" fill="#64748b">{tickLabel(t)}</text>
             ))}
             <polyline points={planPts} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="7 5" />
+            {realPts && <polyline points={realPts} fill="none" stroke="#ea580c" strokeWidth="3" strokeLinejoin="round" />}
             <line x1={todayX} x2={todayX} y1={T} y2={B} stroke="#ea580c" strokeDasharray="4 4" />
             <text x={todayX} y={T - 3} textAnchor="middle" fontSize="10" fontWeight="700" fill="#ea580c">HOY</text>
             <circle cx={todayX} cy={y(data.physical)} r="5" fill="#ea580c" />
             <circle cx={todayX} cy={y(data.financial)} r="5" fill="#0d9488" />
           </svg>
-          <p className="text-xs text-slate-500">La curva real se va a dibujar semana a semana a medida que se registren avances; por ahora se marca el punto de hoy.</p>
+          <p className="text-xs text-slate-500">
+            La línea naranja se arma con el avance cargado con fecha.
+            {sinFecha.length > 0 && ` ${sinFecha.length === 1 ? 'Una tarea tiene' : `${sinFecha.length} tareas tienen`} avance sin fecha y por ahora cuenta${sinFecha.length === 1 ? '' : 'n'} como medida${sinFecha.length === 1 ? '' : 's'} hoy.`}
+            {onNavigate && <> <button onClick={() => { abrirAvanceYControlEn(sinFecha.length > 0 ? 'cargar' : 'resumen'); onNavigate('management'); }} className="font-bold text-blue-700 hover:underline">Ver en Avance y control</button></>}
+          </p>
         </div>
         <div className="space-y-4">
           <Ring value={data.physical} color="#ea580c" label={pct(data.physical)} title="Avance físico"
