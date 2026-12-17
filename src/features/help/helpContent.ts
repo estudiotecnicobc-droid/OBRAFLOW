@@ -118,7 +118,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tab: 'settings',
     keywords: ['ejemplo', 'demo', 'reiniciar', 'borrar', 'casa 70'],
     blocks: [
-      { type: 'p', text: 'Cuando entrás por primera vez, ObraFlow arma una obra de ejemplo: una vivienda en planta baja de 70 m² (10 × 7 m), de ladrillo con losa, en un lote de 10 × 30 m. Tarda uno o dos minutos; mientras tanto ves una ventana con el avance. No cierres la pestaña hasta que termine. Al terminar se abre el presupuesto.' },
+      { type: 'p', text: 'Cuando entrás por primera vez, ObraFlow arma una obra de ejemplo: una vivienda en planta baja de 70 m² (10 × 7 m), de ladrillo con losa, en un lote de 10 × 30 m. Tarda uno o dos minutos y se arma en segundo plano: abajo a la derecha aparece un indicador chico con el porcentaje (tocalo para ver el detalle) y, mientras tanto, podés recorrer ObraFlow. No cierres la pestaña hasta que termine. Al terminar, aparece un aviso que te ofrece ir al presupuesto.' },
       {
         type: 'ul',
         items: [
@@ -805,6 +805,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-17-ejemplo-en-segundo-plano',
+    date: '2026-12-17',
+    tag: 'mejora',
+    title: 'La obra de ejemplo se arma sin frenarte',
+    body: 'Mientras se arma la obra de ejemplo ya no aparece una ventana que tapa la pantalla: el avance se ve en un indicador chico abajo a la derecha, que se despliega al tocarlo, y podés seguir recorriendo ObraFlow. Cuando termina, aparece un aviso que te ofrece ir al presupuesto.',
+    articleId: 'obra-de-ejemplo',
+  },
   {
     id: '2026-12-17-plan-base',
     date: '2026-12-17',
