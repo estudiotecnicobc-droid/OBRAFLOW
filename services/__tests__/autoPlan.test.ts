@@ -123,4 +123,17 @@ describe('autoPlan con mampostería portante', () => {
     expect(start('dem') > end('agua')).toBe(true);
     for (const k of ['dem', 'piso', 'pint']) expect(start('limp') > end(k)).toBe(true);
   });
+
+  it('el sellado de mesada (rubro 94) es un trabajo, no un gasto de todo el plazo', () => {
+    const cocina = [
+      { id: 'mesa', rubro: '31 AMOBLAMIENTO', name: 'Mesada de granito o cuarzo' },
+      { id: 'sell', rubro: '94 SELLADORES Y JUNTAS', name: 'Sellado de mesada, bacha y revestimiento' },
+      { id: 'limp', rubro: '90 AUXILIARES', name: 'Limpieza final de obra' },
+    ];
+    expect(planNode(cocina[1])).toBe('94');
+    const deps = buildAutoPlan(cocina, id);
+    const has = (a: string, b: string) => deps.some(d => d.fromTaskId === a && d.toTaskId === b);
+    expect(has('mesa', 'sell')).toBe(true);
+    expect(has('sell', 'limp')).toBe(true);
+  });
 });

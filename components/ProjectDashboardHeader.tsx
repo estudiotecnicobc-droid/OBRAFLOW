@@ -102,8 +102,8 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
           </div>
           <div className="text-xs text-center text-slate-500">
             {data.daysToStart > 0
-              ? <><strong className="text-slate-800">HOY · antes del inicio</strong> · {data.weeks} semanas · {data.totalDays} días corridos</>
-              : <><strong className="text-slate-800">HOY · semana {data.week}</strong> · {data.weeks} semanas · {data.totalDays} días corridos</>}
+              ? <><strong className="text-slate-800">HOY · antes del inicio</strong> · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>
+              : <><strong className="text-slate-800">HOY · semana {data.week}</strong> · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>}
           </div>
         </div>
         <div className="text-right">

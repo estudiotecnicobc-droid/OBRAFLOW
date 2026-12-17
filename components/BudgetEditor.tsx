@@ -344,7 +344,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   useEffect(() => {
     if (highlightIds.size === 0) return;
     const first = document.querySelector(`[data-budget-item-id="${[...highlightIds][0]}"]`);
-    first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    first?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'start' });
     const t = setTimeout(() => setHighlightIds(new Set()), 5000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -473,7 +473,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
       const totalLab = unitLab * item.quantity;
       // Al centavo, como en la línea base y el certificado: así el costo directo del presupuesto
       // es la suma de los importes que se ven y coincide con el contrato.
-      const totalItem = Math.round((totalMatEq + totalLab) * 100) / 100;
+      const totalItem = Math.round(Math.round((unitMatEq + unitLab) * 1e4) / 1e4 * Math.round(item.quantity * 1e4) / 1e4 * 100) / 100;
 
       if (categoryTotals[category]) {
           categoryTotals[category].mat += totalMatEq;
@@ -602,7 +602,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     highlightTimer.current = setTimeout(() => { setHighlightIds(new Set()); setFocusItemId(null); }, 8000);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       document.querySelector(`[data-budget-item-id="${itemIds[index]}"]`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'start' });
     }));
   };
 
@@ -640,9 +640,9 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
    * Map keyed by BudgetItem.id → BudgetItemSaleBreakdown.
    * Lookup O(1) en render: breakdownByItemId[row.item.id]?.salePriceUnit
    *
-   * Para totales del presupuesto usar budgetKSummary.finalSalePrice
-   * (fuente de verdad), NO la suma de salePriceTotal de los ítems
-   * (puede diferir por punto flotante).
+   * El importe de cada ítem va al centavo, como en el certificado: el total de venta de los
+   * documentos (ventaTotal) es la suma de esos importes, así coincide con lo que se lista
+   * y con el contrato que se certifica.
    */
   const breakdownByItemId = useMemo((): Record<string, BudgetItemSaleBreakdown> => {
     const inputs: ItemDirectCostInput[] = [];
@@ -660,8 +660,12 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     });
 
     const breakdowns = computeBudgetItemSaleBreakdown(inputs, budgetKSummary);
-    return Object.fromEntries(breakdowns.map(b => [b.id, b]));
+    return Object.fromEntries(breakdowns.map(b => [b.id, { ...b, salePriceTotal: Math.round(b.salePriceTotal * 100) / 100 }]));
   }, [budgetData.grouped, budgetKSummary]);
+  const ventaTotal = useMemo(
+    () => Math.round((Object.values(breakdownByItemId) as BudgetItemSaleBreakdown[]).reduce((s, b) => s + b.salePriceTotal, 0) * 100) / 100,
+    [breakdownByItemId],
+  );
 
   // Auto-expandir 'Otros' cuando tiene ítems (no está en la lista inicial de rubros)
   useEffect(() => {
@@ -745,7 +749,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     () => arrangeRubros(rubroIndexEntries, indexPref.view),
     [rubroIndexEntries, indexPref.view],
   );
-  const tableTotal = tableViewMode === 'comercial' ? budgetKSummary.finalSalePrice : grandTotals.subtotal;
+  const tableTotal = tableViewMode === 'comercial' ? ventaTotal : grandTotals.subtotal;
 
   // ── Todos los rubros a mostrar en sidebar = ERPContext + categorías dinámicas ──
   const allSidebarRubros = useMemo(() => {
@@ -2681,7 +2685,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                   )}
                                                   <div className="text-right">
                                                       <div className="text-[10px] font-bold text-slate-500 uppercase">Precio de Venta</div>
-                                                      <div className="text-xl font-black text-slate-900 font-mono">${budgetKSummary.finalSalePrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                                                      <div className="text-xl font-black text-slate-900 font-mono">${ventaTotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                                   </div>
                                               </div>
                                           </div>

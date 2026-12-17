@@ -811,6 +811,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-detalles-obra-2',
+    date: '2026-12-18',
+    tag: 'corrección',
+    title: 'Totales que cierran al centavo y otros detalles',
+    body: 'El precio de venta de los reportes es la suma de los ítems que se listan, y coincide con el contrato del certificado. En Avance y control los adicionales llevan su etiqueta. El sellado de mesada y las membranas ya no se estiran a todo el plazo en el plan. El certificado y los reportes usan el nombre de tu empresa si la obra no tiene otro cargado. Además, «Ver» en Salud del presupuesto deja visible el nombre del ítem.',
+    articleId: 'avance-y-certificados',
+  },
+  {
     id: '2026-12-18-certificados-precio-de-venta',
     date: '2026-12-18',
     tag: 'mejora',
