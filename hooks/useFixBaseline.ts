@@ -25,7 +25,8 @@ export function useFixBaseline() {
   return useCallback(async (name: string) => {
     const workingDays = project.workingDays ?? [1, 2, 3, 4, 5];
     const nonWorkingDates = project.nonWorkingDates ?? [];
-    const priceFactor = Math.round(computeBudgetKSummary(1, businessConfig).kFactor * 1e6) / 1e6;
+    // Sin redondear: un K recortado a 6 decimales mueve pesos en obras grandes.
+    const priceFactor = computeBudgetKSummary(1, businessConfig).kFactor;
     const scheduleParams = { startDate: project.startDate, workingDays, nonWorkingDates, price_factor: priceFactor };
     const items = buildBaselineItems({
       items: project.items,

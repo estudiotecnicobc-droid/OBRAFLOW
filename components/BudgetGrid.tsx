@@ -1,5 +1,6 @@
 import React, { useMemo, useState, Fragment, useRef } from 'react';
 import { useERP } from '../context/ERPContext';
+import { nombreEmpresa } from '../utils/companyName';
 import { calculateUnitPrice } from '../services/calculationService';
 import { MeasurementDrawer } from './MeasurementDrawer';
 import { AskDialog } from './AskDialog';
@@ -574,7 +575,7 @@ export const BudgetGrid: React.FC = () => {
                             </div>
                             <div className="text-right">
                                 <p>Fecha: {new Date().toLocaleDateString()}</p>
-                                <p className="text-[10px]">{project.companyName}</p>
+                                <p className="text-[10px]">{nombreEmpresa(project.companyName)}</p>
                             </div>
                         </div>
 

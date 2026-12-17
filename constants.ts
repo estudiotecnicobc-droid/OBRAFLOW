@@ -418,7 +418,7 @@ export const INITIAL_PROJECT: Project = {
   name: 'Residencia Familia Pérez',
   client: 'Juan Pérez',
   address: 'Av. Libertador 1234',
-  companyName: 'Constructora Ejemplo S.A.',
+  companyName: '',
   currency: '$',
   startDate: new Date().toISOString().split('T')[0],
   endDate: '',

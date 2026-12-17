@@ -65,6 +65,12 @@ const PREDECESSORS: Record<string, Pred[]> = {
   '31': ['14'],
   '35': ['16'],
   '38': ['34', '35', ...INST.map(r => r + 'b')],
+  // Rubros de apoyo que también son trabajos: mezclas y hormigones con la estructura,
+  // membranas con la cubierta, sellados al final, después de colocar muebles y artefactos.
+  '91': ['04'],
+  '92': ['04'],
+  '93': ['16', '06'],
+  '94': ['14', '30', '31', ...INST.map(r => r + 'b')],
 };
 
 /** Cambios a la secuencia cuando los muros son portantes: muros → losa → revoques. */
@@ -102,7 +108,7 @@ export function planNode(item: AutoPlanItem): string {
   const num = item.rubro.trim().slice(0, 2);
   if (FINAL.test(item.name)) return FINAL_NODE;
   if (['01', '02'].includes(num) && PREVIOS.test(item.name)) return PREVIOS_NODE;
-  if (OVERHEAD.test(item.name) || ['90', '91', '92', '93', '94', '95'].includes(num)) return OVERHEAD_NODE;
+  if (OVERHEAD.test(item.name) || ['90', '95'].includes(num)) return OVERHEAD_NODE;
   if (!/^\d\d$/.test(num)) return 'otros';
   if (INST.includes(num)) return num + (STAGE_B.test(item.name) && !STAGE_A.test(item.name) ? 'b' : 'a');
   return num;

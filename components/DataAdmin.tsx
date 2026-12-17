@@ -17,6 +17,7 @@ import { UsersPanel } from './UsersPanel';
 import { MaterialsCalculator } from './MaterialsCalculator';
 import { CalcErrorBoundary } from './CalcErrorBoundary';
 import { useAuth } from '../context/AuthContext';
+import { nombreEmpresa } from '../utils/companyName';
 import { seedDemoData, type SeedResult } from '../services/seedDemoData';
 import { ReportsPanel } from '../src/features/reports/ReportsPanel';
 import { GlobalResourcesPanel } from './GlobalResourcesPanel';
@@ -58,7 +59,7 @@ interface DataAdminProps {
 
 export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) => {
   const show = (tab: string) => !scope || SCOPE_TABS[scope].includes(tab);
-  const { user, activeOrganizationId } = useAuth();
+  const { user, activeOrganizationId, activeOrganization } = useAuth();
   const organizationId = activeOrganizationId ?? user?.organizationId ?? '';
   const {
     materials, tasks, tools, laborCategories, rubros, rubroPresets, crews, project, yields, toolYields, 
@@ -2204,7 +2205,7 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
                               <p className="text-sm font-medium text-slate-500 mt-1">Fecha: {new Date().toLocaleDateString('es-ES', { dateStyle: 'full' })}</p>
                            </div>
                            <div className="text-right">
-                              <div className="text-lg font-bold text-slate-800">{project.companyName || 'EMPRESA CONSTRUCTORA'}</div>
+                              <div className="text-lg font-bold text-slate-800">{nombreEmpresa(project.companyName, activeOrganization?.name) || 'Empresa constructora'}</div>
                               <div className="text-xs text-slate-400">Sistema ERP</div>
                            </div>
                         </div>

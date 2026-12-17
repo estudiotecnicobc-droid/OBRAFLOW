@@ -6,6 +6,7 @@ import { ProjectCertificate, ProjectCertificateItem } from '../types';
 import { calculateUnitPrice, addDays, calculateDuration } from '../services/calculationService';
 import { useProjectSchedule } from '../hooks/useProjectSchedule';
 import { useAuth } from '../context/AuthContext';
+import { nombreEmpresa } from '../utils/companyName';
 import { notifyPlanningHistoryChanged } from '../hooks/usePlanningHistory';
 import { useFixBaseline } from '../hooks/useFixBaseline';
 import { useObraCurve } from '../hooks/useObraCurve';
@@ -77,7 +78,7 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
   } = useERP();
 
   const { evm: evmStats, itemCosts } = useProjectSchedule();
-  const { hasPermission } = useAuth();
+  const { hasPermission, activeOrganization } = useAuth();
   const { curve, today, useDb, history, planState, planGuardado, itemsParaAvance, sinFecha } = useObraCurve();
   const isAdmin = hasPermission(['admin']);
   const canEdit = hasPermission(['admin', 'project_manager']);
@@ -97,6 +98,11 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
     const inBaseline = new Set(history.activeItems.map(i => i.sourceBudgetItemId));
     return Object.fromEntries(itemCosts.filter(ic => !inBaseline.has(ic.id)).map(ic => [ic.id, Math.round(ic.unitCost * 10000) / 10000]));
   }, [history.activeItems, itemCosts]);
+
+  const adicionalIds = useMemo(
+    () => new Set(history.activeBaseline ? Object.keys(additionalPrices) : []),
+    [history.activeBaseline, additionalPrices],
+  );
 
   const openDbCertificate = async (cert: Certificate) => {
     try {
@@ -520,6 +526,7 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
                   canEdit={canEdit}
                   onItemsUpdated={reflejarAvance}
                   onIrAPlanificacion={onNavigate ? () => onNavigate('planning') : undefined}
+                  adicionalIds={adicionalIds}
               />
           ) : (
               <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-600">
@@ -998,7 +1005,7 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
                                <img src={companyLogo} alt="Logo" className="h-16 object-contain max-w-[200px]" />
                            ) : (
                                <div className="text-right">
-                                  <div className="text-xl font-bold text-slate-800">{project.companyName || 'EMPRESA CONSTRUCTORA'}</div>
+                                  <div className="text-xl font-bold text-slate-800">{nombreEmpresa(project.companyName, activeOrganization?.name) || 'Empresa constructora'}</div>
                                   <div className="text-xs text-slate-400">Gestión de Proyectos</div>
                                </div>
                            )}

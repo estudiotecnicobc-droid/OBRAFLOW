@@ -2,6 +2,8 @@ import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import XLSXStyle from 'xlsx-js-style';
 import { useERP } from '../context/ERPContext';
+import { useAuth } from '../context/AuthContext';
+import { nombreEmpresa } from '../utils/companyName';
 import { calculateUnitPrice, addDays, calculateDuration } from '../services/calculationService';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, ComposedChart, Area, Line } from 'recharts';
 import {
@@ -177,6 +179,7 @@ interface DashboardProps {
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView }) => {
+  const { activeOrganization } = useAuth();
   const { project, tasks, materials, yields, tools, toolYields, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, receptions, snapshots, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap, budgetItemsLoading, tasksLoaded } = useERP();
   const [activeView, setActiveView] = useState<'stats' | 'reports'>(initialView ?? 'stats');
 
@@ -738,7 +741,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
               </div>
               {companyLogo
                 ? <img src={companyLogo} alt="Logo" style={{ height: 52, objectFit: 'contain', maxWidth: 160 }} />
-                : <div style={{ textAlign: 'right' }}><p style={{ margin: 0, fontWeight: 700, fontSize: '13px' }}>{project.companyName || 'EMPRESA CONSTRUCTORA'}</p><p style={{ margin: 0, fontSize: '10px', color: '#94a3b8' }}>Obraflow ERP</p></div>
+                : <div style={{ textAlign: 'right' }}><p style={{ margin: 0, fontWeight: 700, fontSize: '13px' }}>{nombreEmpresa(project.companyName, activeOrganization?.name) || 'Empresa constructora'}</p><p style={{ margin: 0, fontSize: '10px', color: '#94a3b8' }}>Obraflow ERP</p></div>
               }
             </div>
             {/* Info del proyecto */}
