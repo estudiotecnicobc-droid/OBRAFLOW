@@ -328,6 +328,9 @@ export interface BudgetItem {
 
   /** Vínculo opcional al computation_item de origen (Calculadora Chandías). Solo trazabilidad. */
   computationItemId?: string | null;
+
+  /** Cantidad que propuso el presupuesto rápido al agregar el ítem. Sirve para detectar un decimal mal cargado. */
+  referenceQuantity?: number | null;
 }
 
 // ─── Sincronización Viva ───────────────────────────────────────────────────────

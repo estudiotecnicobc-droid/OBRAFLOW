@@ -66,6 +66,19 @@ describe('analyzeBudgetHealth', () => {
     expect(r.medido_distinto.itemIds).toEqual(['dif']);
   });
 
+  it('error de coma frente a lo que propuso el presupuesto rápido', () => {
+    const r = byId([
+      row({ itemId: 'rapido', quantity: 21.6, referenceQuantity: 2.16 }),
+      row({ itemId: 'cambio', quantity: 3, referenceQuantity: 2.16 }),
+      row({ itemId: 'uno', unit: 'u', quantity: 10, referenceQuantity: 1 }),
+      // La planilla manda sobre la referencia.
+      row({ itemId: 'planilla', quantity: 25, measuredQuantity: 25, referenceQuantity: 2.5 }),
+    ]);
+    expect(r.posible_coma.itemIds).toEqual(['rapido']);
+    expect(r.posible_coma.hint).toContain('presupuesto rápido');
+    expect(r.medido_distinto).toBeUndefined();
+  });
+
   it('concentración: solo con 5 ítems o más', () => {
     const big = row({ itemId: 'big', total: 1_000_000 });
     const small = [1, 2, 3, 4].map(i => row({ itemId: `s${i}`, total: 1000 }));
