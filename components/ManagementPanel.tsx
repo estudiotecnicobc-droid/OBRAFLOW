@@ -12,6 +12,7 @@ import { useObraCurve } from '../hooks/useObraCurve';
 import { Certificate, planningHistoryService } from '../services/planningHistoryService';
 import { CertificateIssueDialog } from './planning/CertificateIssueDialog';
 import { AskDialog } from './AskDialog';
+import { correccionesDelCertificado, CorreccionCertificada } from '../services/certificateCorrections';
 import { ObraStatusSummary } from './control/ObraStatusSummary';
 import { ProgressEntryList } from './control/ProgressEntryList';
 import { UndatedProgressNotice } from './control/UndatedProgressNotice';
@@ -33,6 +34,8 @@ interface CertView {
   periodAmount: number;
   contractTotal: number;
   additionalTotal: number;
+  /** Correcciones de mediciones ya certificadas que entran como diferencia en este certificado. */
+  corrections?: CorreccionCertificada[];
 }
 
 const civil = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
@@ -107,6 +110,11 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
         periodAmount: cert.periodAmount,
         contractTotal: cert.contractTotal,
         additionalTotal: cert.additionalTotal,
+        corrections: [
+          ...correccionesDelCertificado(cert, history.certificates, history.taskEntries, e => e.taskName ?? 'Tarea'),
+          ...correccionesDelCertificado(cert, history.certificates, history.entries,
+            e => itemCosts.find(ic => ic.id === e.budgetItemId)?.taskName ?? 'Ítem'),
+        ],
       });
     } catch (e) {
       alert(`No se pudo abrir el certificado: ${e instanceof Error ? e.message : e}`);
@@ -1058,6 +1066,19 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
                                 </tfoot>
                             </table>
                         </div>
+
+                        {previewCert.corrections && previewCert.corrections.length > 0 && (
+                            <div className="mt-6 text-xs text-slate-700 break-inside-avoid">
+                                <p className="font-bold uppercase tracking-wide text-[10px] text-slate-500 mb-1">Correcciones de mediciones ya certificadas (la diferencia entra en este período)</p>
+                                <ul className="space-y-0.5">
+                                    {previewCert.corrections.map((c, i) => (
+                                        <li key={i}>
+                                            {civil(c.medidoEl)} · {c.nombre}: {c.antes.toLocaleString('es-AR', { maximumFractionDigits: 2 })} % → {c.despues.toLocaleString('es-AR', { maximumFractionDigits: 2 })} %{c.motivo ? ` (${c.motivo})` : ''}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
 
                         {/* Signatures */}
                         <div className="mt-20 grid grid-cols-3 gap-10 text-center break-inside-avoid">

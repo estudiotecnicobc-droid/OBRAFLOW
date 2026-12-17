@@ -30,13 +30,15 @@ interface Props {
 }
 
 const fmtDate = (d: string) => d.split('-').reverse().join('/');
+/** Último «Medido por» elegido en la sesión: la carga siguiente arranca igual. */
+let ultimoMetodo: 'percent' | 'quantity' | null = null;
 const fmtNum = (v: number) => v.toLocaleString('es-AR', { maximumFractionDigits: 2 });
 
 export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRecord, title, hint, binary, canEdit, onClose, onSaved }) => {
   const today = todayInBuenosAires();
   const canUseQuantity = item.quantity > 0 && !binary;
   const [measuredOn, setMeasuredOn] = useState(today);
-  const [method, setMethod] = useState<'percent' | 'quantity'>(canUseQuantity ? 'quantity' : 'percent');
+  const [method, setMethod] = useState<'percent' | 'quantity'>(canUseQuantity && ultimoMetodo !== 'percent' ? 'quantity' : 'percent');
   const [value, setValue] = useState('');
   const [note, setNote] = useState('');
   const [correcting, setCorrecting] = useState<HistoryEntry | null>(null);
@@ -80,6 +82,7 @@ export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRe
       const res = onRecord
         ? await onRecord(params)
         : await planningHistoryService.recordProgress({ budgetItemId: item.id, ...params });
+      if (!correcting && !binary) ultimoMetodo = method;
       onSaved(res.progress);
       notifyPlanningHistoryChanged(projectId);
       setValue(''); setNote(''); setCorrecting(null); setReason('');

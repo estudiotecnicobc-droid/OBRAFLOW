@@ -23,7 +23,7 @@ export function useObraCurve() {
 
   // Carga de avance: por tarea si hay plan guardado; si no, por ítem del presupuesto.
   const itemsParaAvance: ItemParaAvance[] = useMemo(() => itemCosts.map(ic => ({
-    id: ic.id, taskName: ic.taskName, category: ic.category, unit: ic.unit, quantity: ic.quantity, progress: ic.progress,
+    id: ic.id, taskName: ic.taskName, category: ic.category, unit: ic.unit, quantity: ic.quantity, progress: ic.progress, totalCost: ic.totalCost,
   })), [itemCosts]);
   const planGuardado = planState.status === 'ready' && planState.plan && planState.plan.revision !== null ? planState.plan : null;
   const sinFecha = useMemo(
