@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { X, Sparkles, Check, AlertCircle, Loader2 } from 'lucide-react';
 import { useERP } from '../context/ERPContext';
-import { buildAutoPlan, planNode, planOrderFor, isLoadBearing, OVERHEAD_NODE, AutoPlanItem } from '../services/autoPlan';
+import { buildAutoPlan, planNode, planOrderFor, isLoadBearing, OVERHEAD_NODE, PREVIOS_NODE, FINAL_NODE, AutoPlanItem } from '../services/autoPlan';
 import { computeSchedule } from '../services/scheduleEngine';
 import { toLocalDate } from '../services/calculationService';
 import { officialRubro } from '../src/features/budgets/rubroMap';
@@ -17,6 +17,8 @@ interface Props {
 const fmtDate = (s: string) => toLocalDate(s).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
 const nodeLabel = (node: string) => {
+  if (node === PREVIOS_NODE) return 'Trabajos previos: protecciones y cortes de servicios';
+  if (node === FINAL_NODE) return 'Cierre de obra: limpieza final';
   const rubro = INITIAL_RUBROS.find(r => r.startsWith(node.slice(0, 2) + ' ')) ?? node;
   if (node.endsWith('a') && node.length === 3) return `${rubro} · instalación gruesa`;
   if (node.endsWith('b') && node.length === 3) return `${rubro} · terminación`;
