@@ -32,7 +32,7 @@ const fromInputPct = (raw: string): number => {
 
 /** Formato monetario: 153065.50 → "$153.065,50" usando locale del browser */
 const fmtMoney = (n: number): string =>
-  '$\u00a0' + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  '$\u00a0' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Formato K con 4 decimales */
 const fmtK = (k: number): string => k.toFixed(4);

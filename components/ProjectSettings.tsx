@@ -652,7 +652,7 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
                             <h4 className="text-xs font-bold text-slate-400 uppercase mb-4 tracking-wider">Resumen del Plantel</h4>
                             
                             <div className="mb-6">
-                                <p className="text-3xl font-mono font-bold text-emerald-400">${dailyLaborCost.toLocaleString(undefined, {maximumFractionDigits: 0})}</p>
+                                <p className="text-3xl font-mono font-bold text-emerald-400">${dailyLaborCost.toLocaleString('es-AR', {maximumFractionDigits: 0})}</p>
                                 <p className="text-xs text-slate-400 mt-1">Costo Diario Estimado (Jornada {formData.workdayHours}hs)</p>
                             </div>
 

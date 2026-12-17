@@ -91,7 +91,7 @@ export const ToolsManager: React.FC = () => {
                             </span>
                         </td>
                         <td className="p-4 text-right font-mono text-purple-700 font-bold">
-                            ${tool.costPerHour.toFixed(2)}
+                            ${tool.costPerHour.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
                         <td className="p-4 text-center text-xs text-slate-400 font-mono">
                             {tool.id.substring(0,8)}...

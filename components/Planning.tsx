@@ -650,7 +650,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                               <td className="p-2 text-center">{toLocalDate(item.start).toLocaleDateString()}</td>
                               <td className="p-2 text-center">{toLocalDate(item.end).toLocaleDateString()}</td>
                               <td className="p-2 text-right font-mono text-emerald-700">
-                                  ${(item.totalCost || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                                  ${(item.totalCost || 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                               </td>
                           </tr>
                       );
@@ -839,7 +839,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
 
                       {/* CALC: Total Cost */}
                       <td className="p-2 text-right font-mono text-emerald-600 bg-emerald-50/30 font-medium">
-                          ${(item.totalCost || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                          ${(item.totalCost || 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                       </td>
                   </tr>
                   );
@@ -1591,20 +1591,20 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                               <div className="flex gap-6 ml-auto">
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Presupuesto Base</div>
-                                      <div className="text-sm font-bold text-slate-600">${totals.baseline.toLocaleString()}</div>
+                                      <div className="text-sm font-bold text-slate-600">${totals.baseline.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                   </div>
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Presupuesto Actual</div>
-                                      <div className="text-sm font-bold text-blue-600">${totals.current.toLocaleString()}</div>
+                                      <div className="text-sm font-bold text-blue-600">${totals.current.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                   </div>
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Valor Ganado (EV)</div>
-                                      <div className="text-sm font-bold text-emerald-600">${totals.earned.toLocaleString()}</div>
+                                      <div className="text-sm font-bold text-emerald-600">${totals.earned.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                   </div>
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Desviación</div>
                                       <div className={`text-sm font-bold ${totals.current - totals.baseline > 0 ? 'text-red-500' : 'text-emerald-500'}`}>
-                                          ${(totals.current - totals.baseline).toLocaleString()}
+                                          ${(totals.current - totals.baseline).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                       </div>
                                   </div>
                               </div>
@@ -1664,18 +1664,18 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                                           
                                           {/* Baseline */}
                                           <td className="px-2 py-2 text-right font-mono text-xs text-slate-500 bg-slate-50/30 border-r border-slate-50">
-                                              {baseQty > 0 ? baseQty.toLocaleString() : '-'}
+                                              {baseQty > 0 ? baseQty.toLocaleString('es-AR', { maximumFractionDigits: 2 }) : '-'}
                                           </td>
                                           <td className="px-2 py-2 text-right font-mono text-xs text-slate-500 bg-slate-50/30 border-r border-slate-50">
-                                              {baselineCost > 0 ? `$${baselineCost.toLocaleString()}` : '-'}
+                                              {baselineCost > 0 ? `$${baselineCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
                                           </td>
 
                                           {/* Actual */}
                                           <td className="px-2 py-2 text-right font-mono text-xs text-slate-700 bg-blue-50/5 border-r border-slate-50 font-medium">
-                                              {item.quantity.toLocaleString()}
+                                              {item.quantity.toLocaleString('es-AR', { maximumFractionDigits: 2 })}
                                           </td>
                                           <td className="px-2 py-2 text-right font-mono text-xs text-blue-600 bg-blue-50/5 font-medium">
-                                              ${currentCost.toLocaleString()}
+                                              ${currentCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                           </td>
 
                                           {/* Progress */}
@@ -1688,12 +1688,12 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                                               </div>
                                           </td>
                                           <td className="px-2 py-2 text-right font-mono text-xs text-emerald-600 bg-emerald-50/5 font-medium">
-                                              ${earnedValue.toLocaleString()}
+                                              ${earnedValue.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                           </td>
 
                                           {/* Deviation */}
                                           <td className={`px-4 py-2 text-right font-mono text-xs font-bold ${deviation > 0 ? 'text-red-500' : deviation < 0 ? 'text-emerald-500' : 'text-slate-300'}`}>
-                                              {deviation > 0 ? '+' : ''}{deviation !== 0 ? `$${deviation.toLocaleString()}` : '-'}
+                                              {deviation > 0 ? '+' : ''}{deviation !== 0 ? `$${deviation.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
                                           </td>
                                       </tr>
                                   );

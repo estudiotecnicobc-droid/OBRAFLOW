@@ -773,23 +773,23 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                 ] as { label: string; value: number }[]).filter(r => r.value > 0).map((row, i) => (
                   <tr key={row.label} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '5px 8px' }}>{row.label}</td>
-                    <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${row.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${row.value.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                     <td style={{ padding: '5px 8px', textAlign: 'right', color: '#64748b' }}>{stats.totalCost > 0 ? `${((row.value / stats.totalCost) * 100).toFixed(1)}%` : '—'}</td>
                   </tr>
                 ))}
                 <tr style={{ background: '#f1f5f9', fontWeight: 700, borderTop: '2px solid #94a3b8' }}>
                   <td style={{ padding: '5px 8px' }}>Costo Directo Total</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   <td style={{ padding: '5px 8px', textAlign: 'right', color: '#64748b' }}>100%</td>
                 </tr>
                 <tr style={{ background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '5px 8px', color: '#475569' }}>Costos Indirectos ({project.pricing?.generalExpensesPercent ?? 15}%)</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#475569' }}>${stats.indirectCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#475569' }}>${stats.indirectCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   <td style={{ padding: '5px 8px', textAlign: 'right', color: '#94a3b8' }}>—</td>
                 </tr>
                 <tr style={{ background: '#1e293b', color: 'white', fontWeight: 900 }}>
                   <td style={{ padding: '6px 8px', textTransform: 'uppercase', fontSize: '12px' }}>PRESUPUESTO TOTAL</td>
-                  <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px' }}>${stats.totalCostWithIndirects.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                  <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px' }}>${stats.totalCostWithIndirects.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   <td style={{ padding: '6px 8px' }}></td>
                 </tr>
               </tbody>
@@ -823,7 +823,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} />
                       <XAxis type="number" fontSize={8} tickFormatter={v => `$${Math.round(v/1000)}k`} />
                       <YAxis type="category" dataKey="name" fontSize={8} width={100} />
-                      <Tooltip formatter={(v: number) => `$${v.toLocaleString()}`} />
+                      <Tooltip formatter={(v: number) => `$${v.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />
                       <Bar dataKey="value" fill="#0ea5e9" isAnimationActive={false} radius={[0, 3, 3, 0]} />
                     </BarChart>
                   </div>
@@ -860,21 +860,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                       {group.items.map((item, ii) => (
                         <tr key={ii} style={{ background: ii % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
                           <td style={{ padding: '4px 6px 4px 12px' }}>{item.name}</td>
-                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace' }}>{item.qty.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace' }}>{item.qty.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
                           <td style={{ padding: '4px 6px', textAlign: 'right', color: '#64748b' }}>{item.unit}</td>
-                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace' }}>${item.unitPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
-                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${item.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace' }}>${item.unitPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${item.total.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                         </tr>
                       ))}
                       <tr style={{ background: '#f1f5f9' }}>
                         <td colSpan={4} style={{ padding: '4px 6px', textAlign: 'right', fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', color: '#475569' }}>Subtotal {group.rubro}</td>
-                        <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${group.subtotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                        <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${group.subtotal.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                       </tr>
                     </React.Fragment>
                   ))}
                   <tr style={{ background: '#1e293b', color: 'white', fontWeight: 900 }}>
                     <td colSpan={4} style={{ padding: '6px 8px', textTransform: 'uppercase', fontSize: '11px' }}>TOTAL CON INDIRECTOS</td>
-                    <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '13px' }}>${stats.totalCostWithIndirects.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                    <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '13px' }}>${stats.totalCostWithIndirects.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   </tr>
                 </tbody>
               </table>
@@ -905,18 +905,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                     <tr key={i} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ padding: '4px 6px', fontWeight: 500 }}>{m.name}</td>
                       <td style={{ padding: '4px 6px', textAlign: 'right', color: '#64748b' }}>{m.unit}</td>
-                      <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>{m.totalQty.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                      <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>{m.totalQty.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
                       <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', color: m.cost > 0 ? '#475569' : '#d97706', fontWeight: m.cost === 0 ? 700 : 400 }}>
-                        {m.cost > 0 ? `$${m.cost.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : 'S/P'}
+                        {m.cost > 0 ? `$${m.cost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'S/P'}
                       </td>
                       <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace' }}>
-                        {m.cost > 0 ? `$${(m.totalQty * m.cost).toLocaleString(undefined, { maximumFractionDigits: 0 })}` : '—'}
+                        {m.cost > 0 ? `$${(m.totalQty * m.cost).toLocaleString('es-AR', { maximumFractionDigits: 0 })}` : '—'}
                       </td>
                     </tr>
                   ))}
                   <tr style={{ background: '#e2e8f0', fontWeight: 700 }}>
                     <td colSpan={4} style={{ padding: '5px 6px', textAlign: 'right', textTransform: 'uppercase', fontSize: '9px', letterSpacing: '1px' }}>Total Materiales</td>
-                    <td style={{ padding: '5px 6px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalMaterialCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                    <td style={{ padding: '5px 6px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalMaterialCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   </tr>
                 </tbody>
               </table>
@@ -944,11 +944,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, fontSize: '9px', fontFamily: 'monospace', flexShrink: 0 }}>
                         <span style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 3, padding: '1px 6px', fontWeight: 700 }}>
-                          {t.quantity.toLocaleString(undefined, { maximumFractionDigits: 2 })} {t.taskUnit}
+                          {t.quantity.toLocaleString('es-AR', { maximumFractionDigits: 2 })} {t.taskUnit}
                         </span>
                         {t.unitPrice > 0 && (
                           <span style={{ background: '#1e293b', color: 'white', borderRadius: 3, padding: '1px 6px', fontWeight: 700 }}>
-                            P.U. ${t.unitPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })} | Total ${t.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                            P.U. ${t.unitPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} | Total ${t.total.toLocaleString('es-AR', { maximumFractionDigits: 0 })}
                           </span>
                         )}
                         {t.taskDailyYield > 0 && <span style={{ color: '#64748b' }}>Rend. {t.taskDailyYield} {t.taskUnit}/día</span>}
@@ -966,7 +966,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                           ? t.materials.map((m, i) => (
                               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f8fafc', padding: '1px 0', gap: 4 }}>
                                 <span style={{ color: m.hasNoPrice ? '#d97706' : '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
-                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{m.totalNeeded.toLocaleString(undefined, { maximumFractionDigits: 2 })} {m.unit}</span>
+                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{m.totalNeeded.toLocaleString('es-AR', { maximumFractionDigits: 2 })} {m.unit}</span>
                               </div>
                             ))
                           : <p style={{ color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>Sin datos</p>
@@ -978,7 +978,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                           ? t.laborItems.map((l, i) => (
                               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f8fafc', padding: '1px 0', gap: 4 }}>
                                 <span style={{ color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name}</span>
-                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{l.totalQty.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{l.totalQty.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</span>
                               </div>
                             ))
                           : <p style={{ color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>Sin datos</p>
@@ -990,7 +990,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                           ? t.tools.map((to, i) => (
                               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f8fafc', padding: '1px 0', gap: 4 }}>
                                 <span style={{ color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{to.name}</span>
-                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{to.totalHours.toLocaleString(undefined, { maximumFractionDigits: 1 })} hs</span>
+                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{to.totalHours.toLocaleString('es-AR', { maximumFractionDigits: 1 })} hs</span>
                               </div>
                             ))
                           : <p style={{ color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>Sin datos</p>
@@ -1086,7 +1086,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
             <div className="flex items-center gap-2 mt-1">
                 <span className="text-sm text-slate-500">Cliente: {project.client}</span>
                 <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-                <span className="text-sm font-bold text-blue-600">Total: ${stats.totalCostWithIndirects.toLocaleString()}</span>
+                <span className="text-sm font-bold text-blue-600">Total: ${stats.totalCostWithIndirects.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
         </div>
         <div className="flex items-center gap-2">
@@ -1139,7 +1139,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                 <div className="p-3 bg-blue-50 text-blue-600 rounded-full group-hover:bg-blue-600 group-hover:text-white transition-colors"><Package size={20} /></div>
                 <div>
                     <p className="text-[10px] text-slate-500 uppercase font-bold group-hover:text-blue-600">Materiales</p>
-                    <p className="text-lg font-bold">${stats.totalMaterialCost.toLocaleString()}</p>
+                    <p className="text-lg font-bold">${stats.totalMaterialCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                 </div>
             </div>
 
@@ -1151,7 +1151,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                 <div className="p-3 bg-emerald-50 text-emerald-600 rounded-full group-hover:bg-emerald-600 group-hover:text-white transition-colors"><Hammer size={20} /></div>
                 <div>
                     <p className="text-[10px] text-slate-500 uppercase font-bold group-hover:text-emerald-600">Mano de Obra</p>
-                    <p className="text-lg font-bold">${stats.totalLaborCost.toLocaleString()}</p>
+                    <p className="text-lg font-bold">${stats.totalLaborCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                 </div>
             </div>
 
@@ -1163,7 +1163,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                 <div className="p-3 bg-purple-50 text-purple-600 rounded-full group-hover:bg-purple-600 group-hover:text-white transition-colors"><Wrench size={20} /></div>
                 <div>
                     <p className="text-[10px] text-slate-500 uppercase font-bold group-hover:text-purple-600">Equipos</p>
-                    <p className="text-lg font-bold">${stats.totalToolCost.toLocaleString()}</p>
+                    <p className="text-lg font-bold">${stats.totalToolCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                 </div>
             </div>
 
@@ -1171,14 +1171,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                 <div className="p-3 bg-amber-50 text-amber-600 rounded-full"><ShoppingCart size={20} /></div>
                 <div>
                     <p className="text-[10px] text-slate-500 uppercase font-bold">Subcontrato</p>
-                    <p className="text-lg font-bold">${stats.totalFixedCost.toLocaleString()}</p>
+                    <p className="text-lg font-bold">${stats.totalFixedCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                 </div>
             </div>
             <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center space-x-4">
                 <div className="p-3 bg-slate-100 text-slate-600 rounded-full"><Clock size={20} /></div>
                 <div>
                     <p className="text-[10px] text-slate-500 uppercase font-bold">C. Indirecto</p>
-                    <p className="text-lg font-bold">${stats.indirectCost.toLocaleString()}</p>
+                    <p className="text-lg font-bold">${stats.indirectCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                 </div>
             </div>
           </div>
@@ -1205,7 +1205,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                 ))}
                             </Pie>
-                            <Tooltip formatter={(value: number) => `$${value.toLocaleString()}`} />
+                            <Tooltip formatter={(value: number) => `$${value.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />
                             <Legend layout="vertical" align="right" verticalAlign="middle" />
                         </PieChart>
                     </ResponsiveContainer>
@@ -1228,7 +1228,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                             <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
                             <XAxis type="number" fontSize={10} axisLine={false} tickLine={false} tickFormatter={(v: number) => `$${(v/1000).toFixed(0)}k`} />
                             <YAxis type="category" dataKey="name" fontSize={10} axisLine={false} tickLine={false} width={90} />
-                            <Tooltip cursor={{fill: '#f8fafc'}} formatter={(value: number) => [`$${value.toLocaleString()}`, 'Costo directo']} />
+                            <Tooltip cursor={{fill: '#f8fafc'}} formatter={(value: number) => [`$${value.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 'Costo directo']} />
                             <Bar dataKey="Costo" fill="#3b82f6" radius={[0, 4, 4, 0]} barSize={18} />
                         </BarChart>
                     </ResponsiveContainer>
@@ -1282,10 +1282,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                               <div className="text-[10px] text-slate-400 uppercase">{m.unit}</div>
                            </td>
                            <td className="p-3 text-right font-mono font-bold text-blue-600">
-                              {m.totalQty.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                              {m.totalQty.toLocaleString('es-AR', { maximumFractionDigits: 2 })}
                            </td>
                            <td className="p-3 text-right font-mono text-slate-600">
-                              ${(m.totalQty * m.cost).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                              ${(m.totalQty * m.cost).toLocaleString('es-AR', { maximumFractionDigits: 0 })}
                            </td>
                         </tr>
                      ))}
@@ -1295,7 +1295,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                       <tr className="bg-slate-100 border-t-2 border-slate-200">
                         <td className="p-3 text-xs font-bold text-slate-500 uppercase tracking-wide" colSpan={2}>Total</td>
                         <td className="p-3 text-right font-mono font-bold text-slate-800">
-                          ${materialListTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                          ${materialListTotal.toLocaleString('es-AR', { maximumFractionDigits: 0 })}
                         </td>
                       </tr>
                     </tfoot>
@@ -1339,7 +1339,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                               {t.materials.length > 0 ? t.materials.map((m, mi) => (
                                  <div key={mi} className="flex justify-between items-center text-xs">
                                     <span className="text-slate-600">{m.name}</span>
-                                    <span className="font-mono font-bold text-slate-700">{m.totalNeeded.toLocaleString()} <span className="text-[10px] font-normal text-slate-400">{m.unit}</span></span>
+                                    <span className="font-mono font-bold text-slate-700">{m.totalNeeded.toLocaleString('es-AR', { maximumFractionDigits: 2 })} <span className="text-[10px] font-normal text-slate-400">{m.unit}</span></span>
                                  </div>
                               )) : <div className="text-xs text-slate-400 italic">Sin materiales asociados.</div>}
                            </div>
@@ -1354,7 +1354,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                               {t.tools.length > 0 ? t.tools.map((eq, ei) => (
                                  <div key={ei} className="flex justify-between items-center text-xs">
                                     <span className="text-slate-600">{eq.name}</span>
-                                    <span className="font-mono font-bold text-purple-700">{eq.totalHours.toLocaleString()} <span className="text-[10px] font-normal text-slate-400">hs</span></span>
+                                    <span className="font-mono font-bold text-purple-700">{eq.totalHours.toLocaleString('es-AR', { maximumFractionDigits: 2 })} <span className="text-[10px] font-normal text-slate-400">hs</span></span>
                                  </div>
                               )) : <div className="text-xs text-slate-400 italic">No requiere maquinaria especial.</div>}
                            </div>
@@ -1396,7 +1396,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                                       <XAxis dataKey="name" fontSize={10} axisLine={false} tickLine={false} />
                                       <YAxis fontSize={10} axisLine={false} tickLine={false} tickFormatter={(v) => `$${v/1000}k`} />
-                                      <Tooltip formatter={(value: number) => `$${value.toLocaleString()}`} cursor={{fill: '#f1f5f9'}} />
+                                      <Tooltip formatter={(value: number) => `$${value.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} cursor={{fill: '#f1f5f9'}} />
                                       <Bar 
                                         dataKey="Monto" 
                                         fill={detailModalType === 'labor' ? '#10b981' : detailModalType === 'tool' ? '#a855f7' : '#3b82f6'} 
@@ -1432,7 +1432,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                                           return (
                                               <tr key={idx} className="hover:bg-slate-50/50">
                                                   <td className="p-3 pl-4 font-medium text-slate-700">{item.name}</td>
-                                                  <td className="p-3 text-right font-mono text-slate-600">${item.value.toLocaleString()}</td>
+                                                  <td className="p-3 text-right font-mono text-slate-600">${item.value.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                                   <td className="p-3 pr-4">
                                                       <div className="flex items-center gap-2">
                                                           <div className="flex-1 bg-slate-100 rounded-full h-1.5 overflow-hidden">
