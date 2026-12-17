@@ -103,14 +103,14 @@ export const DemoProgressCard: React.FC<{
   partial?: boolean;
 }> = ({ onOpen, openLabel = 'Ver el presupuesto', onRetry, partial }) => {
   const s = useDemoProgress();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
 
   if (s.phase === 'idle') return null;
 
   const close = () => {
     if (s.phase === 'error') clearDemoPending();
     demoProgress.set({ phase: 'idle' });
-    setCollapsed(false);
+    setCollapsed(true);
   };
 
   const pct = s.phase === 'sheets' || s.phase === 'done' ? 100 : s.total > 0 ? Math.round((s.done / s.total) * 100) : 0;
@@ -125,7 +125,7 @@ export const DemoProgressCard: React.FC<{
       <button
         onClick={() => setCollapsed(false)}
         className="fixed bottom-4 right-4 z-[60] flex items-center gap-2 rounded-full bg-white border border-slate-200 shadow-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        aria-label="Ver el avance de la obra de ejemplo"
+        aria-label="Armando la obra de ejemplo: ver el avance" title="Ver el avance"
       >
         <Loader2 size={14} className="animate-spin text-blue-600" /> Obra de ejemplo · {pct}%
       </button>
