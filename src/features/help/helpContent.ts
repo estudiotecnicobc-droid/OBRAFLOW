@@ -346,6 +346,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
           'Si en tu empresa tenés **ese mismo material** con un precio cargado, se usa el tuyo. Debajo del precio dice **tu empresa**.',
           'Si un material no tiene precio, aparece en ámbar con «sin precio» y el subtotal dice «(parcial)». Al enviar al presupuesto, te avisa cuántos materiales quedaron sin precio.',
           'Las tareas de excavación y relleno no llevan materiales: su costo es de mano de obra y equipo.',
+          'Al **Enviar al presupuesto**, cada tarea usa el APU de tu empresa. Si no tenés uno, se copia el del **Catálogo ObraFlow** con su mano de obra y rendimiento. Si la tarea todavía no tiene APU en el catálogo, entra sin precio y el aviso te dice cuál es.',
         ],
       },
     ],
@@ -803,6 +804,21 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-17-montos-formato',
+    date: '2026-12-17',
+    tag: 'corrección',
+    title: 'Montos y cantidades con formato argentino',
+    body: 'En Presupuesto, Inicio, Avance y control, los certificados, Datos y Subcontratistas, los importes se ven siempre con punto de miles, coma decimal y dos decimales ($ 2.560.080,08), sin importar el idioma del navegador. Ya no aparecen montos con tres decimales ni sin separador de miles, y las cantidades se muestran con coma (9,6 m³).',
+  },
+  {
+    id: '2026-12-17-computo-con-precio',
+    date: '2026-12-17',
+    tag: 'corrección',
+    title: 'El cómputo manda los ítems al presupuesto con precio',
+    body: 'Al tocar Enviar al presupuesto en Cómputo → Por dimensiones, si tu empresa no tiene un APU para la tarea se copia el del Catálogo ObraFlow, con materiales, mano de obra y rendimiento. Antes esos ítems llegaban en $ 0. Las cantidades menores a 1 (por ejemplo 0,35 m³) ya no se redondean a 1, y el aviso del envío dice qué tareas quedaron sin precio.',
+    articleId: 'precios-computo',
+  },
   {
     id: '2026-12-17-avance-y-control',
     date: '2026-12-17',

@@ -1445,9 +1445,9 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
                   {/* APU BREAKDOWN COLUMNS */}
                   {activeSubTab === 'apu' && apu && (
                       <>
-                        <td className="p-4 text-right text-xs text-slate-600">${apu.materialCost.toFixed(2)}</td>
-                        <td className="p-4 text-right text-xs text-slate-600">${apu.laborCost.toFixed(2)}</td>
-                        <td className="p-4 text-right text-xs text-slate-600">${apu.toolCost.toFixed(2)}</td>
+                        <td className="p-4 text-right text-xs text-slate-600">${apu.materialCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td className="p-4 text-right text-xs text-slate-600">${apu.laborCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td className="p-4 text-right text-xs text-slate-600">${apu.toolCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       </>
                   )}
 
@@ -1499,10 +1499,10 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
                                     editingId === itemId ? draftLabor.insurancePercent! : item.insurancePercent
                                 ).toFixed(2)}`
                             : activeSubTab === 'apu'
-                                ? `$${(apu?.totalUnitCost || 0).toFixed(2)}`
+                                ? `$${(apu?.totalUnitCost || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                                 : activeSubTab === 'crews'
-                                    ? `$${calculateCrewHourlyCost(item).toFixed(2)}`
-                                    : `$${(activeSubTab === 'materials' ? (item.cost || 0) : activeSubTab === 'tasks' ? (apu?.laborCost || 0) : (item.costPerHour || 0)).toFixed(2)}`
+                                    ? `$${calculateCrewHourlyCost(item).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                    : `$${(activeSubTab === 'materials' ? (item.cost || 0) : activeSubTab === 'tasks' ? (apu?.laborCost || 0) : (item.costPerHour || 0)).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                             }
                         </span>
                         )}
@@ -2301,7 +2301,7 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
                                             {reportStats.topMaterials.map((m, i) => (
                                                 <tr key={m.id} className="border-b last:border-0">
                                                     <td className="p-2 truncate max-w-[120px]" title={m.name}>{m.name}</td>
-                                                    <td className="p-2 text-right font-mono">${m.cost.toFixed(2)}</td>
+                                                    <td className="p-2 text-right font-mono">${m.cost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -2320,7 +2320,7 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
                                         </div>
                                         <div className="flex justify-between p-2 bg-slate-50 rounded border border-slate-200">
                                             <span className="text-xs text-slate-500">Costo Promedio Mano Obra</span>
-                                            <span className="text-xs font-bold font-mono">${reportStats.avgLaborCost.toFixed(2)}/h</span>
+                                            <span className="text-xs font-bold font-mono">${reportStats.avgLaborCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/h</span>
                                         </div>
                                     </div>
                                 </div>
@@ -2352,9 +2352,9 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
                                                     <td className="p-2 border-r">{t.name}</td>
                                                     <td className="p-2 border-r text-center">{t.unit}</td>
                                                     <td className="p-2 border-r text-right">{t.dailyYield}</td>
-                                                    <td className="p-2 border-r text-right">${analysis.laborCost.toFixed(2)}</td>
-                                                    <td className="p-2 border-r text-right">${analysis.materialCost.toFixed(2)}</td>
-                                                    <td className="p-2 text-right font-bold">${analysis.totalUnitCost.toFixed(2)}</td>
+                                                    <td className="p-2 border-r text-right">${analysis.laborCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                                    <td className="p-2 border-r text-right">${analysis.materialCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                                    <td className="p-2 text-right font-bold">${analysis.totalUnitCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                                 </tr>
                                             );
                                         })}
@@ -2364,7 +2364,7 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
                         )}
 
                         <div className="mt-8 pt-4 border-t border-slate-200 text-center text-[10px] text-slate-400">
-                            Auditoría generada el {new Date().toLocaleString()} por Obraflow
+                            Auditoría generada el {new Date().toLocaleString('es-AR')} por Obraflow
                         </div>
                     </div>
                 </div>
