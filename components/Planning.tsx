@@ -8,7 +8,7 @@ import {
   ChevronsRight, Users, Check, Layout, List, PenTool,
   ZoomIn, ZoomOut, MoveRight, Download, Printer, FileText, ChevronLeft, ChevronRight, DollarSign, TrendingUp, Crosshair,
   ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Flag, GitBranch, Activity, CalendarDays, Sparkles,
-  Maximize2, Minimize2, SlidersHorizontal, ListTree
+  Maximize2, Minimize2, SlidersHorizontal, ListTree, Pencil
 } from 'lucide-react';
 import { LinkType, ProjectDependency } from '../types';
 import { toLocalDate, diffDays } from '../services/calculationService';
@@ -19,7 +19,7 @@ import { ResizableSplitPane } from './ResizableSplitPane';
 import { AutoPlanModal } from './AutoPlanModal';
 import { setSinglePredecessor } from '../services/dependencyEdit';
 import { useAuth } from '../context/AuthContext';
-import { usePlanningHistory } from '../hooks/usePlanningHistory';
+import { usePlanningHistory, notifyPlanningHistoryChanged } from '../hooks/usePlanningHistory';
 import { useFixBaseline } from '../hooks/useFixBaseline';
 import { planningHistoryService, BaselineItem } from '../services/planningHistoryService';
 import { ProgressDialog } from './planning/ProgressDialog';
@@ -27,6 +27,8 @@ import { useIsMobile } from '../hooks/useMediaQuery';
 import { abrirAvanceYControlEn } from '../services/controlNavigation';
 import { useProjectTaskPlan } from '../hooks/useProjectTaskPlan';
 import { PlanTasks } from './PlanTasks';
+import { AskDialog } from './AskDialog';
+import { planBaseRefresh } from '../services/planBase';
 
 interface PlanningProps {
   /** 'plan': armar y fijar el plan. 'control': solo el seguimiento (dentro de Avance y control). */
@@ -261,27 +263,69 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
 
   // --- SNAPSHOT HANDLER ---
   // evm.BAC es la suma de totalCost de todos los ítems — equivalente al reduce anterior.
-  const handleSnapshot = async () => {
+  const [askBaseline, setAskBaseline] = useState<null | 'fix' | 'rename'>(null);
+  const handleSnapshot = () => {
+      if (useDb && planState.status === 'ready' && planState.dirty) {
+          alert('El plan de tareas tiene cambios sin guardar. Guardalo (o descartá los cambios) antes de fijar la línea base.');
+          return;
+      }
+      setAskBaseline('fix');
+  };
+  const confirmSnapshot = async (name: string) => {
       if (useDb) {
-          if (planState.status === 'ready' && planState.dirty) {
-              alert('El plan de tareas tiene cambios sin guardar. Guardalo (o descartá los cambios) antes de fijar la línea base.');
-              return;
-          }
-          const name = prompt('Nombre para la nueva línea base:', `Línea base ${history.baselines.length + 1}`);
-          if (!name) return;
           try {
               const id = await fixBaseline(name);
+              baselineTouched.current = true;
               setSelectedSnapshotId(id);
           } catch (e) {
-              alert(`No se pudo fijar la línea base: ${e instanceof Error ? e.message : e}`);
+              throw new Error(`No se pudo fijar la línea base: ${e instanceof Error ? e.message : e}`);
           }
           return;
       }
-      const name = prompt("Nombre para la línea base (Snapshot):", `Linea Base ${snapshots.length + 1}`);
-      if (name) {
-          createSnapshot(name, evm.BAC);
-      }
+      createSnapshot(name, evm.BAC);
   };
+  const confirmRename = async (name: string) => {
+      if (!selectedSnapshotId) return;
+      await planningHistoryService.renameBaseline(selectedSnapshotId, name);
+      notifyPlanningHistoryChanged(project.id);
+  };
+
+  // Plan Base: hasta el primer certificado se vuelve a fijar solo cada vez que se guarda el plan.
+  const [planBaseNotice, setPlanBaseNotice] = useState<string | null>(null);
+  const refreshPlanBase = useCallback(async () => {
+      if (!useDb) return;
+      const refresh = planBaseRefresh(history.baselines, history.certificates);
+      if (!refresh) return;
+      try {
+          const id = await fixBaseline(refresh.name);
+          baselineTouched.current = false;
+          setSelectedSnapshotId(id);
+          setPlanBaseNotice(`${refresh.name} actualizado con el plan`);
+      } catch (e) {
+          setPlanBaseNotice(`No se pudo actualizar el ${refresh.name}: ${e instanceof Error ? e.message : e}`);
+      }
+  }, [useDb, history.baselines, history.certificates, fixBaseline]);
+  useEffect(() => {
+      if (!planBaseNotice) return;
+      const t = setTimeout(() => setPlanBaseNotice(null), 6000);
+      return () => clearTimeout(t);
+  }, [planBaseNotice]);
+  // «Generar plan» cambia el cronograma por ítem: el Plan Base se fija en el render siguiente,
+  // cuando el cronograma ya tiene las fechas nuevas. Con plan de tareas guardado no aplica.
+  const [planBasePending, setPlanBasePending] = useState(false);
+  useEffect(() => {
+      if (!planBasePending) return;
+      setPlanBasePending(false);
+      refreshPlanBase();
+  }, [planBasePending, refreshPlanBase]);
+  const planStateWithBase = useMemo(() => ({
+      ...planState,
+      save: async () => {
+          const ok = await planState.save();
+          if (ok) await refreshPlanBase();
+          return ok;
+      },
+  }), [planState, refreshPlanBase]);
 
   // Línea base de Supabase: por defecto la vigente; los ítems de otras se cargan al elegirlas.
   useEffect(() => {
@@ -1183,7 +1227,29 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
           </div>
       )}
 
-      {showAutoPlan && <AutoPlanModal onClose={() => setShowAutoPlan(false)} />}
+      {showAutoPlan && <AutoPlanModal onClose={() => setShowAutoPlan(false)} onApplied={() => { if (planState.plan?.revision == null) setPlanBasePending(true); }} />}
+      {askBaseline === 'fix' && (
+          <AskDialog
+              title="Fijar una nueva línea base"
+              message="Se guarda una foto del cronograma y de los costos de hoy. Pasa a ser la línea base vigente contra la que se mide el avance."
+              inputLabel="Nombre"
+              defaultValue={useDb ? `Línea base ${history.baselines.length + 1}` : `Línea base ${snapshots.length + 1}`}
+              confirmLabel="Fijar"
+              onConfirm={confirmSnapshot}
+              onClose={() => setAskBaseline(null)}
+          />
+      )}
+      {askBaseline === 'rename' && (
+          <AskDialog
+              title="Cambiar el nombre del plan base"
+              message="Cambia solo el nombre. Las fechas y los costos de la línea base no se tocan."
+              inputLabel="Nombre"
+              defaultValue={history.baselines.find(b => b.id === selectedSnapshotId)?.name ?? ''}
+              confirmLabel="Guardar nombre"
+              onConfirm={confirmRename}
+              onClose={() => setAskBaseline(null)}
+          />
+      )}
       {progressItemId && (() => {
           const bi = project.items.find(i => i.id === progressItemId);
           const ic = itemCosts.find(c => c.id === progressItemId);
@@ -1394,6 +1460,11 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                               <option key={o.id} value={o.id}>{o.label}</option>
                           ))}
                       </select>
+                      {useDb && selectedSnapshotId && hasPermission(['admin', 'project_manager']) && (
+                          <button onClick={() => setAskBaseline('rename')} className="text-slate-400 hover:text-slate-600" title="Cambiar el nombre del plan base" aria-label="Cambiar el nombre del plan base">
+                              <Pencil size={13} />
+                          </button>
+                      )}
                       {selectedSnapshotId && (
                           <button onClick={() => setShowBaseline(v => !v)} className="text-slate-400 hover:text-slate-600" title={showBaseline ? 'Ocultar plan base en el Gantt' : 'Mostrar plan base en el Gantt'}>
                               {showBaseline ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -1407,6 +1478,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                           Fijar
                       </button>
                   </div>
+                  {planBaseNotice && <span className="text-[11px] font-medium text-slate-600" role="status">{planBaseNotice}</span>}
 
                   <div className="flex items-center gap-2 ml-auto">
                       <button onClick={handleExportProject} className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-200 rounded-lg transition-colors" title="Exportar a MS Project (XML)" aria-label="Exportar a MS Project">
@@ -1430,7 +1502,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       </div>
                   ) : (
                       <PlanTasks
-                          planState={planState}
+                          planState={planStateWithBase}
                           items={planItems}
                           startDate={project.startDate}
                           workingDays={project.workingDays || [1, 2, 3, 4, 5]}
