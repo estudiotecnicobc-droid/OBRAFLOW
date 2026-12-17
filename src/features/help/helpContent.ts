@@ -498,7 +498,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         type: 'ol',
         items: [
           'Entrá a **Planificación → Tareas**. Si la obra todavía no tiene plan, se arma solo: una tarea por ítem, con las mismas fechas de la tabla. Tocá **Guardar plan**.',
-          'Tocá una tarea y **Desdoblar**: la plantilla de hormigón armado la parte en encofrado, armadura, hormigonado, curado (7 días corridos) y desencofrado; también hay instalación en dos etapas y por sectores. El costo del ítem se reparte entre las partes, sin duplicarse.',
+          'Tocá una tarea y **Desdoblar**: la plantilla de hormigón armado la parte en encofrado, armadura, hormigonado, curado (7 días corridos) y desencofrado; también hay instalación en dos etapas, mampostería por etapas (replanteo, elevación hasta el nivel de andamio y sobre andamio), revoque grueso y fino con 7 días de oreado, y por sectores. El costo del ítem se reparte entre las partes, sin duplicarse.',
           'Con **Juntar** unís varias tareas que hace la misma cuadrilla. Con **+ Espera** y **+ Hito** agregás tiempos sin trabajo y momentos clave entre dos tareas.',
           'Los ítems que tienen costo pero no tiempo propio (gastos generales, seguros, honorarios) se sacan con **Sacar del plan**. Los ítems nuevos del presupuesto aparecen en **Pendientes**.',
           'En **Gantt** ves el plan con la ruta crítica en rojo: las tareas que, si se atrasan, atrasan el fin de obra.',
@@ -822,6 +822,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'corrección',
     title: 'Cada total con su nombre, y números con coma en el cómputo y los reportes',
     body: 'El presupuesto muestra «Costo directo», el Inicio «Total con indirectos» y el reporte ejecutivo detalla costo directo, costos indirectos y total con indirectos, en el resumen y en la planilla. En el cómputo por dimensiones las cantidades de compra van con coma, los ladrillos se compran por unidad entera y el hormigón en múltiplos de 0,5 m³. En las fichas del reporte, la mano de obra se expresa en jornales. Las búsquedas de tareas y materiales encuentran sin importar los acentos, y «Iniciar cómputo» lleva directo al cómputo.',
+  },
+  {
+    id: '2026-12-17-plantillas-muros-revoques',
+    date: '2026-12-17',
+    tag: 'mejora',
+    title: 'Plantillas para desdoblar muros y revoques',
+    body: 'En Planificación → Tareas → Desdoblar hay dos plantillas nuevas: mampostería por etapas (replanteo y primera hilada, elevación hasta el nivel de andamio y sobre andamio) y revoque grueso y fino, con 7 días corridos de oreado en el medio. Se sugieren solas según el nombre de la tarea.',
+    articleId: 'tareas-del-plan',
   },
   {
     id: '2026-12-17-tareas-con-plan-generado',

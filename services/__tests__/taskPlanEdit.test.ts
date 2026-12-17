@@ -283,7 +283,19 @@ describe('plantillas', () => {
     expect(suggestTemplates('Losa de H°A° e=12 cm')[0].key).toBe('hormigon');
     expect(suggestTemplates('Hormigón de limpieza')[0].key).toBe('hormigon');
     expect(suggestTemplates('Instalación sanitaria completa')[0].key).toBe('instalacion');
-    expect(suggestTemplates('Revoque grueso interior').map(t => t.key)).toEqual(['sectores', 'personalizado', 'hormigon', 'instalacion']);
+    expect(suggestTemplates('Revoque grueso interior').map(t => t.key)).toEqual(['sectores', 'personalizado', 'hormigon', 'instalacion', 'muros', 'revoques']);
+    expect(suggestTemplates('Muro ladrillo ceramico 18x18x33 e=0.18m')[0].key).toBe('muros');
+    expect(suggestTemplates('Revoque completo a la cal interior')[0].key).toBe('revoques');
+    expect(suggestTemplates('Viga de fundación de H.A.')[0].key).toBe('hormigon');
+  });
+
+  it('las plantillas de muros y revoques reparten el 100 % del costo', () => {
+    for (const key of ['muros', 'revoques'] as const) {
+      const parts = SPLIT_TEMPLATES.find(t => t.key === key)!.build({ name: 'X', durationDays: 10 });
+      expect(parts.reduce((a, p) => a + p.costShare, 0)).toBe(100);
+    }
+    const rev = SPLIT_TEMPLATES.find(t => t.key === 'revoques')!.build({ name: 'Revoque', durationDays: 10 });
+    expect(rev.map(p => p.kind)).toEqual(['work', 'wait', 'work']);
   });
 
   it('los porcentajes iguales suman exactamente 100', () => {
