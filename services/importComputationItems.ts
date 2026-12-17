@@ -6,7 +6,9 @@
  *   1. sourceMetadata.catalogTaskId === item.taskId   (PRIMARIO — siempre presente en APUs
  *      creados desde la calculadora Chandías vía "Transformar en APU Maestro").
  *   2. masterTask.code === item.taskId   (campo opcional; solo si el usuario lo completó).
- *   3. Nombre exacto normalizado (trim + lowercase) — fallback final.
+ *   3. masterTask.code === código del Catálogo ObraFlow de la tarea (`apu`), copiado antes
+ *      a la empresa por ensureCatalogApusForComputation.
+ *   4. Nombre exacto normalizado (trim + lowercase) — fallback final.
  *
  * Si no se encuentra master task → crea Task mínima + BudgetItem (costo = 0).
  * La categoría de la tarea mínima se toma del catálogo Chandías (category field),
@@ -137,8 +139,10 @@ export function buildComputationImportPayloads(
     const computationItemId = computationItemIdMap[item.itemId] as string | undefined;
 
     // Busca master task: A) catalogTaskId en sourceMetadata, B) code, C) nombre normalizado
+    const catalogApu = CATALOG_BY_ID.get(item.taskId)?.apu;
     const mt = masterByCatalogId.get(item.taskId)
             ?? masterByCode.get(item.taskId)
+            ?? (catalogApu ? masterByCode.get(catalogApu) : undefined)
             ?? masterByName.get(nameKey);
 
     if (mt) {
@@ -156,6 +160,8 @@ export function buildComputationImportPayloads(
         {},
       );
 
+      // El ítem conserva el nombre del cómputo: así un nuevo envío lo reconoce y actualiza la cantidad.
+      payload.task.name = item.taskNombre;
       if (computationItemId) {
         payload.budgetItem.computationItemId = computationItemId;
       }
@@ -186,7 +192,7 @@ export function buildComputationImportPayloads(
         id:        generateId(),
         projectId,
         taskId,
-        quantity:  Math.max(1, item.quantity),
+        quantity:  item.quantity > 0 ? item.quantity : 1,
         status:    'pending',
         progress:  0,
         ...(computationItemId ? { computationItemId } : {}),
