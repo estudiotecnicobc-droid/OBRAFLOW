@@ -18,6 +18,8 @@ export interface Baseline {
   engineVersion: string;
   /** Revisión del plan de tareas que se fotografió; null en una línea base por ítem. */
   planRevision: number | null;
+  /** Coeficiente de pase K con que se certifica (precio de venta / costo directo). 1 en las líneas base anteriores. */
+  priceFactor: number;
 }
 
 export interface BaselineItem {
@@ -114,6 +116,8 @@ export interface Certificate {
   periodStart: string;
   periodEnd: string;
   status: CertificateStatus;
+  /** Línea base con cuyos precios se certificó. */
+  baselineId: string;
   contractTotal: number;
   additionalTotal: number;
   previousAmount: number;
@@ -142,6 +146,7 @@ const baselineFromRow = (r: any): Baseline => ({
   id: r.id, projectId: r.project_id, number: r.number, name: r.name, createdAt: r.created_at,
   totalCost: n(r.total_cost), scheduleStart: r.schedule_start, scheduleEnd: r.schedule_end, engineVersion: r.engine_version,
   planRevision: r.plan_revision ?? null,
+  priceFactor: typeof r.schedule_params?.price_factor === 'number' && r.schedule_params.price_factor > 0 ? r.schedule_params.price_factor : 1,
 });
 
 const baselineItemFromRow = (r: any): BaselineItem => ({
@@ -174,6 +179,7 @@ const entryFromRow = (r: any): ProgressEntry => ({
 
 const certificateFromRow = (r: any): Certificate => ({
   id: r.id, projectId: r.project_id, number: r.number, periodStart: r.period_start, periodEnd: r.period_end, status: r.status,
+  baselineId: r.baseline_id,
   contractTotal: n(r.contract_total), additionalTotal: n(r.additional_total), previousAmount: n(r.previous_amount),
   cumulativeAmount: n(r.cumulative_amount), periodAmount: n(r.period_amount), issuedAt: r.issued_at,
   approvedAt: r.approved_at, voidedAt: r.voided_at, voidReason: r.void_reason,

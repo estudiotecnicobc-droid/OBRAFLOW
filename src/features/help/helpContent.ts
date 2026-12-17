@@ -522,7 +522,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
           'En **Avance y control → Cargar avance**, buscá la tarea y tocá **Registrar**. Poné la **fecha de medición** y lo ejecutado: en cantidad (por ejemplo, 35 m² de 100) o en porcentaje.',
           'Cada medición queda en el **historial** de la tarea. Si te equivocaste, tocá **Corregir**: la medición original queda tachada y se guarda el motivo.',
           'En **Cómo va la obra** ves en una frase si la obra va al día, atrasada o adelantada, cuánto debería estar hecho y cuánto está hecho, y la curva semana a semana.',
-          'Para certificar, tocá **Emitir certificado**, elegí el período y mirá la vista previa. Se certifica el avance medido hasta la fecha de cierre, a los precios de la línea base. Los emitidos están en la pestaña **Certificados**.',
+          'Para certificar, tocá **Emitir certificado**, elegí el período y mirá la vista previa. Se certifica el avance medido hasta la fecha de cierre, a **precio de venta**: los precios de la línea base por el coeficiente K del presupuesto al momento de fijarla. Los emitidos están en la pestaña **Certificados**.',
         ],
       },
       { type: 'p', text: 'El avance se mide en proporción al costo: terminar la estructura mueve la obra más que terminar la limpieza. Por eso «la obra va 5 puntos atrasada» quiere decir 5 % del presupuesto.' },
@@ -555,7 +555,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
           '**Análisis de precios:** el APU de cada tarea.',
         ],
       },
-      { type: 'tip', text: 'El **pedido de cotización** se puede armar por tipo de material, por rubro o por tarea, para mandarle a cada proveedor solo lo que vende.' },
+      { type: 'tip', text: 'El **pedido de cotización** se puede armar por tipo de material, por rubro o por tarea, para mandarle a cada proveedor solo lo que vende. Por tipo, usa la categoría de cada material; si no tiene, la deduce del nombre (áridos y cementos, sanitarios, electricidad, pinturas…).' },
     ],
   },
 
@@ -808,6 +808,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-18-certificados-precio-de-venta',
+    date: '2026-12-18',
+    tag: 'mejora',
+    title: 'Certificados a precio de venta y pedido de cotización por tipo',
+    body: 'Los certificados de las líneas base que se fijen desde ahora se emiten a precio de venta, con el coeficiente K del presupuesto, igual que el presupuesto que vio el cliente; las obras con líneas base anteriores siguen como estaban. El certificado dice con qué precios se calculó. El pedido de cotización por tipo de material agrupa por áridos, sanitarios, electricidad, pinturas y demás aunque el material no tenga categoría, y la vista previa de impresión del presupuesto ya no queda tapada por la barra lateral.',
+    articleId: 'avance-y-certificados',
+  },
   {
     id: '2026-12-17-plantillas-muros-revoques',
     date: '2026-12-17',

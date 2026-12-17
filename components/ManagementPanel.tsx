@@ -36,6 +36,8 @@ interface CertView {
   additionalTotal: number;
   /** Correcciones de mediciones ya certificadas que entran como diferencia en este certificado. */
   corrections?: CorreccionCertificada[];
+  /** K con que se certificó (precio de venta). 1 o ausente: costo directo. */
+  priceFactor?: number;
 }
 
 const civil = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
@@ -103,6 +105,7 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
         number: cert.number,
         periodLabel: `${civil(cert.periodStart)} al ${civil(cert.periodEnd)}`,
         issuedAt: cert.issuedAt,
+        priceFactor: history.baselines.find(b => b.id === cert.baselineId)?.priceFactor ?? 1,
         status: CERT_STATUS[cert.status],
         lines: lines.map(l => ({ ...l, previousPercent: l.previousPercent })),
         previousAmount: cert.previousAmount,
@@ -905,6 +908,7 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
               projectStart={project.startDate}
               certificates={history.certificates}
               additionalPrices={additionalPrices}
+              priceFactor={history.activeBaseline?.priceFactor ?? 1}
               onClose={() => setShowIssueDialog(false)}
               onIssued={async (id) => {
                   setShowIssueDialog(false);
@@ -983,6 +987,11 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
                               <div className="mt-2 text-sm font-medium">
                                 Período: {previewCert.periodLabel}
                               </div>
+                              <div className="mt-1 text-xs text-slate-500">
+                                {previewCert.priceFactor && previewCert.priceFactor !== 1
+                                  ? `Importes a precio de venta (coeficiente K ${previewCert.priceFactor.toLocaleString('es-AR', { maximumFractionDigits: 4 })}).`
+                                  : 'Importes a costo directo.'}
+                              </div>
                               {previewCert.status && <div className="mt-1 text-xs font-bold uppercase text-slate-500">{previewCert.status}</div>}
                            </div>
                            {companyLogo ? (
@@ -1034,7 +1043,7 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
                                 <tbody>
                                     {previewCert.lines.map((row, i) => (
                                         <tr key={i} className="even:bg-slate-50">
-                                            <td className="p-2 border border-slate-300 font-medium">{row.description}{row.isAdditional && <span className="ml-1 text-[9px] font-bold uppercase text-amber-700">(adicional)</span>}</td>
+                                            <td className="p-2 border border-slate-300 font-medium">{row.description}{row.isAdditional && <>{' '}<span className="ml-1 text-[9px] font-bold uppercase text-amber-700">(adicional)</span></>}</td>
                                             <td className="p-2 border border-slate-300 text-center">{row.unit}</td>
                                             <td className="p-2 border border-slate-300 text-right">{row.quantity.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
                                             <td className="p-2 border border-slate-300 text-right">${row.unitPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>

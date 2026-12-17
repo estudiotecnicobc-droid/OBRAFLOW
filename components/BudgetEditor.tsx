@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { printDocument } from '../utils/printDocument';
 import { generateId } from '../utils/generateId';
 import { useERP } from '../context/ERPContext';
@@ -464,7 +465,9 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
       
       const totalMatEq = unitMatEq * item.quantity;
       const totalLab = unitLab * item.quantity;
-      const totalItem = totalMatEq + totalLab;
+      // Al centavo, como en la línea base y el certificado: así el costo directo del presupuesto
+      // es la suma de los importes que se ven y coincide con el contrato.
+      const totalItem = Math.round((totalMatEq + totalLab) * 100) / 100;
 
       if (categoryTotals[category]) {
           categoryTotals[category].mat += totalMatEq;
@@ -2164,7 +2167,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
           )}
 
           {/* PRINT PREVIEW MODAL */}
-          {showPrintPreview && (
+          {showPrintPreview && createPortal((
               <div className="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:p-0 print:bg-white print:static">
                   <div className="bg-white w-full max-w-6xl h-[90vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col print:h-auto print:w-full print:max-w-none print:shadow-none print:rounded-none">
                       
@@ -2660,7 +2663,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                       </div>
                   </div>
               </div>
-          )}
+          ), document.body)}
 
       </div>
     </div>

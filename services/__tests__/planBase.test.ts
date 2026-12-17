@@ -4,7 +4,7 @@ import type { Baseline, Certificate } from '../planningHistoryService';
 
 const base = (number: number, name: string): Baseline => ({
   id: `b${number}`, projectId: 'p', number, name, createdAt: '2026-12-17T00:00:00Z', totalCost: 1,
-  scheduleStart: '2026-10-19', scheduleEnd: '2026-11-06', engineVersion: 'v', planRevision: null,
+  scheduleStart: '2026-10-19', scheduleEnd: '2026-11-06', engineVersion: 'v', planRevision: null, priceFactor: 1,
 });
 const cert = (status: Certificate['status']) => ({ status } as Certificate);
 
