@@ -179,7 +179,7 @@ function buildPrintDoc(p: PrintParams): string {
           : `<td>${esc(m.nombre)}</td>`;
 
         const buyCell = m.purchaseQty !== undefined
-          ? `<td class="r"><span class="buy">${m.purchaseQty}</span> <span class="buy-unit">${esc(m.commercialUnit ?? '')}</span></td>`
+          ? `<td class="r"><span class="buy">${fmtNum(m.purchaseQty, 2)}</span> <span class="buy-unit">${esc(m.commercialUnit ?? '')}</span></td>`
           : `<td class="r dim">—</td>`;
 
         const costCells = p.showCosts
@@ -459,7 +459,7 @@ export const ReportPreviewModal: React.FC<Props> = ({
                             <td className="px-2 py-1.5 text-right">
                               {m.purchaseQty !== undefined
                                 ? <span>
-                                    <span className="font-bold text-emerald-700">{m.purchaseQty}</span>
+                                    <span className="font-bold text-emerald-700">{fmtNum(m.purchaseQty, 2)}</span>
                                     {' '}
                                     <span className="text-[10px] text-slate-400">{m.commercialUnit}</span>
                                   </span>

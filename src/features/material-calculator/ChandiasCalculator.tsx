@@ -1,3 +1,4 @@
+import { normalizeStr } from '../../../utils/normalizeStr';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Search, Plus, Trash2, RefreshCcw, Download, Package, X, AlertTriangle, CheckCircle2, BookPlus, Loader2, Layers, ChevronDown, Settings2, ShoppingCart, FileText, BookOpen, Save, Ruler, MinusCircle, Image as ImageIcon, List, ClipboardList } from 'lucide-react';
 import { CHANDIAS_CATALOG, ChandiasTask } from './catalog/chandiasCatalog';
@@ -421,13 +422,13 @@ const Sidebar: React.FC<SidebarProps> = ({ selectedId, onSelect, inBudgetIds }) 
   const [showThumbs, setShowThumbs] = useState(true);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeStr(search);
     return CHANDIAS_CATALOG.filter(t =>
       (!onlyInBudget || inBudgetIds.has(t.id)) &&
       (!q ||
-        t.nombre.toLowerCase().includes(q) ||
+        normalizeStr(t.nombre).includes(q) ||
         t.id.toLowerCase().includes(q) ||
-        t.categoria.toLowerCase().includes(q)),
+        normalizeStr(t.categoria).includes(q)),
     );
   }, [search, onlyInBudget, inBudgetIds]);
 
@@ -843,10 +844,10 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
   // Usa orgMaterialsEffective para mostrar unidades técnicas correctas (kg, no TN)
   // y datos comerciales inyectados (bolsas, barras).
   const matSuggestions = useMemo(() => {
-    const q = matSearch.trim().toLowerCase();
+    const q = normalizeStr(matSearch);
     if (!q) return orgMaterialsEffective;
     return orgMaterialsEffective.filter(m =>
-      m.name.toLowerCase().includes(q) ||
+      normalizeStr(m.name).includes(q) ||
       (m.code && m.code.toLowerCase().includes(q)),
     );
   }, [matSearch, orgMaterialsEffective]);
@@ -1440,7 +1441,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
                 <div className="flex items-center justify-between pl-1">
                   <span className="flex items-center gap-1 text-[10px] text-stone-500">
                     <ShoppingCart size={10} />
-                    Compra sugerida (múltiplos 0.5 m³)
+                    Compra sugerida (múltiplos de 0,5 m³)
                   </span>
                   <span className="text-xs font-semibold text-stone-600">
                     {fmtNum(beamResult.derived.hormiPurchaseSuggested, 1)} m³
@@ -1607,7 +1608,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
                     </div>
                   </td>
                   <td className="px-3 py-2.5 text-center text-slate-500 font-mono">{m.unit}</td>
-                  <td className="px-3 py-2.5 text-right text-slate-400">{m.coef}</td>
+                  <td className="px-3 py-2.5 text-right text-slate-400">{fmtNum(m.coef, 4)}</td>
                   <td className="px-3 py-2.5 text-right font-semibold text-slate-700">
                     {quantity > 0 ? fmtNum(m.cantidad) : '—'}
                   </td>
@@ -1615,7 +1616,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
                     {quantity > 0 && m.purchaseQty !== undefined
                       ? (
                         <span className="inline-flex flex-col items-end leading-tight">
-                          <span className="font-bold text-slate-800">{m.purchaseQty}</span>
+                          <span className="font-bold text-slate-800">{fmtNum(m.purchaseQty, 2)}</span>
                           <span className="text-[10px] text-slate-400">{m.commercialUnit}</span>
                         </span>
                       )
@@ -1685,7 +1686,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
                         {m.purchaseQty !== undefined
                           ? (
                             <span className="inline-flex flex-col items-end leading-tight">
-                              <span className="font-bold text-slate-800">{m.purchaseQty}</span>
+                              <span className="font-bold text-slate-800">{fmtNum(m.purchaseQty, 2)}</span>
                               <span className="text-[10px] text-slate-400">{m.commercialUnit}</span>
                             </span>
                           )
@@ -1753,7 +1754,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
                         {m.purchaseQty !== undefined
                           ? (
                             <span className="inline-flex flex-col items-end leading-tight">
-                              <span className="font-bold text-slate-800">{m.purchaseQty}</span>
+                              <span className="font-bold text-slate-800">{fmtNum(m.purchaseQty, 2)}</span>
                               <span className="text-[10px] text-slate-400">{m.commercialUnit}</span>
                             </span>
                           )
@@ -2145,7 +2146,7 @@ const RightPanel: React.FC<RightPanelProps> = ({
                           {m.purchaseQty !== undefined
                             ? (
                               <span className="inline-flex flex-col items-end leading-tight">
-                                <span className="font-bold text-slate-800">{m.purchaseQty}</span>
+                                <span className="font-bold text-slate-800">{fmtNum(m.purchaseQty, 2)}</span>
                                 <span className="text-[10px] text-slate-400">{m.commercialUnit}</span>
                               </span>
                             )

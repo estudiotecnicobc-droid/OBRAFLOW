@@ -46,9 +46,9 @@ const OnboardingChecklist: React.FC<{
     {
       number: 2,
       title: 'Medí tu proyecto',
-      description: 'Usá el Calculador Chandías para medir por dimensiones y generar ítems automáticamente.',
-      actionLabel: 'Iniciar Cómputo',
-      tab: 'chandias',
+      description: 'Cargá las medidas en el cómputo por dimensiones y mandá los ítems al presupuesto.',
+      actionLabel: 'Iniciar cómputo',
+      tab: 'computo',
       done: false,
     },
     {
@@ -513,7 +513,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
       const itemLabor = (taskLaborYieldsIndex[item.taskId] || []).map(ly => ({
         ...ly,
         name: laborCategoriesMap[ly.laborCategoryId]?.role || 'Mano de Obra',
-        totalQty: ly.quantity * item.quantity,
+        // ly.quantity es la cantidad de personas de la cuadrilla: jornales = personas × días de trabajo.
+        totalQty: (task?.dailyYield || 0) > 0 ? (ly.quantity * item.quantity) / task!.dailyYield : 0,
         hasNoPrice: !laborCategoriesMap[ly.laborCategoryId] || laborCategoriesMap[ly.laborCategoryId].basicHourlyRate === 0,
       }));
       const unitPrice = analysis?.totalUnitCost || 0;
@@ -746,7 +747,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                 { label: 'Proyecto', value: project.name },
                 { label: 'Cliente', value: project.client },
                 { label: 'Ubicación', value: project.address || '—' },
-                { label: 'Inicio', value: project.startDate || '—' },
+                { label: 'Inicio', value: project.startDate ? project.startDate.slice(0, 10).split('-').reverse().join('/') : '—' },
                 { label: 'Superficie', value: project.surface ? `${project.surface} m²` : '—' },
                 { label: 'Sistema Constructivo', value: project.constructionSystem || '—' },
               ] as { label: string; value: string }[]).map(({ label, value }) => (
@@ -774,21 +775,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                   <tr key={row.label} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '5px 8px' }}>{row.label}</td>
                     <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${row.value.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
-                    <td style={{ padding: '5px 8px', textAlign: 'right', color: '#64748b' }}>{stats.totalCost > 0 ? `${((row.value / stats.totalCost) * 100).toFixed(1)}%` : '—'}</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right', color: '#64748b' }}>{stats.totalCost > 0 ? `${((row.value / stats.totalCost) * 100).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %` : '—'}</td>
                   </tr>
                 ))}
                 <tr style={{ background: '#f1f5f9', fontWeight: 700, borderTop: '2px solid #94a3b8' }}>
-                  <td style={{ padding: '5px 8px' }}>Costo Directo Total</td>
+                  <td style={{ padding: '5px 8px' }}>Costo directo</td>
                   <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', color: '#64748b' }}>100%</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', color: '#64748b' }}>100 %</td>
                 </tr>
                 <tr style={{ background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '5px 8px', color: '#475569' }}>Costos Indirectos ({project.pricing?.generalExpensesPercent ?? 15}%)</td>
+                  <td style={{ padding: '5px 8px', color: '#475569' }}>Costos indirectos ({project.pricing?.generalExpensesPercent ?? 15} %)</td>
                   <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#475569' }}>${stats.indirectCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   <td style={{ padding: '5px 8px', textAlign: 'right', color: '#94a3b8' }}>—</td>
                 </tr>
                 <tr style={{ background: '#1e293b', color: 'white', fontWeight: 900 }}>
-                  <td style={{ padding: '6px 8px', textTransform: 'uppercase', fontSize: '12px' }}>PRESUPUESTO TOTAL</td>
+                  <td style={{ padding: '6px 8px', textTransform: 'uppercase', fontSize: '12px' }}>TOTAL CON INDIRECTOS</td>
                   <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px' }}>${stats.totalCostWithIndirects.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   <td style={{ padding: '6px 8px' }}></td>
                 </tr>
@@ -872,6 +873,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                       </tr>
                     </React.Fragment>
                   ))}
+                  <tr style={{ background: '#e2e8f0', fontWeight: 700, borderTop: '2px solid #94a3b8' }}>
+                    <td colSpan={4} style={{ padding: '5px 8px', textTransform: 'uppercase', fontSize: '10px' }}>Costo directo</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
+                  </tr>
+                  <tr style={{ background: '#fff', color: '#475569' }}>
+                    <td colSpan={4} style={{ padding: '4px 8px', textTransform: 'uppercase', fontSize: '9px' }}>Costos indirectos ({project.pricing?.generalExpensesPercent ?? 15} %)</td>
+                    <td style={{ padding: '4px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.indirectCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
+                  </tr>
                   <tr style={{ background: '#1e293b', color: 'white', fontWeight: 900 }}>
                     <td colSpan={4} style={{ padding: '6px 8px', textTransform: 'uppercase', fontSize: '11px' }}>TOTAL CON INDIRECTOS</td>
                     <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '13px' }}>${stats.totalCostWithIndirects.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
@@ -951,7 +960,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                             P.U. ${t.unitPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} | Total ${t.total.toLocaleString('es-AR', { maximumFractionDigits: 0 })}
                           </span>
                         )}
-                        {t.taskDailyYield > 0 && <span style={{ color: '#64748b' }}>Rend. {t.taskDailyYield} {t.taskUnit}/día</span>}
+                        {t.taskDailyYield > 0 && <span style={{ color: '#64748b' }}>Rend. {t.taskDailyYield.toLocaleString('es-AR', { maximumFractionDigits: 4 })} {t.taskUnit}/día</span>}
                       </div>
                     </div>
                     {t.hasPriceWarning && (
@@ -978,7 +987,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                           ? t.laborItems.map((l, i) => (
                               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f8fafc', padding: '1px 0', gap: 4 }}>
                                 <span style={{ color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name}</span>
-                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{l.totalQty.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</span>
+                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{l.totalQty > 0 ? `${l.totalQty.toLocaleString('es-AR', { maximumFractionDigits: 2 })} jornales` : 'sin rendimiento'}</span>
                               </div>
                             ))
                           : <p style={{ color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>Sin datos</p>
@@ -1086,7 +1095,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
             <div className="flex items-center gap-2 mt-1">
                 <span className="text-sm text-slate-500">Cliente: {project.client}</span>
                 <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-                <span className="text-sm font-bold text-blue-600">Total: ${stats.totalCostWithIndirects.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span className="text-sm font-bold text-blue-600" title={`Costo directo $${stats.totalCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} más ${project.pricing?.generalExpensesPercent ?? 15} % de costos indirectos`}>Total con indirectos: ${stats.totalCostWithIndirects.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
         </div>
         <div className="flex items-center gap-2">
