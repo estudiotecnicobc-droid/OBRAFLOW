@@ -71,3 +71,34 @@ describe('filas', () => {
     expect(agruparPorRubro(f).map(([r]) => r)).toEqual(['Movimiento de suelos', 'Fundaciones', 'Estructura', 'Gastos generales']);
   });
 });
+
+describe('sin precio y búsqueda sin acentos', () => {
+  const conCosto = [
+    { ...items[0], totalCost: 1000 },
+    { ...items[1], totalCost: 0 },
+    { ...items[2] },
+  ];
+  it('marca sin precio solo los ítems con costo 0 conocido', () => {
+    expect(filasDesdeItems(conCosto, []).map(f => f.sinPrecio)).toEqual([false, true, false]);
+  });
+  it('una tarea es sin precio si todos sus ítems lo son', () => {
+    const plan: ProjectPlan = {
+      revision: 1,
+      tasks: [
+        { id: 't1', name: 'Zapata', kind: 'work', sortOrder: 1 } as ProjectPlan['tasks'][number],
+        { id: 't2', name: 'Excavación y zapata', kind: 'work', sortOrder: 2 } as ProjectPlan['tasks'][number],
+      ],
+      allocations: [
+        { taskId: 't1', budgetItemId: 'i2', costWeight: 100 },
+        { taskId: 't2', budgetItemId: 'i1', costWeight: 100 },
+      ],
+      dependencies: [], exclusions: [],
+    };
+    expect(filasDesdePlan(plan, conCosto, [], []).map(f => f.sinPrecio)).toEqual([true, false]);
+  });
+  it('«zanja» y «excavacion» encuentran sin importar acentos', () => {
+    const filas = filasDesdeItems(items, []);
+    expect(filtrarFilas(filas, 'todas', 'excavacion').map(f => f.id)).toEqual(['i1']);
+    expect(filtrarFilas(filas, 'todas', 'ZAPATA').map(f => f.id)).toEqual(['i2']);
+  });
+});

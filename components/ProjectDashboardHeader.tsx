@@ -142,7 +142,7 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
         <div className="space-y-4">
           <Ring value={data.physical} color="#ea580c" label={pct(data.physical)} title="Avance físico"
             sub={`Plan a hoy: ${pct(data.planToday)}`} delta={deltaPts < 0 ? `${deltaPts} pts vs plan` : undefined} />
-          <Ring value={data.financial} color="#0d9488" label={pct(data.financial)} title="Costo real" sub="Sobre el presupuesto (materiales recibidos y mano de obra)" />
+          <Ring value={data.financial} color="#0d9488" label={pct(data.financial)} title="Costo real" sub="Mano de obra del avance cargado más los materiales recibidos en Remitos" />
         </div>
       </div>
     </div>

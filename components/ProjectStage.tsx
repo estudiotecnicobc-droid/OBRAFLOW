@@ -7,6 +7,7 @@ import { ProjectStatus } from '../types';
 import { useFixBaseline } from '../hooks/useFixBaseline';
 import { PlanningHistoryUnavailable } from '../services/planningHistoryService';
 import { PLAN_BASE_NAME } from '../services/planBase';
+import { abrirAvanceYControlEn } from '../services/controlNavigation';
 
 export type ProjectStage = 'budget' | 'works';
 
@@ -127,7 +128,15 @@ export const NextStepsCard: React.FC<{ onNavigate?: (tab: string) => void }> = (
       ) : (
         <>
           <Row done label="Presupuesto aprobado y línea base fijada" />
-          <Row label="Registrar el avance de las tareas" action={linkBtn('Abrir planificación', 'planning')} />
+          <Row
+            done={project.items.some(i => (i.progress || 0) > 0)}
+            label="Registrar el avance de las tareas"
+            action={onNavigate && (
+              <button onClick={() => { abrirAvanceYControlEn('cargar'); onNavigate('management'); }} className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-1">
+                Cargar avance <ArrowRight size={12} />
+              </button>
+            )}
+          />
           <Row label="¿Recibís materiales o contratás gremios? Activá Remitos o Subcontratistas desde «Más herramientas» en la barra lateral." />
         </>
       )}
