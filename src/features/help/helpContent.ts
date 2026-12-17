@@ -161,7 +161,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         type: 'ul',
         items: [
-          '**Inicio:** el resumen de la obra abierta.',
+          '**Inicio:** el resumen de la obra abierta: total, plazo, curva de avance y próximos pasos.',
           '**Presupuesto:** cómputo, ítems y análisis de costos. Es donde vas a pasar la mayor parte del tiempo.',
           '**Obra:** planificación, avance y control, personal de la obra, reportes y ajustes. Planificación y avance se habilitan al aprobar el presupuesto.',
           '**Más herramientas:** subcontratistas, recepción de remitos, equipos, control de calidad y documentación.',
@@ -543,6 +543,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         type: 'ul',
         items: [
+          '**Reporte completo:** todo junto en un documento: resumen de costos, gráficos por familia y por rubro, presupuesto, insumos y fichas APU. Elegís las secciones antes de imprimir.',
           '**Presupuesto:** para el cliente (sin el detalle de tu costo), técnico o interno.',
           '**Por rubros:** el costo de cada rubro y su incidencia.',
           '**Materiales:** la lista de compras, el pedido de cotización y la explosión de insumos.',
@@ -803,6 +804,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-17-inicio-y-reporte-completo',
+    date: '2026-12-17',
+    tag: 'mejora',
+    title: 'Inicio más simple y reporte completo en Reportes',
+    body: 'Inicio muestra lo que importa de la obra: el total, el plazo, la curva de avance y los próximos pasos. Las estadísticas de costos, la lista de materiales y las fichas pasaron a Reportes → Reporte completo, que ahora se abre ahí mismo, con vista previa y elección de secciones.',
+    articleId: 'reportes',
+  },
   {
     id: '2026-12-17-avance-y-control',
     date: '2026-12-17',
