@@ -28,7 +28,7 @@ import { abrirAvanceYControlEn } from '../services/controlNavigation';
 import { useProjectTaskPlan } from '../hooks/useProjectTaskPlan';
 import { PlanTasks } from './PlanTasks';
 import { AskDialog } from './AskDialog';
-import { planBaseRefresh } from '../services/planBase';
+import { PLAN_BASE_NAME, planBaseRefresh } from '../services/planBase';
 
 interface PlanningProps {
   /** 'plan': armar y fijar el plan. 'control': solo el seguimiento (dentro de Avance y control). */
@@ -294,8 +294,15 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   const [planBaseNotice, setPlanBaseNotice] = useState<string | null>(null);
   const refreshPlanBase = useCallback(async () => {
       if (!useDb) return;
-      const refresh = planBaseRefresh(history.baselines, history.certificates);
-      if (!refresh) return;
+      const inBaseline = new Set(history.activeItems.map(i => i.sourceBudgetItemId));
+      const additionals = history.activeBaseline ? project.items.filter(i => !inBaseline.has(i.id)).length : 0;
+      const refresh = planBaseRefresh(history.baselines, history.certificates, additionals);
+      if (!refresh) {
+          if (additionals > 0 && planBaseRefresh(history.baselines, history.certificates)) {
+              setPlanBaseNotice(`El ${history.activeBaseline?.name ?? PLAN_BASE_NAME} no se actualizó: hay ${additionals === 1 ? 'un adicional' : `${additionals} adicionales`}. Para sumarlos al contrato, usá «Fijar».`);
+          }
+          return;
+      }
       try {
           const id = await fixBaseline(refresh.name);
           baselineTouched.current = false;
@@ -304,7 +311,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
       } catch (e) {
           setPlanBaseNotice(`No se pudo actualizar el ${refresh.name}: ${e instanceof Error ? e.message : e}`);
       }
-  }, [useDb, history.baselines, history.certificates, fixBaseline]);
+  }, [useDb, history.baselines, history.certificates, history.activeItems, history.activeBaseline, project.items, fixBaseline]);
   useEffect(() => {
       if (!planBaseNotice) return;
       const t = setTimeout(() => setPlanBaseNotice(null), 6000);
