@@ -63,6 +63,8 @@ export function useQuickBudgetApply({ masterTasks, refetchMasterTasks, masterMat
     rows: QuickSelection[],
     templateName: string,
     onProgress?: (done: number, total: number, phase: 'catalog' | 'items') => void,
+    /** Guarda la cantidad propuesta como referencia, para que Salud avise si después se multiplica por 10. */
+    keepReference = false,
   ): Promise<QuickApplyResult> => {
     if (project.id === '__phantom__') throw new Error('Abrí una obra para cargar el presupuesto.');
     const orgId = project.organizationId;
@@ -143,8 +145,11 @@ export function useQuickBudgetApply({ masterTasks, refetchMasterTasks, masterMat
         laborMap, toolsMap, runningMaterials, masterMaterialsMap,
       );
       p.budgetItem.quantity = row.quantity;
+      if (keepReference && row.quantity > 0) p.budgetItem.referenceQuantity = row.quantity;
       if (!mt) p.task.masterTaskId = undefined;
-      if (!p.task.category) p.task.category = category;
+      // El rubro es el que se ve en la plantilla (o donde se tocó «Agregar»), aunque la copia
+      // del catálogo tenga otro.
+      if (category) p.task.category = category;
       if (!p.task.description) p.task.description = row.task.includes;
       p.skippedLabor.forEach(n => skippedLabor.add(n));
       runningMaterials = [...runningMaterials, ...p.materialsToCreate];

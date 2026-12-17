@@ -25,4 +25,9 @@ describe('planBaseRefresh', () => {
   it('un certificado anulado no lo congela', () => {
     expect(planBaseRefresh([base(1, PLAN_BASE_NAME)], [cert('voided')])).toEqual({ name: PLAN_BASE_NAME });
   });
+
+  it('con adicionales en el presupuesto queda congelado (no se meten en el contrato)', () => {
+    expect(planBaseRefresh([base(1, PLAN_BASE_NAME)], [], 1)).toBeNull();
+    expect(planBaseRefresh([base(1, PLAN_BASE_NAME)], [], 0)).toEqual({ name: PLAN_BASE_NAME });
+  });
 });

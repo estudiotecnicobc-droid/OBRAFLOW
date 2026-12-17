@@ -22,7 +22,7 @@ interface Props {
   orgTasks: MasterTask[];
   onClose: () => void;
   /** Devuelve un resumen para mostrar al terminar. */
-  onApply: (rows: QuickSelection[], template: QuickTemplate) => Promise<string>;
+  onApply: (rows: QuickSelection[], template: QuickTemplate, onProgress?: (done: number, total: number, phase: 'catalog' | 'items') => void) => Promise<string>;
   /** Abre el asistente directo en las tareas de este rubro (por ejemplo, "34 PINTURA"). */
   initialRubro?: string;
   /** Códigos y nombres de las tareas que ya están en el presupuesto. */
@@ -62,6 +62,10 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
   const [overrides, setOverrides] = useState<Record<number, { included?: boolean; quantity?: number }>>({});
   const [globalTasks, setGlobalTasks] = useState<MasterTask[]>([]);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number; phase: 'catalog' | 'items' } | null>(null);
+  // Lo que ya estaba en el presupuesto al abrir: mientras se agregan las tareas, el presupuesto
+  // cambia y la lista no tiene que volver a marcarlas como «ya está».
+  const [existingAtOpen] = useState(existing);
   const [result, setResult] = useState('');
   const [error, setError] = useState('');
 
@@ -85,10 +89,10 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
   }, []);
 
   const isAlready = useMemo(() => {
-    const codes = new Set((existing?.codes ?? []).map(norm));
-    const names = new Set((existing?.names ?? []).map(norm));
+    const codes = new Set((existingAtOpen?.codes ?? []).map(norm));
+    const names = new Set((existingAtOpen?.names ?? []).map(norm));
     return (name: string, code?: string) => (!!code && codes.has(norm(code))) || names.has(norm(name));
-  }, [existing]);
+  }, [existingAtOpen]);
 
   const resolve = useMemo(() => makeSourceResolver(orgTasks, globalTasks), [orgTasks, globalTasks]);
 
@@ -156,14 +160,15 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
 
   const apply = async () => {
     if (!tpl) return;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setProgress({ done: 0, total: selected.length, phase: 'items' });
     try {
-      setResult(await onApply(selected, tpl));
+      setResult(await onApply(selected, tpl, (done, total, phase) => setProgress({ done, total, phase })));
       setStep(4);
     } catch (e: any) {
       setError(e?.message ?? 'No se pudo cargar el presupuesto.');
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
 
@@ -410,7 +415,12 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
           {step === 3 && (
             <button onClick={apply} disabled={busy || selected.length === 0}
               className="px-4 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-lg flex items-center gap-1 disabled:opacity-40">
-              {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Agregar {selected.length} tareas al presupuesto
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+              {busy && progress
+                ? progress.phase === 'catalog'
+                  ? `Copiando análisis de precio ${progress.done} de ${progress.total}…`
+                  : `Agregando ${Math.min(progress.done + 1, progress.total)} de ${progress.total}…`
+                : `Agregar ${selected.length} tareas al presupuesto`}
             </button>
           )}
           {step === 4 && (

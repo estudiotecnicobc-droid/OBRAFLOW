@@ -3,6 +3,7 @@ import { X, History, Pencil } from 'lucide-react';
 import { ProgressEntry, planningHistoryService } from '../../services/planningHistoryService';
 import { todayInBuenosAires } from '../../services/evmCurve';
 import { notifyPlanningHistoryChanged } from '../../hooks/usePlanningHistory';
+import { useERP } from '../../context/ERPContext';
 
 /** Medición mostrada en el historial: de un ítem o de una tarea del plan. */
 type HistoryEntry = Pick<ProgressEntry,
@@ -36,6 +37,8 @@ const fmtNum = (v: number) => v.toLocaleString('es-AR', { maximumFractionDigits:
 
 export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRecord, title, hint, binary, canEdit, onClose, onSaved }) => {
   const today = todayInBuenosAires();
+  const { project } = useERP();
+  const obraStart = project.id === projectId && project.startDate ? project.startDate.slice(0, 10) : null;
   const canUseQuantity = item.quantity > 0 && !binary;
   const [measuredOn, setMeasuredOn] = useState(today);
   const [method, setMethod] = useState<'percent' | 'quantity'>(canUseQuantity && ultimoMetodo !== 'percent' ? 'quantity' : 'percent');
@@ -131,6 +134,11 @@ export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRe
               <input inputMode="decimal" value={value} onChange={e => setValue(e.target.value)}
                 className="mt-1 w-full p-2 border border-slate-300 rounded-lg text-sm font-normal" placeholder={method === 'quantity' ? `de ${fmtNum(item.quantity)}` : binary ? '0 o 100' : '0 a 100'} />
             </label>
+            {obraStart && measuredOn < obraStart && (
+              <p role="note" className="text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-2">
+                Esta fecha es anterior al inicio de la obra ({fmtDate(obraStart)}). Se registra igual y cuenta como avance previo al inicio.
+              </p>
+            )}
             {previewPct != null && <p className="text-xs text-slate-500">Equivale a {fmtNum(previewPct)} %.</p>}
             {correcting ? (
               <label className="block text-xs font-bold text-slate-600">Motivo de la corrección

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildAutoPlan, planNode, planOrderFor, isLoadBearing } from '../autoPlan';
+import { buildAutoPlan, planNode, planOrderFor, isLoadBearing, PREVIOS_NODE, FINAL_NODE } from '../autoPlan';
 import { computeSchedule, topologicalOrder } from '../scheduleEngine';
 import { LinkType } from '../../types';
 
@@ -96,5 +96,31 @@ describe('autoPlan con mampostería portante', () => {
     const order = planOrderFor({ loadBearing: true });
     expect(order.indexOf('06')).toBeLessThan(order.indexOf('05'));
     expect(planOrderFor().indexOf('05')).toBeLessThan(planOrderFor().indexOf('06'));
+  });
+
+  it('remodelación: protecciones y cortes antes de demoler, limpieza final al final', () => {
+    const cocina = [
+      { id: 'prot', rubro: '02 TRABAJOS PRELIMINARES', name: 'Protección de circulaciones y locales lindantes' },
+      { id: 'gas', rubro: '02 TRABAJOS PRELIMINARES', name: 'Corte y anulación provisoria de gas' },
+      { id: 'agua', rubro: '02 TRABAJOS PRELIMINARES', name: 'Corte de agua y desconexión eléctrica del local' },
+      { id: 'dem', rubro: '01 DEMOLICIONES', name: 'Retiro de muebles bajo mesada' },
+      { id: 'piso', rubro: '11 PISOS', name: 'Colocación de piso cerámico o porcelanato' },
+      { id: 'pint', rubro: '34 PINTURA', name: 'Pintura de paredes' },
+      { id: 'limp', rubro: '90 AUXILIARES', name: 'Limpieza final de obra' },
+    ];
+    expect(planNode(cocina[0])).toBe(PREVIOS_NODE);
+    expect(planNode(cocina[6])).toBe(FINAL_NODE);
+    const deps = buildAutoPlan(cocina, id);
+    const has = (a: string, b: string) => deps.some(d => d.fromTaskId === a && d.toTaskId === b);
+    expect(has('agua', 'dem')).toBe(true);
+    expect(has('dem', 'prot')).toBe(false);
+    expect(has('pint', 'limp')).toBe(true);
+    const sched = computeSchedule(
+      cocina.map(c => ({ id: c.id, quantity: 1, dailyYield: 1, crewSize: 1 })), deps, '2026-12-31', [1, 2, 3, 4, 5], [],
+    );
+    const end = (k: string) => sched.get(k)!.end;
+    const start = (k: string) => sched.get(k)!.start;
+    expect(start('dem') > end('agua')).toBe(true);
+    for (const k of ['dem', 'piso', 'pint']) expect(start('limp') > end(k)).toBe(true);
   });
 });

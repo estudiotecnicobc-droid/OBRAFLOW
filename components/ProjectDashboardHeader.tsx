@@ -64,7 +64,8 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
     // Eje en tiempo: del inicio de la curva (o de la obra) al final del plan.
     const t0 = serie.length ? Math.min(serie[0].t, start) : start;
     const t1 = serie.length ? Math.max(serie[serie.length - 1].t, end) : end;
-    return { start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, serie, t0, t1, planToday, physical, financial, todayFrac: elapsed / totalDays, now: parseCivil(hoyCivil).getTime() };
+    const daysToStart = Math.round((start - now) / DAY);
+    return { start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, serie, daysToStart, t0, t1, planToday, physical, financial, todayFrac: elapsed / totalDays, now: parseCivil(hoyCivil).getTime() };
   }, [project.startDate, cpmItems, evm, criticalPathStats, curve, hoyCivil]);
 
   if (!data) return null;
@@ -89,13 +90,21 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
         </div>
         <div className="flex-1 min-w-[240px] space-y-1.5">
           <div className="flex justify-between text-xs text-slate-500">
-            <span><strong className="text-pink-700">{pct(data.todayFrac)} del plazo</strong> · {data.elapsed} días transcurridos</span>
-            <span>{data.totalDays - data.elapsed} días restantes</span>
+            {data.daysToStart > 0 ? (
+              <span><strong className="text-pink-700">Faltan {data.daysToStart} {data.daysToStart === 1 ? 'día' : 'días'} para el inicio</strong> ({data.start.day} {data.start.month})</span>
+            ) : (
+              <span><strong className="text-pink-700">{pct(data.todayFrac)} del plazo</strong> · {data.elapsed} días transcurridos</span>
+            )}
+            <span>{data.daysToStart > 0 ? `${data.totalDays} días de obra` : `${data.totalDays - data.elapsed} días restantes`}</span>
           </div>
           <div className="h-2 rounded-full bg-slate-200 relative">
             <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-orange-500 to-pink-600" style={{ width: `${data.todayFrac * 100}%` }} />
           </div>
-          <div className="text-xs text-center text-slate-500"><strong className="text-slate-800">HOY · semana {data.week}</strong> · {data.weeks} semanas · {data.totalDays} días corridos</div>
+          <div className="text-xs text-center text-slate-500">
+            {data.daysToStart > 0
+              ? <><strong className="text-slate-800">HOY · antes del inicio</strong> · {data.weeks} semanas · {data.totalDays} días corridos</>
+              : <><strong className="text-slate-800">HOY · semana {data.week}</strong> · {data.weeks} semanas · {data.totalDays} días corridos</>}
+          </div>
         </div>
         <div className="text-right">
           <div className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-end"><Flag size={12} /> FIN</div>

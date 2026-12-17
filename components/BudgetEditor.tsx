@@ -44,6 +44,8 @@ import { QuantitySourceBadge } from './QuantitySourceBadge';
 import { getQuantitySource, consumePendingHighlight } from '../utils/quantitySource';
 import { analyzeBudgetHealth, ignoreKey, type HealthIssueId, type HealthRow } from '../utils/budgetHealth';
 import { BudgetHealthBar } from './BudgetHealthBar';
+import { getProjectStage } from './ProjectStage';
+import { usePlanningHistory } from '../hooks/usePlanningHistory';
 
 interface BudgetEditorProps {
   onNavigate?: (tab: string) => void;
@@ -217,8 +219,12 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     }
   };
   // ── Presupuesto rápido: plantillas del sistema ──────────────────────────────
-  const handleQuickApply = async (rows: QuickSelection[], template: QuickTemplate): Promise<string> => {
-    const { message } = await applyQuickRows(rows, template.name);
+  const handleQuickApply = async (
+    rows: QuickSelection[], template: QuickTemplate,
+    onProgress?: (done: number, total: number, phase: 'catalog' | 'items') => void,
+    keepReference = false,
+  ): Promise<string> => {
+    const { message } = await applyQuickRows(rows, template.name, onProgress, keepReference);
     setWizardDismissed(true);
     return message;
   };
@@ -509,6 +515,15 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     return { grouped, categoryTotals };
   }, [project.items, tasks, pinnedRubros, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap]);
 
+  // ── Adicionales: con la obra aprobada, lo que no está en la línea base vigente ──
+  const isWorks = getProjectStage(project.status) === 'works';
+  const planHistory = usePlanningHistory(isWorks ? project.id : undefined);
+  const additionalIds = useMemo(() => {
+    if (!isWorks || !planHistory.activeBaseline) return new Set<string>();
+    const inBaseline = new Set(planHistory.activeItems.map(i => i.sourceBudgetItemId));
+    return new Set(project.items.filter(i => !inBaseline.has(i.id)).map(i => i.id));
+  }, [isWorks, planHistory.activeBaseline, planHistory.activeItems, project.items]);
+
   // ── Salud del presupuesto ────────────────────────────────────────────────
   const healthRows = useMemo((): HealthRow[] => {
     const out: HealthRow[] = [];
@@ -533,6 +548,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
           total: row.totalItem,
           apuHasMissing: comp.hasMissing,
           measuredQuantity: src.kind === 'medido' ? src.sheet?.totalQuantity : undefined,
+          referenceQuantity: row.item.referenceQuantity ?? undefined,
         });
       }
     }
@@ -1067,7 +1083,8 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
 
   const quickModal = quickOpen ? (
     <QuickBudgetWizard orgTasks={masterTasks} initialRubro={quickRubro} existing={budgetExisting}
-      onClose={() => { setQuickOpen(false); setQuickRubro(undefined); }} onApply={handleQuickApply} />
+      onClose={() => { setQuickOpen(false); setQuickRubro(undefined); }}
+      onApply={(rows, template, onProgress) => handleQuickApply(rows, template, onProgress, true)} />
   ) : null;
 
   if (project.items.length === 0 && !wizardDismissed) {
@@ -1553,7 +1570,13 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                         <tr key={row.item.id} data-budget-item-id={row.item.id} className={`border-b border-slate-100 hover:bg-blue-50/30 transition-colors group ${focusItemId === row.item.id ? 'bg-teal-100 ring-2 ring-inset ring-teal-600' : highlightIds.has(row.item.id) ? 'bg-teal-50 ring-2 ring-inset ring-teal-300' : ''}`}>
                                                             {/* Description */}
                                                             <td className="p-2 pl-8">
-                                                                <div className="font-medium text-slate-700 text-xs max-w-[24rem]">{row.task.name}</div>
+                                                                <div className="font-medium text-slate-700 text-xs max-w-[24rem]">
+                                                                    {row.task.name}
+                                                                    {additionalIds.has(row.item.id) && (
+                                                                        <span title="Se agregó con la obra aprobada: no está en la línea base y se certifica como adicional, al precio de hoy."
+                                                                            className="ml-1.5 align-middle text-[9px] font-bold uppercase bg-amber-100 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded">Adicional</span>
+                                                                    )}
+                                                                </div>
                                                                 <div className="text-[9px] text-slate-400">{row.task.code}</div>
                                                             </td>
                                                             
@@ -1763,6 +1786,12 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
 
                       {/* Panel Body */}
                       <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                          {configPanel.mode === 'add' && isWorks && (
+                              <div role="note" className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                  <strong>La obra ya está aprobada:</strong> lo que agregues entra como <strong>adicional</strong>.
+                                  {' '}No cambia el contrato{planHistory.activeBaseline ? ` (línea base «${planHistory.activeBaseline.name}»)` : ''} y se certifica aparte, al precio de hoy.
+                              </div>
+                          )}
                           
                           {/* Task Selector */}
                           {(() => {
