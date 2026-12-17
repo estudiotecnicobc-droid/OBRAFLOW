@@ -530,7 +530,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { type: 'p', text: 'Si cargaste porcentajes en la tabla de Planificación antes de que existiera el registro con fecha, aparece un aviso: mientras tanto se cuentan como medidos hoy. Tocá **Registrar con fecha** para que la curva muestre cuándo se hicieron.' },
       { type: 'p', text: 'El **Gantt de seguimiento** muestra las barras del plan fijado debajo de las actuales, para ver qué se corrió.' },
       { type: 'p', text: 'Durante la beta los certificados son **provisionales**: un documento interno, sin validación contractual.' },
-      { type: 'p', text: 'Un certificado emitido no se modifica. Si después corregís una medición, la diferencia entra en el certificado siguiente (puede ser un importe negativo). Un administrador puede aprobarlo o anular el último.' },
+      { type: 'p', text: 'Un certificado emitido no se modifica. Si después corregís una medición, la diferencia entra en el certificado siguiente (puede ser un importe negativo), y ese certificado lista abajo de los totales qué mediciones se corrigieron, con el porcentaje anterior, el nuevo y el motivo. Un administrador puede aprobarlo o anular el último.' },
+      { type: 'p', text: 'Las tareas sin precio en el presupuesto aparecen con la etiqueta **Sin precio**: se puede registrar su avance, pero no suma al avance de la obra ni entra en los certificados hasta que les cargues el precio.' },
       { type: 'p', text: 'Las tareas que agregaste después de fijar la línea base se certifican como **adicionales**, a su precio actual.' },
       { type: 'tip', text: 'Los términos técnicos (valor ganado, SPI) están en **Detalle técnico**, debajo de la curva. El costo real, el CPI y el estimado a conclusión aparecen cuando se carguen los gastos reales de la obra.' },
     ],
@@ -807,6 +808,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-17-avance-y-certificados-detalles',
+    date: '2026-12-17',
+    tag: 'mejora',
+    title: 'Certificados con las correcciones a la vista, y avance más cómodo de cargar',
+    body: 'Si corregís una medición que ya estaba certificada, el certificado siguiente lista abajo de los totales qué se corrigió, de cuánto a cuánto y por qué. En Cargar avance, las tareas sin precio llevan la etiqueta Sin precio, la búsqueda encuentra sin importar los acentos y «Medido por» arranca como lo usaste la última vez. En el Inicio, «Registrar el avance» se tilda cuando ya cargaste avance y te lleva directo a Cargar avance.',
+    articleId: 'avance-y-certificados',
+  },
   {
     id: '2026-12-17-tareas-con-plan-generado',
     date: '2026-12-17',
