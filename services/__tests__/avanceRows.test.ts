@@ -62,6 +62,17 @@ describe('filas', () => {
     expect(f[3]).toMatchObject({ tipo: 'item', rubro: 'Gastos generales · fuera del plan', porcentaje: 50 });
   });
 
+  it('una tarea que es el ítem entero muestra lo medido por ítem antes de guardar el plan', () => {
+    const itemEntries = [e('a', 'i1', '2026-12-05', 100), e('b', 'i2', '2026-12-06', 40)];
+    const f = filasDesdePlan(plan, items, [], itemEntries);
+    expect(f[0]).toMatchObject({ id: 't1', porcentaje: 100, ultimaMedicion: '2026-12-05' });
+    // t2 mueve dos ítems: no se puede repartir lo medido por ítem.
+    expect(f[1]).toMatchObject({ id: 't2', porcentaje: 0, ultimaMedicion: null });
+    // Medida la tarea, manda la tarea.
+    const conTarea = filasDesdePlan(plan, items, [{ id: 'x', taskId: 't1', measuredOn: '2026-12-10', recordedAt: '2026-12-10T10:00:00Z', cumulativePercent: 60, supersedesEntryId: null }], itemEntries);
+    expect(conTarea[0]).toMatchObject({ porcentaje: 60, ultimaMedicion: '2026-12-10' });
+  });
+
   it('filtros y búsqueda', () => {
     const f = filasDesdeItems(items, []);
     expect(filtrarFilas(f, 'pendientes', '').map(x => x.id)).toEqual(['i3']);
