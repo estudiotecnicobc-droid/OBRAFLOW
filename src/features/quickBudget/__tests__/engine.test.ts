@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { QUICK_TEMPLATES } from '../templates';
-import { buildRows, defaultValues } from '../engine';
+import { buildRows, defaultValues, rubroCategory } from '../engine';
+import { RUBRO_TEMPLATES } from '../rubroTemplates';
+import { INITIAL_RUBROS } from '../../../../constants';
 import expected from './excelExpected.json';
 
 describe('Presupuesto rápido · plantillas', () => {
@@ -10,6 +12,12 @@ describe('Presupuesto rápido · plantillas', () => {
       expect(t.name.length).toBeGreaterThan(3);
       expect(t.description.length).toBeGreaterThan(20);
     }
+  });
+
+  it('cada rubro de las plantillas es un rubro oficial (las tareas se cargan ahí)', () => {
+    const oficiales = new Set(INITIAL_RUBROS);
+    for (const t of [...QUICK_TEMPLATES, ...RUBRO_TEMPLATES])
+      for (const r of t.rubros) expect(oficiales.has(rubroCategory(r.rubro)), `${t.name}: ${r.rubro}`).toBe(true);
   });
 
   it('cada tarea tiene su descripción de qué incluye', () => {

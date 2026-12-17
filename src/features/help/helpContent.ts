@@ -365,7 +365,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         type: 'ul',
         items: [
           '**Ítems sin precio:** la tarea suma $0. Revisá su análisis de precio.',
-          '**Cantidad multiplicada por 10, 100 o 1000:** casi siempre es un decimal mal cargado (25 en lugar de 2,5).',
+          '**Cantidad multiplicada por 10, 100 o 1000:** casi siempre es un decimal mal cargado (25 en lugar de 2,5). Se compara con la planilla de medición o, si no hay planilla, con la cantidad que propuso el presupuesto rápido.',
           '**Cantidad 0:** el ítem está pero no suma.',
           '**Recursos sin precio en su análisis:** el costo queda por debajo del real.',
           '**Cantidad que no coincide con su planilla:** abrí la planilla y tocá **Usar la planilla**.',
@@ -534,7 +534,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { type: 'p', text: 'Durante la beta los certificados son **provisionales**: un documento interno, sin validación contractual.' },
       { type: 'p', text: 'Un certificado emitido no se modifica. Si después corregís una medición, la diferencia entra en el certificado siguiente (puede ser un importe negativo), y ese certificado lista abajo de los totales qué mediciones se corrigieron, con el porcentaje anterior, el nuevo y el motivo. Un administrador puede aprobarlo o anular el último.' },
       { type: 'p', text: 'Las tareas sin precio en el presupuesto aparecen con la etiqueta **Sin precio**: se puede registrar su avance, pero no suma al avance de la obra ni entra en los certificados hasta que les cargues el precio.' },
-      { type: 'p', text: 'Las tareas que agregaste después de fijar la línea base se certifican como **adicionales**, a su precio actual.' },
+      { type: 'p', text: 'Las tareas que agregás con la obra aprobada son **adicionales**: al agregarlas aparece un aviso, en el presupuesto llevan la etiqueta **Adicional** y se certifican aparte, a su precio actual. No cambian el contrato: el Plan Base deja de actualizarse solo. Si querés sumarlas al contrato, fijá una línea base nueva con **Fijar**.' },
       { type: 'tip', text: 'Los términos técnicos (valor ganado, SPI) están en **Detalle técnico**, debajo de la curva. El costo real, el CPI y el estimado a conclusión aparecen cuando se carguen los gastos reales de la obra.' },
     ],
   },
@@ -816,6 +816,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'mejora',
     title: 'Obras que todavía no empezaron y orden de las remodelaciones',
     body: 'Antes de la fecha de inicio, Inicio muestra cuántos días faltan y Cómo va la obra sigue diciendo que la obra no empezó, aunque haya avance cargado (y avisa cuánto). Al registrar avance con una fecha anterior al inicio aparece un aviso. El plan de trabajos pone las protecciones y los cortes de gas, agua y luz antes de demoler, y la limpieza final al final de la obra.',
+    articleId: 'avance-y-certificados',
+  },
+  {
+    id: '2026-12-18-adicionales-y-presupuesto-rapido',
+    date: '2026-12-18',
+    tag: 'mejora',
+    title: 'Adicionales marcados y aviso de decimal en el presupuesto rápido',
+    body: 'Con la obra aprobada, al agregar una tarea aparece el aviso de que entra como adicional, y en el presupuesto queda con la etiqueta Adicional. Salud del presupuesto ahora avisa si una cantidad del presupuesto rápido se multiplicó por 10, 100 o 1000. Además, las tareas del presupuesto rápido quedan en el rubro que muestra la plantilla, el botón muestra cuántas lleva agregadas y el Catálogo ObraFlow suma el conducto de campana de cocina.',
     articleId: 'avance-y-certificados',
   },
   {

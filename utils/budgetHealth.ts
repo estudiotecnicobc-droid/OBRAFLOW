@@ -22,6 +22,8 @@ export interface HealthRow {
   apuHasMissing: boolean;
   /** Total de la planilla de medición, si el ítem tiene planilla. */
   measuredQuantity?: number;
+  /** Cantidad que propuso el presupuesto rápido al agregar el ítem. */
+  referenceQuantity?: number;
 }
 
 export type HealthIssueId =
@@ -139,8 +141,15 @@ export function analyzeBudgetHealth(
 
   const isOutOfSync = (r: HealthRow) =>
     r.measuredQuantity !== undefined && Math.abs(r.measuredQuantity - r.quantity) > EPS;
-  const isComma = (r: HealthRow) =>
-    r.measuredQuantity !== undefined && looksLikeCommaError(r.quantity, r.measuredQuantity);
+  // Sin planilla, se compara con lo que propuso el presupuesto rápido. Una referencia de 1
+  // (un global, una unidad) no sirve: pasar de 1 a 10 artefactos es un cambio normal.
+  const referenceOf = (r: HealthRow) =>
+    r.measuredQuantity ?? (r.referenceQuantity !== undefined && r.referenceQuantity !== 1 ? r.referenceQuantity : undefined);
+  const isComma = (r: HealthRow) => {
+    const ref = referenceOf(r);
+    return ref !== undefined && looksLikeCommaError(r.quantity, ref);
+  };
+  const commaFromQuick = rows.some(r => r.measuredQuantity === undefined && isComma(r));
 
   push({
     id: 'sin_precio', level: 'error',
@@ -152,7 +161,9 @@ export function analyzeBudgetHealth(
     id: 'posible_coma', level: 'error',
     itemIds: ids(isComma),
     title: n => `${plural(n, 'cantidad parece', 'cantidades parecen')} multiplicada${n === 1 ? '' : 's'} por 10, 100 o 1000`,
-    hint: 'Puede ser un decimal mal cargado (por ejemplo, 25 en lugar de 2,5). Compará con la planilla de medición.',
+    hint: commaFromQuick
+      ? 'Puede ser un decimal mal cargado (por ejemplo, 25 en lugar de 2,5). Compará con la cantidad que propuso el presupuesto rápido o con la planilla de medición.'
+      : 'Puede ser un decimal mal cargado (por ejemplo, 25 en lugar de 2,5). Compará con la planilla de medición.',
   });
   push({
     id: 'cantidad_cero', level: 'warning',
