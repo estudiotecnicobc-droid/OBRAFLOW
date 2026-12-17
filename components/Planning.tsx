@@ -18,6 +18,7 @@ import { APUBuilder } from './APUBuilder';
 import { ResizableSplitPane } from './ResizableSplitPane';
 import { AutoPlanModal } from './AutoPlanModal';
 import { useIsMobile } from '../hooks/useMediaQuery';
+import { useDragToPan } from '../hooks/useDragToPan';
 
 export const Planning: React.FC = () => {
   const {
@@ -76,6 +77,7 @@ export const Planning: React.FC = () => {
   // nunca se montan los dos a la vez). tableScrollRef: tabla de Planificación cuando el panel
   // de Gantt está abierto. sidebarRef: lista simplificada del Gantt en Seguimiento y Control.
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const { arrastrando: panning, panProps } = useDragToPan(scrollContainerRef);
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLDivElement>(null);
 
@@ -1305,14 +1307,18 @@ export const Planning: React.FC = () => {
                       storageKey={isMobile ? 'planning-table-gantt-m' : 'planning-table-gantt-v2'}
                       initialLeftWidth={isMobile ? 150 : 480}
                       minLeftWidth={isMobile ? 110 : 200}
-                      splitterWidth={isMobile ? 12 : 4}
+                      minRightWidth={isMobile ? 60 : 160}
+                      splitterWidth={isMobile ? 14 : 12}
+                      showControls
+                      leftLabel="la tabla"
+                      rightLabel="el Gantt"
                       left={
                           <div className="h-full overflow-auto" ref={tableScrollRef} onScroll={handleTableScroll}>
                               {renderBudgetTable()}
                           </div>
                       }
                       right={
-                          <div className="h-full overflow-auto bg-slate-50" ref={scrollContainerRef} onScroll={handleChartScroll}>
+                          <div className={`h-full overflow-auto bg-slate-50 select-none ${panning ? 'cursor-grabbing' : 'cursor-grab'}`} ref={scrollContainerRef} onScroll={handleChartScroll} {...panProps} title="Arrastrá con el mouse para mover el Gantt">
                               {renderGanttChart()}
                           </div>
                       }
@@ -1328,7 +1334,11 @@ export const Planning: React.FC = () => {
                           storageKey={isMobile ? 'planning-gantt-sidebar-m' : 'planning-gantt-sidebar'}
                           initialLeftWidth={isMobile ? 150 : 450}
                           minLeftWidth={isMobile ? 110 : 200}
-                          splitterWidth={isMobile ? 12 : 4}
+                          minRightWidth={isMobile ? 60 : 160}
+                          splitterWidth={isMobile ? 14 : 12}
+                          showControls
+                          leftLabel="la lista"
+                          rightLabel="el Gantt"
                           left={
                               <div className="h-full bg-white overflow-y-auto flex flex-col print:hidden" ref={sidebarRef} onScroll={handleSidebarScroll}>
                           <div style={{ height: HEADER_HEIGHT }} className="bg-slate-100 border-b border-slate-200 flex items-center px-4 text-[11px] font-bold text-slate-600 uppercase sticky top-0 z-10 tracking-wide">
@@ -1367,7 +1377,7 @@ export const Planning: React.FC = () => {
                               </div>
                           }
                           right={
-                              <div className="h-full overflow-auto bg-slate-50" ref={scrollContainerRef} onScroll={handleChartScroll}>
+                              <div className={`h-full overflow-auto bg-slate-50 select-none ${panning ? 'cursor-grabbing' : 'cursor-grab'}`} ref={scrollContainerRef} onScroll={handleChartScroll} {...panProps} title="Arrastrá con el mouse para mover el Gantt">
                                   {renderGanttChart()}
                               </div>
                           }

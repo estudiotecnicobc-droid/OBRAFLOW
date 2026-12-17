@@ -477,6 +477,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'p', text: 'Durante la obra, cargá el avance real para compararlo con lo planificado.' },
+      { type: 'tip', text: 'Para repartir el ancho entre la tabla y el Gantt, arrastrá el **divisor** del medio. Sus flechas llevan el divisor a un extremo: con ‹ ves más Gantt y con › ves la tabla entera. Doble clic lo vuelve al ancho inicial. Para recorrer el Gantt, arrastralo con el mouse.' },
       { type: 'tip', text: 'Para ver más Gantt, tocá el botón de **pantalla completa** (arriba a la derecha; se sale con Esc). Los colores, las capas, el cursor de fecha, el plan base y exportar están en **Opciones** (el ícono de controles), que se abre solo cuando lo necesitás.' },
     ],
   },
@@ -752,6 +753,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-17-divisor-gantt',
+    date: '2026-12-17',
+    tag: 'mejora',
+    title: 'Tabla y Gantt del ancho que quieras',
+    body: 'En Planificación, el divisor entre la tabla y el Gantt ahora se ve y se agarra fácil, y la tabla puede ocupar casi toda la pantalla para ver todas sus columnas sin barra de desplazamiento. Las flechas del divisor lo llevan a un extremo y el doble clic lo vuelve al ancho inicial. El Gantt también se mueve arrastrándolo con el mouse.',
+    articleId: 'plan-de-trabajos',
+  },
   {
     id: '2026-12-16-avance-visible',
     date: '2026-12-16',
