@@ -1713,7 +1713,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                           </div>
                       </div>
                       <div>
-                          <div className="text-xs font-bold text-slate-300 uppercase mb-1">TOTAL GENERAL</div>
+                          <div className="text-xs font-bold text-slate-300 uppercase mb-1">{grandTotals.adjustmentAmount ? 'Costo directo ajustado' : 'Costo directo'}</div>
                           <div className="text-xl xl:text-3xl font-black text-white font-mono tracking-tight leading-none">
                               ${grandTotals.finalTotal.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                           </div>
@@ -1763,11 +1763,11 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                           
                           {/* Task Selector */}
                           {(() => {
-                              const search = taskSearch.toLowerCase();
-
                               // Normalize: strip accents, lowercase, trim
                               const normCat = (s: string) =>
                                   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+                              // Sin acentos: «latex» encuentra «Látex».
+                              const search = normCat(taskSearch);
                               const normPanel = normCat(configPanel.category);
 
                               const activeMasterTasks = masterTasks.filter(mt => mt.isActive);
@@ -1782,18 +1782,18 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
 
                               const sameCatMaster = activeMasterTasks.filter(mt =>
                                   isSameCat(mt.category) &&
-                                  (!search || mt.name.toLowerCase().includes(search))
+                                  (!search || normCat(mt.name).includes(search))
                               );
                               const otherCatMaster = activeMasterTasks.filter(mt =>
                                   !isSameCat(mt.category) &&
-                                  (!search || mt.name.toLowerCase().includes(search))
+                                  (!search || normCat(mt.name).includes(search))
                               );
 
                               const allMasterIds = new Set(activeMasterTasks.map(mt => mt.id));
                               const catProjectTasks = tasks.filter(t =>
                                   t.category === configPanel.category &&
                                   (!t.masterTaskId || !allMasterIds.has(t.masterTaskId)) &&
-                                  (!search || t.name.toLowerCase().includes(search))
+                                  (!search || normCat(t.name).includes(search))
                               );
 
                               const orgCodes = new Set(activeMasterTasks.filter(mt => mt.code).map(mt => normCat(mt.code!)));
@@ -2615,7 +2615,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                       </div>
                                                   )}
                                                   <div className="text-right">
-                                                      <div className="text-[10px] font-bold text-slate-500 uppercase">TOTAL GENERAL</div>
+                                                      <div className="text-[10px] font-bold text-slate-500 uppercase">{grandTotals.adjustmentAmount ? 'Costo directo ajustado' : 'Costo directo'}</div>
                                                       <div className="text-xl font-black text-slate-900 font-mono">${grandTotals.finalTotal.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
                                                   </div>
                                               </div>
@@ -2643,7 +2643,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                               <div className="flex justify-end gap-8 items-end">
                                                   {printOptions.printMode === 'tecnico' && (
                                                       <div className="text-right">
-                                                          <div className="text-[10px] font-bold text-slate-500 uppercase">Costo Directo Total</div>
+                                                          <div className="text-[10px] font-bold text-slate-500 uppercase">Costo directo</div>
                                                           <div className="text-sm font-mono font-bold text-slate-700">${grandTotals.subtotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                                       </div>
                                                   )}

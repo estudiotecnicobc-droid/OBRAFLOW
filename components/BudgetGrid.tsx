@@ -425,7 +425,7 @@ export const BudgetGrid: React.FC = () => {
          <div className="flex items-center gap-2">
              <div className="flex items-center gap-4 bg-slate-50 p-2 rounded-lg border border-slate-200 mr-2">
                  <div className="px-4 border-r border-slate-200">
-                     <p className="text-[10px] uppercase font-bold text-slate-400">Total Presupuesto</p>
+                     <p className="text-[10px] uppercase font-bold text-slate-400">Costo directo</p>
                      <p className="text-xl font-mono font-bold text-slate-800">${totalProjectCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</p>
                  </div>
                  
@@ -496,7 +496,7 @@ export const BudgetGrid: React.FC = () => {
             {/* Footer Summary */}
             <tfoot className="bg-slate-50 border-t-2 border-slate-200">
                 <tr>
-                    <td className="p-4 font-bold text-slate-800 uppercase text-xs" colSpan={4}>Total General</td>
+                    <td className="p-4 font-bold text-slate-800 uppercase text-xs" colSpan={4}>Costo directo</td>
                     <td className="p-4 font-mono font-bold text-blue-600 text-lg">
                         ${totalProjectCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
