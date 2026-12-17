@@ -16,6 +16,8 @@ export interface ItemParaAvance {
   unit: string;
   quantity: number;
   progress: number;
+  /** Costo total del ítem. 0: sin precio (su avance no pesa en la obra ni se certifica). */
+  totalCost?: number;
 }
 
 export interface FilaAvance {
@@ -30,6 +32,8 @@ export interface FilaAvance {
   hito: boolean;
   /** Ítems del presupuesto que mueve (tareas del plan). */
   itemIds: string[];
+  /** Trabajo sin precio: se puede medir, pero no suma al avance de la obra ni se certifica. */
+  sinPrecio: boolean;
 }
 
 export type FiltroAvance = 'todas' | 'pendientes' | 'en_curso' | 'terminadas';
@@ -62,6 +66,7 @@ export function filasDesdeItems(items: ItemParaAvance[], entries: (MedicionBase 
     ultimaMedicion: ultima.get(i.id)?.measuredOn ?? null,
     hito: false,
     itemIds: [i.id],
+    sinPrecio: i.totalCost !== undefined && i.totalCost <= 0,
   }));
 }
 
@@ -98,6 +103,8 @@ export function filasDesdePlan(
         ultimaMedicion: u?.measuredOn ?? null,
         hito: t.kind === 'milestone',
         itemIds: ids,
+        sinPrecio: t.kind === 'work' && ids.length > 0
+          && ids.every(id => { const c = itemsPorId.get(id)?.totalCost; return c !== undefined && c <= 0; }),
       };
     });
 
@@ -107,13 +114,16 @@ export function filasDesdePlan(
   return [...tareas, ...fuera];
 }
 
+/** Minúsculas y sin acentos: «latex» encuentra «Látex». */
+export const normalizarBusqueda = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
+
 export function filtrarFilas(filas: FilaAvance[], filtro: FiltroAvance, texto: string): FilaAvance[] {
-  const q = texto.trim().toLocaleLowerCase('es');
+  const q = normalizarBusqueda(texto.trim());
   return filas.filter(f => {
     if (filtro === 'pendientes' && f.porcentaje > 0) return false;
     if (filtro === 'en_curso' && (f.porcentaje <= 0 || f.porcentaje >= 100)) return false;
     if (filtro === 'terminadas' && f.porcentaje < 100) return false;
-    return !q || f.nombre.toLocaleLowerCase('es').includes(q) || f.rubro.toLocaleLowerCase('es').includes(q);
+    return !q || normalizarBusqueda(f.nombre).includes(q) || normalizarBusqueda(f.rubro).includes(q);
   });
 }
 
