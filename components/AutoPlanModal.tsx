@@ -10,6 +10,8 @@ import { generateId } from '../utils/generateId';
 
 interface Props {
   onClose: () => void;
+  /** Se llama al aplicar el plan, en el mismo evento que los cambios del cronograma. */
+  onApplied?: () => void;
 }
 
 const fmtDate = (s: string) => toLocalDate(s).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' });
@@ -22,7 +24,7 @@ const nodeLabel = (node: string) => {
   return node === 'otros' ? 'Sin rubro' : rubro;
 };
 
-export const AutoPlanModal: React.FC<Props> = ({ onClose }) => {
+export const AutoPlanModal: React.FC<Props> = ({ onClose, onApplied }) => {
   const { project, tasks, updateProjectSettings, updateBudgetItem } = useERP();
   const today = new Date().toISOString().slice(0, 10);
   const [startDate, setStartDate] = useState(project.startDate || today);
@@ -104,6 +106,7 @@ export const AutoPlanModal: React.FC<Props> = ({ onClose }) => {
       if (overheadIds.has(item.id) && item.manualDuration !== overheadDays) updates.manualDuration = overheadDays;
       if (Object.keys(updates).length > 0) updateBudgetItem(item.id, updates);
     });
+    onApplied?.();
     setTimeout(onClose, 300);
   };
 

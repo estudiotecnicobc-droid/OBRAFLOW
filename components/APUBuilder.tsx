@@ -318,7 +318,7 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
         <div className="flex items-center gap-3">
             <div className="bg-slate-100 px-4 py-2 rounded-lg border border-slate-200 text-right">
                 <div className="text-[10px] uppercase font-bold text-slate-400">Costo Unitario</div>
-                <div className="text-lg font-mono font-bold text-slate-800">${analysis.totalUnitCost.toLocaleString(undefined, {minimumFractionDigits: 2})}</div>
+                <div className="text-lg font-mono font-bold text-slate-800">${analysis.totalUnitCost.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
             </div>
             <button
                 onClick={handleSave}
@@ -509,7 +509,7 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                                                 ${mat?.cost.toFixed(2)}
                                             </td>
                                             <td className="p-3 text-right font-mono font-bold text-slate-800">
-                                                ${subtotal.toFixed(2)}
+                                                ${subtotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </td>
                                             <td className="p-3 text-center">
                                                 <button 
@@ -731,7 +731,7 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                                             </td>
                                             <td className="p-3 text-right font-mono text-slate-500">${tool?.costPerHour}</td>
                                             <td className="p-3 text-right font-mono font-bold text-slate-800">
-                                                ${(tool?.costPerHour * t.hoursPerUnit).toFixed(2)}
+                                                ${(tool?.costPerHour * t.hoursPerUnit).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </td>
                                             <td className="p-3 text-center">
                                                 <button 

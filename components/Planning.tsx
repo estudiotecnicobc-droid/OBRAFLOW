@@ -8,7 +8,7 @@ import {
   ChevronsRight, Users, Check, Layout, List, PenTool,
   ZoomIn, ZoomOut, MoveRight, Download, Printer, FileText, ChevronLeft, ChevronRight, DollarSign, TrendingUp, Crosshair,
   ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Flag, GitBranch, Activity, CalendarDays, Sparkles,
-  Maximize2, Minimize2, SlidersHorizontal, ListTree
+  Maximize2, Minimize2, SlidersHorizontal, ListTree, Pencil
 } from 'lucide-react';
 import { LinkType, ProjectDependency } from '../types';
 import { toLocalDate, diffDays } from '../services/calculationService';
@@ -19,7 +19,7 @@ import { ResizableSplitPane } from './ResizableSplitPane';
 import { AutoPlanModal } from './AutoPlanModal';
 import { setSinglePredecessor } from '../services/dependencyEdit';
 import { useAuth } from '../context/AuthContext';
-import { usePlanningHistory } from '../hooks/usePlanningHistory';
+import { usePlanningHistory, notifyPlanningHistoryChanged } from '../hooks/usePlanningHistory';
 import { useFixBaseline } from '../hooks/useFixBaseline';
 import { planningHistoryService, BaselineItem } from '../services/planningHistoryService';
 import { ProgressDialog } from './planning/ProgressDialog';
@@ -27,6 +27,8 @@ import { useIsMobile } from '../hooks/useMediaQuery';
 import { abrirAvanceYControlEn } from '../services/controlNavigation';
 import { useProjectTaskPlan } from '../hooks/useProjectTaskPlan';
 import { PlanTasks } from './PlanTasks';
+import { AskDialog } from './AskDialog';
+import { planBaseRefresh } from '../services/planBase';
 
 interface PlanningProps {
   /** 'plan': armar y fijar el plan. 'control': solo el seguimiento (dentro de Avance y control). */
@@ -261,27 +263,69 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
 
   // --- SNAPSHOT HANDLER ---
   // evm.BAC es la suma de totalCost de todos los ítems — equivalente al reduce anterior.
-  const handleSnapshot = async () => {
+  const [askBaseline, setAskBaseline] = useState<null | 'fix' | 'rename'>(null);
+  const handleSnapshot = () => {
+      if (useDb && planState.status === 'ready' && planState.dirty) {
+          alert('El plan de tareas tiene cambios sin guardar. Guardalo (o descartá los cambios) antes de fijar la línea base.');
+          return;
+      }
+      setAskBaseline('fix');
+  };
+  const confirmSnapshot = async (name: string) => {
       if (useDb) {
-          if (planState.status === 'ready' && planState.dirty) {
-              alert('El plan de tareas tiene cambios sin guardar. Guardalo (o descartá los cambios) antes de fijar la línea base.');
-              return;
-          }
-          const name = prompt('Nombre para la nueva línea base:', `Línea base ${history.baselines.length + 1}`);
-          if (!name) return;
           try {
               const id = await fixBaseline(name);
+              baselineTouched.current = true;
               setSelectedSnapshotId(id);
           } catch (e) {
-              alert(`No se pudo fijar la línea base: ${e instanceof Error ? e.message : e}`);
+              throw new Error(`No se pudo fijar la línea base: ${e instanceof Error ? e.message : e}`);
           }
           return;
       }
-      const name = prompt("Nombre para la línea base (Snapshot):", `Linea Base ${snapshots.length + 1}`);
-      if (name) {
-          createSnapshot(name, evm.BAC);
-      }
+      createSnapshot(name, evm.BAC);
   };
+  const confirmRename = async (name: string) => {
+      if (!selectedSnapshotId) return;
+      await planningHistoryService.renameBaseline(selectedSnapshotId, name);
+      notifyPlanningHistoryChanged(project.id);
+  };
+
+  // Plan Base: hasta el primer certificado se vuelve a fijar solo cada vez que se guarda el plan.
+  const [planBaseNotice, setPlanBaseNotice] = useState<string | null>(null);
+  const refreshPlanBase = useCallback(async () => {
+      if (!useDb) return;
+      const refresh = planBaseRefresh(history.baselines, history.certificates);
+      if (!refresh) return;
+      try {
+          const id = await fixBaseline(refresh.name);
+          baselineTouched.current = false;
+          setSelectedSnapshotId(id);
+          setPlanBaseNotice(`${refresh.name} actualizado con el plan`);
+      } catch (e) {
+          setPlanBaseNotice(`No se pudo actualizar el ${refresh.name}: ${e instanceof Error ? e.message : e}`);
+      }
+  }, [useDb, history.baselines, history.certificates, fixBaseline]);
+  useEffect(() => {
+      if (!planBaseNotice) return;
+      const t = setTimeout(() => setPlanBaseNotice(null), 6000);
+      return () => clearTimeout(t);
+  }, [planBaseNotice]);
+  // «Generar plan» cambia el cronograma por ítem: el Plan Base se fija en el render siguiente,
+  // cuando el cronograma ya tiene las fechas nuevas. Con plan de tareas guardado no aplica.
+  const [planBasePending, setPlanBasePending] = useState(false);
+  useEffect(() => {
+      if (!planBasePending) return;
+      setPlanBasePending(false);
+      refreshPlanBase();
+  }, [planBasePending, refreshPlanBase]);
+  const planStateWithBase = useMemo(() => ({
+      ...planState,
+      save: async () => {
+          const ok = await planState.save();
+          if (ok) await refreshPlanBase();
+          return ok;
+      },
+  }), [planState, refreshPlanBase]);
 
   // Línea base de Supabase: por defecto la vigente; los ítems de otras se cargan al elegirlas.
   useEffect(() => {
@@ -650,7 +694,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                               <td className="p-2 text-center">{toLocalDate(item.start).toLocaleDateString()}</td>
                               <td className="p-2 text-center">{toLocalDate(item.end).toLocaleDateString()}</td>
                               <td className="p-2 text-right font-mono text-emerald-700">
-                                  ${(item.totalCost || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                                  ${(item.totalCost || 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                               </td>
                           </tr>
                       );
@@ -839,7 +883,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
 
                       {/* CALC: Total Cost */}
                       <td className="p-2 text-right font-mono text-emerald-600 bg-emerald-50/30 font-medium">
-                          ${(item.totalCost || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                          ${(item.totalCost || 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                       </td>
                   </tr>
                   );
@@ -1183,7 +1227,29 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
           </div>
       )}
 
-      {showAutoPlan && <AutoPlanModal onClose={() => setShowAutoPlan(false)} />}
+      {showAutoPlan && <AutoPlanModal onClose={() => setShowAutoPlan(false)} onApplied={() => { if (planState.plan?.revision == null) setPlanBasePending(true); }} />}
+      {askBaseline === 'fix' && (
+          <AskDialog
+              title="Fijar una nueva línea base"
+              message="Se guarda una foto del cronograma y de los costos de hoy. Pasa a ser la línea base vigente contra la que se mide el avance."
+              inputLabel="Nombre"
+              defaultValue={useDb ? `Línea base ${history.baselines.length + 1}` : `Línea base ${snapshots.length + 1}`}
+              confirmLabel="Fijar"
+              onConfirm={confirmSnapshot}
+              onClose={() => setAskBaseline(null)}
+          />
+      )}
+      {askBaseline === 'rename' && (
+          <AskDialog
+              title="Cambiar el nombre del plan base"
+              message="Cambia solo el nombre. Las fechas y los costos de la línea base no se tocan."
+              inputLabel="Nombre"
+              defaultValue={history.baselines.find(b => b.id === selectedSnapshotId)?.name ?? ''}
+              confirmLabel="Guardar nombre"
+              onConfirm={confirmRename}
+              onClose={() => setAskBaseline(null)}
+          />
+      )}
       {progressItemId && (() => {
           const bi = project.items.find(i => i.id === progressItemId);
           const ic = itemCosts.find(c => c.id === progressItemId);
@@ -1394,6 +1460,11 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                               <option key={o.id} value={o.id}>{o.label}</option>
                           ))}
                       </select>
+                      {useDb && selectedSnapshotId && hasPermission(['admin', 'project_manager']) && (
+                          <button onClick={() => setAskBaseline('rename')} className="text-slate-400 hover:text-slate-600" title="Cambiar el nombre del plan base" aria-label="Cambiar el nombre del plan base">
+                              <Pencil size={13} />
+                          </button>
+                      )}
                       {selectedSnapshotId && (
                           <button onClick={() => setShowBaseline(v => !v)} className="text-slate-400 hover:text-slate-600" title={showBaseline ? 'Ocultar plan base en el Gantt' : 'Mostrar plan base en el Gantt'}>
                               {showBaseline ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -1407,6 +1478,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                           Fijar
                       </button>
                   </div>
+                  {planBaseNotice && <span className="text-[11px] font-medium text-slate-600" role="status">{planBaseNotice}</span>}
 
                   <div className="flex items-center gap-2 ml-auto">
                       <button onClick={handleExportProject} className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-200 rounded-lg transition-colors" title="Exportar a MS Project (XML)" aria-label="Exportar a MS Project">
@@ -1430,7 +1502,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       </div>
                   ) : (
                       <PlanTasks
-                          planState={planState}
+                          planState={planStateWithBase}
                           items={planItems}
                           startDate={project.startDate}
                           workingDays={project.workingDays || [1, 2, 3, 4, 5]}
@@ -1591,20 +1663,20 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                               <div className="flex gap-6 ml-auto">
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Presupuesto Base</div>
-                                      <div className="text-sm font-bold text-slate-600">${totals.baseline.toLocaleString()}</div>
+                                      <div className="text-sm font-bold text-slate-600">${totals.baseline.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                   </div>
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Presupuesto Actual</div>
-                                      <div className="text-sm font-bold text-blue-600">${totals.current.toLocaleString()}</div>
+                                      <div className="text-sm font-bold text-blue-600">${totals.current.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                   </div>
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Valor Ganado (EV)</div>
-                                      <div className="text-sm font-bold text-emerald-600">${totals.earned.toLocaleString()}</div>
+                                      <div className="text-sm font-bold text-emerald-600">${totals.earned.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                   </div>
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Desviación</div>
                                       <div className={`text-sm font-bold ${totals.current - totals.baseline > 0 ? 'text-red-500' : 'text-emerald-500'}`}>
-                                          ${(totals.current - totals.baseline).toLocaleString()}
+                                          ${(totals.current - totals.baseline).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                       </div>
                                   </div>
                               </div>
@@ -1664,18 +1736,18 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                                           
                                           {/* Baseline */}
                                           <td className="px-2 py-2 text-right font-mono text-xs text-slate-500 bg-slate-50/30 border-r border-slate-50">
-                                              {baseQty > 0 ? baseQty.toLocaleString() : '-'}
+                                              {baseQty > 0 ? baseQty.toLocaleString('es-AR', { maximumFractionDigits: 2 }) : '-'}
                                           </td>
                                           <td className="px-2 py-2 text-right font-mono text-xs text-slate-500 bg-slate-50/30 border-r border-slate-50">
-                                              {baselineCost > 0 ? `$${baselineCost.toLocaleString()}` : '-'}
+                                              {baselineCost > 0 ? `$${baselineCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
                                           </td>
 
                                           {/* Actual */}
                                           <td className="px-2 py-2 text-right font-mono text-xs text-slate-700 bg-blue-50/5 border-r border-slate-50 font-medium">
-                                              {item.quantity.toLocaleString()}
+                                              {item.quantity.toLocaleString('es-AR', { maximumFractionDigits: 2 })}
                                           </td>
                                           <td className="px-2 py-2 text-right font-mono text-xs text-blue-600 bg-blue-50/5 font-medium">
-                                              ${currentCost.toLocaleString()}
+                                              ${currentCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                           </td>
 
                                           {/* Progress */}
@@ -1688,12 +1760,12 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                                               </div>
                                           </td>
                                           <td className="px-2 py-2 text-right font-mono text-xs text-emerald-600 bg-emerald-50/5 font-medium">
-                                              ${earnedValue.toLocaleString()}
+                                              ${earnedValue.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                           </td>
 
                                           {/* Deviation */}
                                           <td className={`px-4 py-2 text-right font-mono text-xs font-bold ${deviation > 0 ? 'text-red-500' : deviation < 0 ? 'text-emerald-500' : 'text-slate-300'}`}>
-                                              {deviation > 0 ? '+' : ''}{deviation !== 0 ? `$${deviation.toLocaleString()}` : '-'}
+                                              {deviation > 0 ? '+' : ''}{deviation !== 0 ? `$${deviation.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
                                           </td>
                                       </tr>
                                   );

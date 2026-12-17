@@ -2,6 +2,7 @@ import React, { useMemo, useState, Fragment, useRef } from 'react';
 import { useERP } from '../context/ERPContext';
 import { calculateUnitPrice } from '../services/calculationService';
 import { MeasurementDrawer } from './MeasurementDrawer';
+import { AskDialog } from './AskDialog';
 import { QuantitySourceBadge } from './QuantitySourceBadge';
 import { getQuantitySource } from '../utils/quantitySource';
 import { officialRubro } from '../src/features/budgets/rubroMap';
@@ -184,7 +185,7 @@ export const BudgetGrid: React.FC = () => {
          if (row.original.type === 'rubro') return null;
          return (
              <span className="font-mono text-slate-600 text-sm">
-                 ${(getValue() as number).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                 ${(getValue() as number).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
              </span>
          );
       },
@@ -195,7 +196,7 @@ export const BudgetGrid: React.FC = () => {
       header: 'Subtotal',
       cell: ({ row, getValue }) => (
         <span className={`font-mono font-bold text-sm ${row.original.type === 'rubro' ? 'text-slate-800' : 'text-blue-600'}`}>
-          ${(getValue() as number).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          ${(getValue() as number).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       ),
       size: 120,
@@ -227,12 +228,8 @@ export const BudgetGrid: React.FC = () => {
   });
 
   // --- Snapshot Logic ---
-  const handleSnapshot = () => {
-      const name = prompt("Nombre para la línea base (Snapshot):", `Linea Base ${snapshots.length + 1}`);
-      if (name) {
-          createSnapshot(name, totalProjectCost);
-      }
-  };
+  const [askSnapshot, setAskSnapshot] = useState(false);
+  const handleSnapshot = () => setAskSnapshot(true);
 
   const lastSnapshot = snapshots.length > 0 ? snapshots[0] : null;
   const deviation = lastSnapshot ? totalProjectCost - lastSnapshot.totalCost : 0;
@@ -299,7 +296,7 @@ export const BudgetGrid: React.FC = () => {
                                  </div>
                              </td>
                              <td className="p-3 text-right font-mono font-bold text-slate-800">
-                                 ${(task.laborCost || 0).toFixed(2)}
+                                 ${(task.laborCost || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                              </td>
                          </tr>
 
@@ -336,7 +333,7 @@ export const BudgetGrid: React.FC = () => {
                                     </div>
                                  </td>
                                  <td className="p-3 text-right font-mono font-bold text-slate-800">
-                                     ${((m.detail?.cost || 0) * m.quantity).toFixed(2)}
+                                     ${((m.detail?.cost || 0) * m.quantity).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                  </td>
                              </tr>
                          ))}
@@ -372,7 +369,7 @@ export const BudgetGrid: React.FC = () => {
                                     </div>
                                  </td>
                                  <td className="p-3 text-right font-mono font-bold text-slate-800">
-                                     ${((t.detail?.costPerHour || 0) * t.hoursPerUnit).toFixed(2)}
+                                     ${((t.detail?.costPerHour || 0) * t.hoursPerUnit).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                  </td>
                              </tr>
                          ))}
@@ -391,6 +388,17 @@ export const BudgetGrid: React.FC = () => {
   return (
     <div className="space-y-6">
       {measuringItemId && <MeasurementDrawer budgetItemId={measuringItemId} onClose={() => setMeasuringItemId(null)} />}
+      {askSnapshot && (
+        <AskDialog
+          title="Fijar una línea base"
+          message="Se guarda una foto de los costos de hoy para comparar después."
+          inputLabel="Nombre"
+          defaultValue={`Línea base ${snapshots.length + 1}`}
+          confirmLabel="Fijar"
+          onConfirm={name => createSnapshot(name, totalProjectCost)}
+          onClose={() => setAskSnapshot(false)}
+        />
+      )}
       
       {/* CSS Injection for PDF Print */}
       <style>{`
@@ -418,7 +426,7 @@ export const BudgetGrid: React.FC = () => {
              <div className="flex items-center gap-4 bg-slate-50 p-2 rounded-lg border border-slate-200 mr-2">
                  <div className="px-4 border-r border-slate-200">
                      <p className="text-[10px] uppercase font-bold text-slate-400">Total Presupuesto</p>
-                     <p className="text-xl font-mono font-bold text-slate-800">${totalProjectCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
+                     <p className="text-xl font-mono font-bold text-slate-800">${totalProjectCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</p>
                  </div>
                  
                  {lastSnapshot && (
@@ -426,7 +434,7 @@ export const BudgetGrid: React.FC = () => {
                         <p className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">Vs. {lastSnapshot.name}</p>
                         <div className={`flex items-center gap-1 font-bold font-mono text-sm ${deviation > 0 ? 'text-red-500' : 'text-emerald-500'}`}>
                             {deviation > 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-                            ${Math.abs(deviation).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                            ${Math.abs(deviation).toLocaleString('es-AR', { maximumFractionDigits: 0 })}
                         </div>
                      </div>
                  )}
@@ -490,7 +498,7 @@ export const BudgetGrid: React.FC = () => {
                 <tr>
                     <td className="p-4 font-bold text-slate-800 uppercase text-xs" colSpan={4}>Total General</td>
                     <td className="p-4 font-mono font-bold text-blue-600 text-lg">
-                        ${totalProjectCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        ${totalProjectCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                 </tr>
             </tfoot>
@@ -508,7 +516,7 @@ export const BudgetGrid: React.FC = () => {
                      <div key={snap.id} className="min-w-[200px] p-4 bg-slate-50 rounded-lg border border-slate-200 text-sm">
                          <div className="font-bold text-slate-800">{snap.name}</div>
                          <div className="text-xs text-slate-500 mb-2">{new Date(snap.date).toLocaleDateString()}</div>
-                         <div className="font-mono font-bold text-slate-600">${snap.totalCost.toLocaleString()}</div>
+                         <div className="font-mono font-bold text-slate-600">${snap.totalCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                      </div>
                  ))}
              </div>
@@ -652,14 +660,14 @@ export const BudgetGrid: React.FC = () => {
                                                             <td className="border border-black p-1 text-right">{item.quantity}</td>
                                                             
                                                             {/* Mat/Eq */}
-                                                            <td className="border border-black p-1 text-right">{nonLaborUnit.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
-                                                            <td className="border border-black p-1 text-right">{nonLaborTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                                                            <td className="border border-black p-1 text-right">{nonLaborUnit.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                                            <td className="border border-black p-1 text-right">{nonLaborTotal.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                                                             
                                                             {/* Labor */}
-                                                            <td className="border border-black p-1 text-right">{laborUnit.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
-                                                            <td className="border border-black p-1 text-right">{laborTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                                                            <td className="border border-black p-1 text-right">{laborUnit.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                                            <td className="border border-black p-1 text-right">{laborTotal.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                                                             
-                                                            <td className="border border-black p-1 text-right font-bold">{itemTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                                                            <td className="border border-black p-1 text-right font-bold">{itemTotal.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                                                             <td className="border border-black p-1 text-right text-[9px]">{percent.toFixed(2)}</td>
                                                         </tr>
                                                     );
@@ -675,7 +683,7 @@ export const BudgetGrid: React.FC = () => {
                                                                 const t = r.originalItem.taskData;
                                                                 const a = calculateUnitPrice(t, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap);
                                                                 return acc + ((a.materialCost + a.toolCost + a.fixedCost) * r.quantity);
-                                                            }, 0).toLocaleString(undefined, {minimumFractionDigits: 2})}
+                                                            }, 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                                                         </td>
                                                         <td className="border border-black p-1 bg-gray-200"></td>
                                                         <td className="border border-black p-1 text-right">
@@ -683,9 +691,9 @@ export const BudgetGrid: React.FC = () => {
                                                                 const t = r.originalItem.taskData;
                                                                 const a = calculateUnitPrice(t, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap);
                                                                 return acc + (a.laborCost * r.quantity);
-                                                            }, 0).toLocaleString(undefined, {minimumFractionDigits: 2})}
+                                                            }, 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                                                         </td>
-                                                        <td className="border border-black p-1 text-right">{group.totalPrice.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                                                        <td className="border border-black p-1 text-right">{group.totalPrice.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                                                         <td className="border border-black p-1"></td>
                                                     </tr>
                                                 )
@@ -697,10 +705,10 @@ export const BudgetGrid: React.FC = () => {
                                     rows.push(
                                         <tr key="GRAND_TOTAL" className="bg-slate-800 text-white font-bold text-xs break-inside-avoid">
                                             <td className="border border-black p-2 text-right uppercase" colSpan={6}>Totales Generales</td>
-                                            <td className="border border-black p-2 text-right">{globalMat.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                                            <td className="border border-black p-2 text-right">{globalMat.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                                             <td className="border border-black p-2 text-right"></td>
-                                            <td className="border border-black p-2 text-right">{globalLabor.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
-                                            <td className="border border-black p-2 text-right">{globalTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                                            <td className="border border-black p-2 text-right">{globalLabor.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                            <td className="border border-black p-2 text-right">{globalTotal.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                                             <td className="border border-black p-2">100%</td>
                                         </tr>
                                     );

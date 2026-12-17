@@ -214,6 +214,15 @@ export const planningHistoryService = {
     return data as string;
   },
 
+  /** Solo cambia el nombre: el resto de la línea base es inmutable. */
+  async renameBaseline(baselineId: string, name: string): Promise<void> {
+    const { error } = await supabase.rpc('rename_project_baseline', { p_baseline_id: baselineId, p_name: name });
+    if (error && (error.code === 'PGRST202' || error.code === '42883')) {
+      throw new Error('Para renombrar el plan base falta aplicar una actualización de la base de datos.');
+    }
+    fail(error);
+  },
+
   async listBaselineTasks(baselineId: string): Promise<BaselineTask[]> {
     const { data, error } = await supabase.from('project_baseline_tasks').select('*').eq('baseline_id', baselineId).order('sort_order');
     fail(error);

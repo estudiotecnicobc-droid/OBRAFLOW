@@ -208,7 +208,7 @@ export function buildImportPayload(
     id: generateId(),
     projectId,
     taskId: newTaskId,
-    quantity: Math.max(1, quantity),
+    quantity: quantity > 0 ? quantity : 1,
     status: 'pending',
     progress: 0,
   };

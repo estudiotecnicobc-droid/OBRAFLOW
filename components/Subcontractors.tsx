@@ -331,7 +331,7 @@ export const Subcontractors: React.FC = () => {
                                               <div className="text-right">
                                                   <span className="text-xs text-slate-400 mr-2">{item.quantity} {t?.unit}</span>
                                                   <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100">
-                                                      ${unitPrice.toFixed(2)}
+                                                      ${unitPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                   </span>
                                               </div>
                                           </div>
@@ -362,7 +362,7 @@ export const Subcontractors: React.FC = () => {
                                   <div className="text-right">
                                       <div className="text-xs font-bold text-slate-400 uppercase">Fondo Reparo Acumulado</div>
                                       <div className="text-lg font-mono font-bold text-blue-600 flex items-center justify-end gap-1">
-                                          <Wallet size={16} /> ${progress.totalRetention.toLocaleString()}
+                                          <Wallet size={16} /> ${progress.totalRetention.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                       </div>
                                   </div>
                               </div>
@@ -378,7 +378,7 @@ export const Subcontractors: React.FC = () => {
                                   </div>
                                   <div>
                                       <span className="block text-slate-400 text-xs">Total Pagado</span>
-                                      <span className="font-bold text-emerald-600">${progress.totalPaid.toLocaleString()}</span>
+                                      <span className="font-bold text-emerald-600">${progress.totalPaid.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                   </div>
                               </div>
 
@@ -484,7 +484,7 @@ export const Subcontractors: React.FC = () => {
                                                       <tr key={ci.budgetItemId} className={`hover:bg-slate-50 ${isOverflow ? 'bg-red-50' : ''}`}>
                                                           <td className="py-3 font-medium text-slate-700">{t?.name}</td>
                                                           <td className="py-3 text-right text-slate-500">{bItem?.quantity} {t?.unit}</td>
-                                                          <td className="py-3 text-right font-mono">${ci.agreedUnitPrice.toFixed(2)}</td>
+                                                          <td className="py-3 text-right font-mono">${ci.agreedUnitPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                                           <td className="py-3 text-right text-slate-400 text-xs font-mono">
                                                             {previousPct.toFixed(1)}%
                                                           </td>
@@ -503,7 +503,7 @@ export const Subcontractors: React.FC = () => {
                                                               )}
                                                           </td>
                                                           <td className="py-3 text-right font-bold text-slate-800">
-                                                              ${amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                                              ${amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                           </td>
                                                       </tr>
                                                   );
@@ -532,16 +532,16 @@ export const Subcontractors: React.FC = () => {
                                                   <>
                                                       <div className="flex justify-between w-64 text-slate-500">
                                                           <span>Subtotal Bruto</span>
-                                                          <span>${totalGross.toLocaleString()}</span>
+                                                          <span>${totalGross.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                                       </div>
                                                       <div className="flex justify-between w-64 text-red-500 text-sm">
                                                           <span>Fondo Reparo ({contract.retentionPercent}%)</span>
-                                                          <span>-${retention.toLocaleString()}</span>
+                                                          <span>-${retention.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                                       </div>
                                                       <div className="w-64 h-px bg-slate-300 my-1"></div>
                                                       <div className="flex justify-between w-64 text-xl font-bold text-slate-900">
                                                           <span>A PAGAR</span>
-                                                          <span>${net.toLocaleString()}</span>
+                                                          <span>${net.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                                       </div>
 
                                                       <button

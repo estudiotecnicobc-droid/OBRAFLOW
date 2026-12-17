@@ -27,6 +27,7 @@ import { MasterTaskMaterial, APUSourceMetadata } from '../../../types';
 import { ReportPreviewModal, ReportMode } from './ReportPreviewModal';
 import { computationService } from '../../../services/computationService';
 import { buildComputationImportPayloads } from '../../../services/importComputationItems';
+import { ensureCatalogApusForComputation, ensureLaborForMasterTasks } from '../../../services/catalogApuForComputation';
 import { setPendingHighlight } from '../../../utils/quantitySource';
 import { DecimalInput } from '../../../components/DecimalInput';
 
@@ -2352,6 +2353,7 @@ export const ChandiasCalculator: React.FC<{ onNavigate?: (tab: string) => void }
     addMaterial,
     updateMaterial,
     updateLaborCategory,
+    addLaborCategory,
     addBudgetItem,
     updateBudgetItem,
     addTaskYield,
@@ -2554,13 +2556,18 @@ export const ChandiasCalculator: React.FC<{ onNavigate?: (tab: string) => void }
       }
     }
 
-    // ── 2. Construir payloads ─────────────────────────────────────────────
+    // ── 2. APU del Catálogo ObraFlow que la empresa todavía no tiene ───────
+    const catalogApus = await ensureCatalogApusForComputation(items, masterTasks, orgId, budgetTaskNamesSet);
+    if (catalogApus.copied > 0) refetchMasterTasks();
+    const withLabor = await ensureLaborForMasterTasks(catalogApus.masterTasks, laborCategoriesMap, orgId, addLaborCategory);
+
+    // ── 3. Construir payloads ─────────────────────────────────────────────
     const { payloads, noAPUPayloads, existingUpdates } = buildComputationImportPayloads(
       items,
-      masterTasks,
+      withLabor.masterTasks,
       orgId,
       project.id,
-      laborCategoriesMap,
+      withLabor.laborCategoriesMap,
       toolsMap,
       erpMaterials,
       budgetTaskNamesSet,
@@ -2605,7 +2612,7 @@ export const ChandiasCalculator: React.FC<{ onNavigate?: (tab: string) => void }
       return (repeated.length > 0 ? 'Sin cambios' : 'Sin cambios: el presupuesto ya tiene estas cantidades') + repeatedMsg;
     }
 
-    // ── 3. Crear tasks + yields + budget_items ────────────────────────────
+    // ── 4. Crear tasks + yields + budget_items ────────────────────────────
     // Índice de precios vivos (master_materials / project materials) por nombre
     // para enriquecer materiales nuevos que llegan con lastKnownUnitPrice=null.
     const livePriceByName = new Map<string, number>(
@@ -2633,20 +2640,26 @@ export const ChandiasCalculator: React.FC<{ onNavigate?: (tab: string) => void }
     }
     setPendingHighlight(touchedIds);
 
-    // ── 4. Mensaje de resultado ───────────────────────────────────────────
+    // ── 5. Mensaje de resultado ───────────────────────────────────────────
     const parts: string[] = [];
     if (totalToSend > 0) parts.push(`${totalToSend} ítem${totalToSend > 1 ? 's' : ''} nuevo${totalToSend > 1 ? 's' : ''}`);
     if (updatedCount > 0) parts.push(`${updatedCount} cantidad${updatedCount > 1 ? 'es' : ''} actualizada${updatedCount > 1 ? 's' : ''}`);
+    if (catalogApus.copied > 0) {
+      parts.push(`${catalogApus.copied} APU copiada${catalogApus.copied > 1 ? 's' : ''} del Catálogo ObraFlow`);
+    }
     if (noAPUPayloads.length > 0) {
-      parts.push(`${noAPUPayloads.length} sin APU (costo = 0)`);
+      parts.push(`${noAPUPayloads.length} sin APU (costo = 0): ${noAPUPayloads.map(p => p.task.name).join(', ')}`);
+    }
+    if (catalogApus.failed.length > 0) {
+      parts.push(`No se pudo copiar la APU de: ${catalogApus.failed.join(', ')}`);
     }
     const sinPrecio = consolidateResolved(withManualMerged(items), orgMaterials).filter(m => m.matchedBy === 'missing').length;
     if (sinPrecio > 0) parts.push(`${sinPrecio} material${sinPrecio > 1 ? 'es' : ''} del cómputo sin precio`);
     return parts.join(' · ') + repeatedMsg;
   }, [
     items, projectId, project?.id, orgId, masterTasks, orgMaterials,
-    laborCategoriesMap, toolsMap, erpMaterials, budgetTaskNamesSet,
-    addTask, addMaterial, updateMaterial, updateLaborCategory,
+    laborCategoriesMap, toolsMap, erpMaterials, budgetTaskNamesSet, refetchMasterTasks,
+    addTask, addMaterial, updateMaterial, updateLaborCategory, addLaborCategory,
     addTaskYield, addTaskLaborYield, addTaskToolYield, addBudgetItem, updateBudgetItem, project?.items, projectTasks,
   ]);
 
