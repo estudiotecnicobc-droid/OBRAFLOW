@@ -89,10 +89,14 @@ export function resumirObra(params: { points: CurvePoint[]; summary: CurveSummar
   if (hecho >= 99.95) {
     return { ...base, estado: 'terminada', titulo: 'La obra está terminada', detalle: 'Todo lo presupuestado figura como hecho.' };
   }
-  if (deberia <= 0 && hecho <= 0) {
-    const inicio = points[0].date;
+  const inicio = points[0].date;
+  // Antes de la fecha de inicio la obra no empezó, aunque se haya cargado algo de avance antes.
+  if (inicio > today || (deberia <= 0 && hecho <= 0)) {
+    const previo = hecho > 0
+      ? ` Ya hay ${hecho.toLocaleString('es-AR', { maximumFractionDigits: 1 })} % de la obra cargado antes del inicio.`
+      : '';
     return { ...base, estado: 'sin_inicio', titulo: 'La obra todavía no empezó según el plan',
-      detalle: inicio > today ? `El plan arranca el ${fmtFecha(inicio)}.` : 'No hay trabajos previstos ni avance cargado a hoy.' };
+      detalle: (inicio > today ? `El plan arranca el ${fmtFecha(inicio)}.` : 'No hay trabajos previstos ni avance cargado a hoy.') + previo };
   }
 
   const fechaEquivalente = fechaEnQueElPlanLlega(points, summary.evToday);

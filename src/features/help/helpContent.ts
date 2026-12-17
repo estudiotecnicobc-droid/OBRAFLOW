@@ -479,6 +479,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       },
       { type: 'p', text: 'Durante la obra, cargá el avance real para compararlo con lo planificado.' },
       { type: 'p', text: 'Si en **Ajustes de la obra** el sistema constructivo es de mampostería portante, el plan levanta los muros antes de la losa y deja los revoques para después de la losa.' },
+      { type: 'p', text: 'El orden sigue la secuencia de obra: en una remodelación, primero las protecciones y los cortes de gas, agua y luz, después la demolición, y la limpieza final al final de todo.' },
       { type: 'p', text: 'La vista **Tareas** toma el orden que arma «Generar plan». Si ya guardaste un plan de tareas, al generar te pregunta si querés rearmarlo con el orden nuevo: se pierden las tareas desdobladas, las esperas y los hitos, y lo revisás antes de guardarlo. Si alguna tarea ya tiene avance cargado, el plan de tareas no se rearma y los vínculos se ajustan a mano en Tareas.' },
       { type: 'tip', text: 'Para ver más Gantt, tocá el botón de **pantalla completa** (arriba a la derecha; se sale con Esc). Los colores, las capas, el cursor de fecha, el plan base y exportar están en **Opciones** (el ícono de controles), que se abre solo cuando lo necesitás.' },
       { type: 'tip', text: 'Hasta el primer certificado, el Plan Base se actualiza solo al generar o guardar el plan. Después, si cambiás mucho el plan, podés guardar una línea base nueva con **Opciones → Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
@@ -525,6 +526,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
           'Para certificar, tocá **Emitir certificado**, elegí el período y mirá la vista previa. Se certifica el avance medido hasta la fecha de cierre, a los precios de la línea base. Los emitidos están en la pestaña **Certificados**.',
         ],
       },
+      { type: 'p', text: 'Antes de la fecha de inicio, Cómo va la obra dice que la obra todavía no empezó. Se puede registrar avance con una fecha anterior al inicio (por ejemplo, un trabajo previo): aparece un aviso, se guarda igual y se informa como avance previo al inicio.' },
       { type: 'p', text: 'El avance se mide en proporción al costo: terminar la estructura mueve la obra más que terminar la limpieza. Por eso «la obra va 5 puntos atrasada» quiere decir 5 % del presupuesto.' },
       { type: 'p', text: 'Si la obra tiene plan de tareas, se mide por tarea y el avance de cada ítem del presupuesto se calcula solo, según el peso de sus tareas. Los ítems que quedaron fuera del plan se miden aparte, al final de la lista.' },
       { type: 'p', text: 'Si cargaste porcentajes en la tabla de Planificación antes de que existiera el registro con fecha, aparece un aviso: mientras tanto se cuentan como medidos hoy. Tocá **Registrar con fecha** para que la curva muestre cuándo se hicieron.' },
@@ -808,6 +810,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-18-obra-antes-del-inicio',
+    date: '2026-12-18',
+    tag: 'mejora',
+    title: 'Obras que todavía no empezaron y orden de las remodelaciones',
+    body: 'Antes de la fecha de inicio, Inicio muestra cuántos días faltan y Cómo va la obra sigue diciendo que la obra no empezó, aunque haya avance cargado (y avisa cuánto). Al registrar avance con una fecha anterior al inicio aparece un aviso. El plan de trabajos pone las protecciones y los cortes de gas, agua y luz antes de demoler, y la limpieza final al final de la obra.',
+    articleId: 'avance-y-certificados',
+  },
   {
     id: '2026-12-17-plantillas-muros-revoques',
     date: '2026-12-17',
