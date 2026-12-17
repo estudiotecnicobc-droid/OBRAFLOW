@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { X, Sparkles, Check, AlertCircle, Loader2 } from 'lucide-react';
 import { useERP } from '../context/ERPContext';
-import { buildAutoPlan, planNode, PLAN_ORDER, OVERHEAD_NODE, AutoPlanItem } from '../services/autoPlan';
+import { buildAutoPlan, planNode, planOrderFor, isLoadBearing, OVERHEAD_NODE, AutoPlanItem } from '../services/autoPlan';
 import { computeSchedule } from '../services/scheduleEngine';
 import { toLocalDate } from '../services/calculationService';
 import { officialRubro } from '../src/features/budgets/rubroMap';
@@ -44,7 +44,8 @@ export const AutoPlanModal: React.FC<Props> = ({ onClose, onApplied }) => {
     }));
   }, [project.items, tasks]);
 
-  const deps = useMemo(() => buildAutoPlan(planItems.map(p => p.plan), generateId), [planItems]);
+  const loadBearing = isLoadBearing(project);
+  const deps = useMemo(() => buildAutoPlan(planItems.map(p => p.plan), generateId, { loadBearing }), [planItems, loadBearing]);
 
   const overheadIds = useMemo(
     () => new Set(planItems.filter(p => planNode(p.plan) === OVERHEAD_NODE).map(p => p.item.id)),
@@ -86,9 +87,10 @@ export const AutoPlanModal: React.FC<Props> = ({ onClose, onApplied }) => {
       if ((!task.dailyYield || task.dailyYield <= 0.01) && node !== OVERHEAD_NODE) g.noYield++;
       byNode.set(node, g);
     }
-    const rank = (n: string) => { const i = PLAN_ORDER.indexOf(n); return i < 0 ? 999 : i; };
+    const order = planOrderFor({ loadBearing });
+    const rank = (n: string) => { const i = order.indexOf(n); return i < 0 ? 999 : i; };
     return [...byNode.values()].sort((a, b) => a.start.localeCompare(b.start) || rank(a.node) - rank(b.node));
-  }, [planItems, schedule]);
+  }, [planItems, schedule, loadBearing]);
 
   const finish = summary.reduce((m, g) => (g.end > m ? g.end : m), startDate);
   const calendarDays = Math.round((toLocalDate(finish).getTime() - toLocalDate(startDate).getTime()) / 86400000);
@@ -145,7 +147,9 @@ export const AutoPlanModal: React.FC<Props> = ({ onClose, onApplied }) => {
 
               <ul className="text-xs text-slate-600 space-y-1 list-disc pl-5">
                 <li>Dentro de cada rubro las tareas van una después de otra, en el orden del presupuesto, con una cuadrilla. Si cargaste frentes de ataque o duración manual en una tarea, se respetan.</li>
-                <li>Entre rubros sigue la secuencia de obra: estructura, mampostería, instalación gruesa, revoques, contrapisos y carpetas, pisos y revestimientos, terminación de instalaciones, pintura y cierre.</li>
+                <li>{loadBearing
+                  ? 'Entre rubros sigue la secuencia de obra con muros portantes: fundaciones, mampostería, estructura (losa), instalación gruesa, revoques, contrapisos y carpetas, pisos y revestimientos, terminación de instalaciones, pintura y cierre.'
+                  : 'Entre rubros sigue la secuencia de obra: estructura, mampostería, instalación gruesa, revoques, contrapisos y carpetas, pisos y revestimientos, terminación de instalaciones, pintura y cierre.'}</li>
                 <li>Las duraciones salen del rendimiento de cada tarea y de la cantidad presupuestada.</li>
                 <li>Los gastos generales (seguro, baño químico, seguridad e higiene, obrador, auxiliares) no se encadenan: ocupan todo el plazo de obra.</li>
               </ul>
