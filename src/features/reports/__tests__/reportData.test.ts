@@ -54,9 +54,9 @@ describe('Reportes · lista de compras', () => {
     expect(byId.cemento.purchaseCost).toBe(15000);
   });
 
-  it('agrupa por categoría del material', () => {
-    expect(byId.cemento.category).toBe('Otros materiales');
-    expect(list.map(l => l.category)).toEqual(['Masillas', 'Otros materiales', 'Placas']);
+  it('agrupa por categoría del material y, sin categoría, por el tipo que dice el nombre', () => {
+    expect(byId.cemento.category).toBe('Áridos, cementos y cales');
+    expect(list.map(l => l.category)).toEqual(['Áridos, cementos y cales', 'Masillas', 'Placas']);
   });
 });
 
@@ -94,7 +94,7 @@ describe('Reportes · fichas de APU', () => {
 describe('Reportes · pedido de cotización por grupos', () => {
   it('lista los grupos disponibles con su cantidad de materiales', () => {
     expect(quoteGroupOptions(src, 'material')).toEqual([
-      { key: 'Masillas', materials: 1 }, { key: 'Otros materiales', materials: 1 }, { key: 'Placas', materials: 1 },
+      { key: 'Áridos, cementos y cales', materials: 1 }, { key: 'Masillas', materials: 1 }, { key: 'Placas', materials: 1 },
     ]);
     expect(quoteGroupOptions(src, 'rubro').map(g => g.key)).toEqual(['06 MAMPOSTERÍA', '13 CIELORRASOS']);
     expect(quoteGroupOptions(src, 'tarea').map(g => g.key)).toEqual(['Tarea cie', 'Tarea tab']);

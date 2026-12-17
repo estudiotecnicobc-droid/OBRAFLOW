@@ -3,6 +3,7 @@ import type {
 } from '../../../types';
 import { calculateHourlyLaborCost, calculateUnitPrice } from '../../../services/calculationService';
 import { piecePurchase } from '../../../utils/purchase';
+import { materialFamily } from './materialFamily';
 
 /** Jornada que usa el motor de precios unitarios (calculateUnitPrice). */
 export const WORKDAY_HOURS = 9;
@@ -63,7 +64,7 @@ function toPurchaseLine(mat: Material, qty: number, rubros: Set<string>): Purcha
     unitCost: mat.cost || 0,
     purchaseUnitCost,
     purchaseCost: purchaseQty * purchaseUnitCost,
-    category: mat.category?.trim() || 'Otros materiales',
+    category: materialFamily(mat),
     rubros: [...rubros].sort(),
   };
 }
@@ -113,7 +114,7 @@ const taskLabel = (task?: Task) =>
   task ? (task.code ? `${task.code} · ${task.name}` : task.name) : 'Tarea sin nombre';
 
 const groupKeyFn = (by: QuoteGrouping) => (mat: Material, task: Task | undefined): string =>
-  by === 'material' ? (mat.category?.trim() || 'Otros materiales')
+  by === 'material' ? materialFamily(mat)
     : by === 'rubro' ? rubroOf(task)
       : taskLabel(task);
 

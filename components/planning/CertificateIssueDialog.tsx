@@ -10,13 +10,15 @@ interface Props {
   certificates: Certificate[];
   /** Precio unitario vigente de los ítems que no están en la línea base (adicionales). */
   additionalPrices: Record<string, number>;
+  /** K de la línea base vigente: 1 si certifica a costo directo (líneas base anteriores). */
+  priceFactor?: number;
   onClose: () => void;
   onIssued: (certificateId: string) => void;
 }
 
 const money = (v: number) => `$${v.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export const CertificateIssueDialog: React.FC<Props> = ({ projectId, projectStart, certificates, additionalPrices, onClose, onIssued }) => {
+export const CertificateIssueDialog: React.FC<Props> = ({ projectId, projectStart, certificates, additionalPrices, priceFactor = 1, onClose, onIssued }) => {
   const today = todayInBuenosAires();
   const lastEnd = useMemo(
     (): string | null => {
@@ -85,7 +87,9 @@ export const CertificateIssueDialog: React.FC<Props> = ({ projectId, projectStar
           <h2 id="issue-cert-title" className="text-xl font-bold text-slate-800 flex items-center gap-2"><FileCheck size={20} className="text-blue-600" /> Emitir certificado N° {certificates.reduce((m, c) => Math.max(m, c.number), 0) + 1}</h2>
           <button onClick={onClose} aria-label="Cerrar" className="text-slate-400 hover:text-slate-700 p-1"><X size={18} /></button>
         </div>
-        <p className="text-sm text-slate-600">Se certifica el avance registrado hasta la fecha de cierre, a los precios de la línea base vigente. Una vez emitido no se modifica: si después se corrige una medición, el ajuste entra en el certificado siguiente.</p>
+        <p className="text-sm text-slate-600">Se certifica el avance registrado hasta la fecha de cierre, {priceFactor !== 1
+          ? <>a precio de venta: los precios de la línea base vigente por su coeficiente K ({priceFactor.toLocaleString('es-AR', { maximumFractionDigits: 4 })}). Los adicionales van a su precio de hoy, con el mismo K.</>
+          : <>a los precios de la línea base vigente (costo directo).</>} Una vez emitido no se modifica: si después se corrige una medición, el ajuste entra en el certificado siguiente.</p>
         <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">Durante la beta los certificados son provisionales: documento interno, sin validación contractual.</p>
         <div className="grid grid-cols-2 gap-3">
           <label className="text-xs font-bold text-slate-600">Desde
@@ -103,7 +107,7 @@ export const CertificateIssueDialog: React.FC<Props> = ({ projectId, projectStar
             <div className="flex justify-between"><span className="text-slate-500">Certificado anterior (acumulado)</span><span className="font-mono">{money(totals.previous)}</span></div>
             <div className="flex justify-between"><span className="text-slate-500">Acumulado al cierre</span><span className="font-mono font-bold">{money(totals.cumulative)}</span></div>
             <div className="flex justify-between border-t border-slate-200 pt-1"><span className="font-bold text-slate-700">Este período</span><span className="font-mono font-bold text-emerald-700">{money(totals.period)}</span></div>
-            <p className="text-xs text-slate-500 pt-1">{totals.changed} ítems con movimiento{totals.additionals > 0 ? ` · ${totals.additionals} adicionales fuera de la línea base` : ''}.</p>
+            <p className="text-xs text-slate-500 pt-1">{totals.changed === 1 ? '1 ítem' : `${totals.changed} ítems`} con movimiento{totals.additionals > 0 ? ` · ${totals.additionals === 1 ? '1 adicional' : `${totals.additionals} adicionales`} fuera de la línea base` : ''}.</p>
           </div>
         )}
 
