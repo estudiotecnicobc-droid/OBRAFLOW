@@ -24,10 +24,17 @@ import { useFixBaseline } from '../hooks/useFixBaseline';
 import { planningHistoryService, BaselineItem } from '../services/planningHistoryService';
 import { ProgressDialog } from './planning/ProgressDialog';
 import { useIsMobile } from '../hooks/useMediaQuery';
+import { abrirAvanceYControlEn } from '../services/controlNavigation';
 import { useProjectTaskPlan } from '../hooks/useProjectTaskPlan';
 import { PlanTasks } from './PlanTasks';
 
-export const Planning: React.FC = () => {
+interface PlanningProps {
+  /** 'plan': armar y fijar el plan. 'control': solo el seguimiento (dentro de Avance y control). */
+  mode?: 'plan' | 'control';
+  onNavigate?: (tab: string) => void;
+}
+
+export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate }) => {
   const {
     project, tasks, tasksMap, updateBudgetItem,
     createSnapshot, snapshots, measurementSheets,
@@ -56,7 +63,10 @@ export const Planning: React.FC = () => {
   // --- UI STATE ---
   // El Gantt dejó de ser una pestaña aparte (Etapa B): ahora es un panel que se abre al
   // lado de la tabla de Planificación, con scroll vertical compartido.
-  const [viewMode, setViewMode] = useState<'table' | 'control' | 'tasks'>('table');
+  const [viewMode, setViewMode] = useState<'table' | 'control' | 'tasks'>(mode === 'control' ? 'control' : 'table');
+  const isControlMode = mode === 'control';
+  // En Planificación el avance no se carga: se va a Avance y control (si no hay navegación, se abre el diálogo).
+  const irACargarAvance = onNavigate && useDb ? () => { abrirAvanceYControlEn('cargar'); onNavigate('management'); } : null;
   const [showGanttPanel, setShowGanttPanel] = useState(true);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(null);
@@ -96,7 +106,7 @@ export const Planning: React.FC = () => {
   const [timeScale, setTimeScale] = useState<'day' | 'week' | 'month' | 'quarter' | 'project'>(
       () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches ? 'week' : 'day'));
   const [ganttScale, setGanttScale] = useState(40); // Pixels per day
-  const [controlSubView, setControlSubView] = useState<'table' | 'gantt'>('table');
+  const [controlSubView, setControlSubView] = useState<'table' | 'gantt'>(mode === 'control' ? 'gantt' : 'table');
   // scrollContainerRef: panel del Gantt (compartido entre el panel de Tabla y el de Control,
   // nunca se montan los dos a la vez). tableScrollRef: tabla de Planificación cuando el panel
   // de Gantt está abierto. sidebarRef: lista simplificada del Gantt en Seguimiento y Control.
@@ -689,9 +699,9 @@ export const Planning: React.FC = () => {
                           >
                               {useDb ? (
                                   <button
-                                    onClick={() => setProgressItemId(item.id)}
+                                    onClick={() => irACargarAvance ? irACargarAvance() : setProgressItemId(item.id)}
                                     className={`font-bold text-slate-700 rounded px-1.5 py-0.5 ${editMode ? 'border border-slate-300 hover:border-emerald-500' : 'hover:bg-slate-100'}`}
-                                    title={canEditProgress ? 'Registrar avance o ver el historial' : 'Ver historial de avance'}
+                                    title={irACargarAvance ? 'El avance se carga en Avance y control' : canEditProgress ? 'Registrar avance o ver el historial' : 'Ver historial de avance'}
                                   >
                                       {item.progress || 0}%
                                   </button>
@@ -1155,7 +1165,7 @@ export const Planning: React.FC = () => {
         : 'flex flex-col h-full gap-3 animate-in fade-in duration-500'}>
 
       {/* Cabecera compacta: título y datos de la obra en una sola línea (oculta en pantalla completa) */}
-      {!fullscreen && (
+      {!fullscreen && !isControlMode && (
           <div className="bg-white px-4 py-2.5 rounded-xl shadow-sm border border-slate-100 flex items-center gap-x-6 gap-y-1 flex-wrap print:hidden [@media(max-height:520px)]:hidden">
               <h2 className="text-base font-bold text-slate-800 flex items-center gap-2 mr-auto">
                   <Calendar size={18} className="text-blue-600" /> Planificación de Obra
@@ -1199,13 +1209,19 @@ export const Planning: React.FC = () => {
 
           {/* Barra única: vistas, acciones y controles del Gantt de uso diario */}
           <div className="flex items-center gap-1.5 md:gap-2 px-2 md:px-3 py-2 border-b border-slate-200 bg-slate-50 print:hidden flex-wrap">
+              {!isControlMode && (
               <div className="flex bg-white rounded-lg border border-slate-200 p-0.5">
                   <button onClick={() => setViewMode('table')} className={segBtn(viewMode === 'table')} aria-label="Tabla" title="Tabla"><span className="flex items-center gap-1"><List size={14} /> <span className="hidden md:inline">Tabla</span></span></button>
                   {tasksViewAvailable && (
                       <button onClick={() => setViewMode('tasks')} className={segBtn(viewMode === 'tasks')} aria-label="Tareas" title="Tareas del plan: desdoblar, juntar, esperas, hitos e ítems fuera del plan"><span className="flex items-center gap-1"><ListTree size={14} /> <span className="hidden md:inline">Tareas</span></span></button>
                   )}
-                  <button onClick={() => setViewMode('control')} className={segBtn(viewMode === 'control')} aria-label="Seguimiento" title="Seguimiento y control"><span className="flex items-center gap-1"><TrendingUp size={14} /> <span className="hidden md:inline">Seguimiento</span></span></button>
               </div>
+              )}
+              {!isControlMode && irACargarAvance && (
+                  <button onClick={irACargarAvance} className={toolBtn()} title="El avance de obra se carga en Avance y control" aria-label="Cargar avance">
+                      <TrendingUp size={14} /> <span className="hidden 2xl:inline">Cargar avance</span>
+                  </button>
+              )}
 
               {viewMode === 'table' && (
                   <>
@@ -1425,6 +1441,7 @@ export const Planning: React.FC = () => {
                               available: true,
                               entries: history.taskEntries,
                               baseline: new Map(history.activeTasks.map(t => [t.sourceTaskId, { start: t.startDate, end: t.endDate }])),
+                              recordIn: irACargarAvance ?? undefined,
                               onSaved: async (_taskId, itemIds) => {
                                   // El servidor ya derivó el avance de los ítems: se refleja en pantalla.
                                   try {
@@ -1476,7 +1493,7 @@ export const Planning: React.FC = () => {
                           splitterWidth={isMobile ? 12 : 4}
                           left={
                               <div className="h-full bg-white overflow-y-auto flex flex-col print:hidden" ref={sidebarRef} onScroll={handleSidebarScroll}>
-                          <div style={{ height: HEADER_HEIGHT }} className="bg-slate-100 border-b border-slate-200 flex items-center px-4 text-[11px] font-bold text-slate-600 uppercase sticky top-0 z-10 tracking-wide">
+                          <div style={{ height: HEADER_HEIGHT }} className="shrink-0 bg-slate-100 border-b border-slate-200 flex items-center px-4 text-[11px] font-bold text-slate-600 uppercase sticky top-0 z-10 tracking-wide">
                               <div className="hidden md:block w-10 text-center border-r border-slate-200/50 mr-2">ID</div>
                               <div className="flex-1 px-2 border-r border-slate-200/50 mr-2">Tarea</div>
                               <div className="hidden md:block w-16 text-center border-r border-slate-200/50 mr-2">Dur.</div>
@@ -1487,7 +1504,7 @@ export const Planning: React.FC = () => {
                               <div
                                   key={item.id}
                                   style={{ height: ROW_HEIGHT }}
-                                  className={`flex items-center px-4 border-b border-slate-100 hover:bg-slate-50 text-xs group cursor-pointer transition-colors ${item.type === 'summary' ? 'bg-slate-50 font-bold text-slate-800' : 'text-slate-600'} ${item.isCritical && item.type !== 'summary' ? 'bg-red-50/20' : ''}`}
+                                  className={`flex shrink-0 items-center px-4 border-b border-slate-100 hover:bg-slate-50 text-xs group cursor-pointer transition-colors ${item.type === 'summary' ? 'bg-slate-50 font-bold text-slate-800' : 'text-slate-600'} ${item.isCritical && item.type !== 'summary' ? 'bg-red-50/20' : ''}`}
                                   onClick={() => item.type !== 'summary' && setEditingItemId(item.id)}
                               >
                                   <div className="hidden md:block w-10 text-center text-slate-400 font-mono text-[10px] border-r border-slate-100 mr-2">{item.index || ''}</div>

@@ -38,6 +38,8 @@ interface Props {
     baseline?: Map<string, { start: string; end: string }>;
     /** Se registró avance en la tarea: el servidor ya derivó el de sus ítems. */
     onSaved: (taskId: string, itemIds: string[]) => void;
+    /** Si está, el avance se carga en otra pantalla (Avance y control) y el botón lleva ahí. */
+    recordIn?: () => void;
   };
 }
 
@@ -380,10 +382,10 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
                       <div className="flex flex-wrap gap-1.5 md:ml-auto">
                         {progress?.available && (
                           <button
-                            onClick={() => setMeasuring(task)}
+                            onClick={() => progress.recordIn ? progress.recordIn() : setMeasuring(task)}
                             disabled={!canMeasure}
                             className={`${smallBtn} disabled:opacity-40`}
-                            title={canMeasure ? 'Registrar avance o ver el historial' : 'Guardá el plan para cargar avance'}
+                            title={!canMeasure ? 'Guardá el plan para cargar avance' : progress.recordIn ? 'El avance se carga en Avance y control' : 'Registrar avance o ver el historial'}
                           >
                             <TrendingUp size={12} /> Avance
                           </button>

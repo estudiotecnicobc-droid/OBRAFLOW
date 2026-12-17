@@ -13,6 +13,12 @@ import { useProjectTaskPlan } from '../hooks/useProjectTaskPlan';
 import { schedulePlan } from '../services/taskPlan';
 import { Certificate, planningHistoryService } from '../services/planningHistoryService';
 import { CertificateIssueDialog } from './planning/CertificateIssueDialog';
+import { ObraStatusSummary } from './control/ObraStatusSummary';
+import { ProgressEntryList } from './control/ProgressEntryList';
+import { UndatedProgressNotice } from './control/UndatedProgressNotice';
+import { avanceSinFecha, ItemParaAvance } from '../services/avanceRows';
+import { Planning } from './Planning';
+import { VistaControl, vistaControlInicial } from '../services/controlNavigation';
 
 /** Certificado para mostrar e imprimir (de Supabase o, en el modo anterior, del navegador). */
 interface CertView {
@@ -58,12 +64,13 @@ import {
   Activity, Target, Calculator, Clock, Zap, FastForward, Info, Users, Layers
 } from 'lucide-react';
 
-export const ManagementPanel: React.FC = () => {
+export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> = ({ onNavigate }) => {
+  const [vista, setVista] = useState<VistaControl>(vistaControlInicial);
   const {
     project, tasks, materials, yields, tools, toolYields, snapshots, receptions,
     yieldsIndex, materialsMap, toolYieldsIndex, toolsMap,
     taskCrewYieldsIndex, crewsMap, laborCategoriesMap, taskLaborYieldsIndex,
-    projectCertificates, addProjectCertificate
+    projectCertificates, addProjectCertificate, updateBudgetItem
   } = useERP();
 
   const { evm: evmStats, itemCosts, scheduledItems } = useProjectSchedule();
@@ -79,6 +86,29 @@ export const ManagementPanel: React.FC = () => {
   const [showIssueDialog, setShowIssueDialog] = useState(false);
   const today = todayInBuenosAires();
 
+  // Carga de avance: por tarea si hay plan guardado; si no, por ítem del presupuesto.
+  const itemsParaAvance: ItemParaAvance[] = useMemo(() => itemCosts.map(ic => ({
+    id: ic.id, taskName: ic.taskName, category: ic.category, unit: ic.unit, quantity: ic.quantity, progress: ic.progress,
+  })), [itemCosts]);
+  const planGuardado = planState.status === 'ready' && planState.plan && planState.plan.revision !== null ? planState.plan : null;
+  const sinFecha = useMemo(
+    () => (useDb ? avanceSinFecha(itemsParaAvance, history.entries) : []),
+    [useDb, itemsParaAvance, history.entries],
+  );
+  // Avance que entra en la curva: el historial con fecha y, lo cargado sin fecha, como medido hoy
+  // (el aviso pide registrarlo con su fecha real).
+  const curveEntries: CurveProgressEntry[] = useMemo(() => {
+    if (!useDb) {
+      return itemCosts.filter(ic => ic.progress > 0).map(ic => ({
+        id: ic.id, budgetItemId: ic.id, measuredOn: today, recordedAt: today, cumulativePercent: ic.progress,
+      }));
+    }
+    return [
+      ...history.entries,
+      ...sinFecha.map(i => ({ id: `sin-fecha-${i.id}`, budgetItemId: i.id, measuredOn: today, recordedAt: `${today}T23:59:59Z`, cumulativePercent: i.progress })),
+    ];
+  }, [useDb, itemCosts, history.entries, sinFecha, today]);
+
   // Curva PV/EV: con línea base fija y avance con fecha si están en Supabase; si no, contra el
   // cronograma actual y con el avance vigente a hoy (sin historia).
   const curve = useMemo(() => {
@@ -88,16 +118,14 @@ export const ManagementPanel: React.FC = () => {
       const items: CurveBaselineItem[] = history.activeItems.map(i => ({
         sourceBudgetItemId: i.sourceBudgetItemId, totalCost: i.totalCost, startDate: i.startDate ?? '', endDate: i.endDate ?? '',
       }));
-      const entries: CurveProgressEntry[] = history.entries;
+      const entries = curveEntries;
       // Línea base fijada desde el plan de tareas: el PV sale de las fechas de cada tarea.
       const pvSpans = history.activeBaseline.planRevision != null && history.activeTasks.length > 0
         ? pvSpansFromPlan({ items: history.activeItems, tasks: history.activeTasks, allocations: history.activeAllocations })
         : undefined;
       return { ...buildEvmCurve({ items, entries, workingDays, holidays, today, pvSpans }), source: 'baseline' as const };
     }
-    const entries: CurveProgressEntry[] = itemCosts.filter(ic => ic.progress > 0).map(ic => ({
-      id: ic.id, budgetItemId: ic.id, measuredOn: today, recordedAt: today, cumulativePercent: ic.progress,
-    }));
+    const entries = curveEntries;
     if (savedPlan) {
       // Sin línea base pero con plan de tareas guardado: PV contra el plan actual.
       const schedule = schedulePlan(savedPlan, project.startDate, project.workingDays ?? [1, 2, 3, 4, 5], project.nonWorkingDates ?? []);
@@ -114,9 +142,15 @@ export const ManagementPanel: React.FC = () => {
       sourceBudgetItemId: si.id, totalCost: itemCosts.find(c => c.id === si.id)?.totalCost || 0, startDate: si.start, endDate: si.end,
     }));
     return { ...buildEvmCurve({ items, entries, workingDays, holidays, today }), source: 'current' as const };
-  }, [useDb, history.activeBaseline, history.activeItems, history.activeTasks, history.activeAllocations, history.entries, savedPlan, scheduledItems, itemCosts, project.startDate, project.workingDays, project.nonWorkingDates, today]);
-  const curveData = useMemo(() => curve.points.map(p => ({ name: p.label, date: p.date, PV: p.PV, EV: p.EV })), [curve]);
-  const spi = curve.summary.spi;
+  }, [useDb, history.activeBaseline, history.activeItems, history.activeTasks, history.activeAllocations, curveEntries, savedPlan, scheduledItems, itemCosts, project.startDate, project.workingDays, project.nonWorkingDates, today]);
+
+  const reflejarAvance = async (itemIds: string[]) => {
+    if (itemIds.length === 0) return;
+    try {
+      const vigente = await planningHistoryService.itemProgress(itemIds);
+      vigente.forEach((value, id) => updateBudgetItem(id, { progress: value }));
+    } catch (e) { console.error(e); }
+  };
 
   /** Precio vigente de los ítems que no están en la línea base, para certificarlos como adicionales. */
   const additionalPrices = useMemo(() => {
@@ -435,33 +469,7 @@ export const ManagementPanel: React.FC = () => {
     }
   };
 
-  const getStatusColor = (val: number, type: 'CPI' | 'SPI') => {
-      if (val >= 1) return 'text-emerald-600 bg-emerald-50 border-emerald-200';
-      if (val >= 0.85) return 'text-amber-600 bg-amber-50 border-amber-200';
-      return 'text-red-600 bg-red-50 border-red-200';
-  };
 
-  const getStatusText = (val: number, type: 'CPI' | 'SPI') => {
-      if (type === 'CPI') {
-          if (val > 1) return 'Bajo Presupuesto (Eficiente)';
-          if (val === 1) return 'En Presupuesto';
-          return 'Sobre Presupuesto (Costoso)';
-      } else {
-          if (val > 1) return 'Adelantado';
-          if (val === 1) return 'A Tiempo';
-          return 'Atrasado';
-      }
-  };
-
-  // NEW: Interpretacion Semantica basada en PDF Page 10
-  // Solo plazo: sin costos reales cargados no se puede decir nada del costo (CPI).
-  const getProjectSituation = () => {
-      if (spi == null) return 'Sin trabajo planificado a la fecha';
-      if (spi >= 1.02) return 'Adelantado respecto del plan';
-      if (spi >= 0.95) return 'En línea con lo planificado';
-      if (spi >= 0.85) return 'Atraso leve';
-      return 'Atrasado';
-  };
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-20">
@@ -478,15 +486,12 @@ export const ManagementPanel: React.FC = () => {
       `}</style>
 
       {/* Header */}
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex justify-between items-center">
-         <div>
-            <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-                <TrendingUp className="text-blue-600" /> Control de Gestión (Valor Ganado)
+      <div className="bg-white p-4 md:p-6 rounded-xl shadow-sm border border-slate-100 flex flex-wrap justify-between items-center gap-3">
+         <div className="min-w-0">
+            <h2 className="text-xl md:text-2xl font-bold text-slate-800 flex items-center gap-2">
+                <TrendingUp className="text-blue-600" /> Avance y control
             </h2>
-            <div className="flex items-center gap-2 mt-1">
-                <p className="text-sm text-slate-500">Monitoreo de desvíos, curvas de inversión y análisis EVM.</p>
-                <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider">{getProjectSituation()}</span>
-            </div>
+            <p className="text-sm text-slate-500 mt-1">Cargá lo que se fue haciendo en la obra y mirá cómo va contra el plan.</p>
          </div>
          <div className="flex items-center gap-3">
             {useDb ? (
@@ -494,14 +499,14 @@ export const ManagementPanel: React.FC = () => {
                 canEdit && (
                   <button
                      onClick={() => setShowIssueDialog(true)}
-                     className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg font-bold shadow-lg hover:bg-black transition-all"
+                     className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg font-bold shadow-lg hover:bg-black transition-all whitespace-nowrap"
                   >
                      <FileCheck size={18} /> Emitir Certificado
                   </button>
                 )
               ) : (
                 canEdit && (
-                  <button onClick={handleFixBaseline} className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg font-bold shadow-lg hover:bg-black transition-all"
+                  <button onClick={handleFixBaseline} className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg font-bold shadow-lg hover:bg-black transition-all whitespace-nowrap"
                      title="Para certificar y comparar contra el plan hace falta una línea base guardada">
                      <Target size={18} /> Fijar línea base
                   </button>
@@ -530,105 +535,66 @@ export const ManagementPanel: React.FC = () => {
          </div>
       </div>
 
-      {/* INDICADORES (solo plazo: CPI, CV y EAC necesitan costos reales cargados) */}
-      {useDb && !history.activeBaseline && (
-          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl p-4">
-              Esta obra no tiene una línea base guardada. La curva se compara contra el cronograma actual y el avance de hoy, sin historia.
-              {canEdit && ' Fijala para poder certificar y seguir el plan original.'}
-          </div>
-      )}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* SPI */}
-          <div className={`p-4 rounded-xl border flex flex-col justify-between ${spi == null ? 'bg-slate-50 border-slate-200 text-slate-500' : getStatusColor(spi, 'SPI')}`}>
-              <div className="flex justify-between items-start">
-                  <div>
-                      <p className="text-xs font-bold uppercase opacity-70">Desempeño Cronograma (SPI)</p>
-                      <h3 className="text-3xl font-black mt-1">{spi == null ? '—' : spi.toFixed(2)}</h3>
-                  </div>
-                  <Clock size={24} className="opacity-50" />
-              </div>
-              <div className="mt-4 text-xs font-bold px-2 py-1 bg-white/50 rounded inline-block w-fit">
-                  {spi == null ? 'Todavía no hay trabajo planificado' : getStatusText(spi, 'SPI')}
-              </div>
-          </div>
-
-          {/* Avance físico vs planificado */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-center gap-3">
-              <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Avance físico</span>
-                  <span className="font-mono font-bold text-emerald-700">{curve.summary.physicalPercent.toFixed(1)}%</span>
-              </div>
-              <div className="flex justify-between items-center">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Planificado a hoy</span>
-                  <span className="font-mono font-bold text-blue-700">{curve.summary.plannedPercent.toFixed(1)}%</span>
-              </div>
-          </div>
-
-          {/* SV */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-center gap-2">
-              <span className="text-xs font-bold text-slate-500 uppercase">Var. Cronograma (SV)</span>
-              <span className={`text-2xl font-mono font-bold ${curve.summary.sv >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-                  {curve.summary.sv >= 0 ? '+' : '−'}${Math.abs(curve.summary.sv).toLocaleString(undefined, {maximumFractionDigits: 0})}
-              </span>
-              <span className="text-[11px] text-slate-500">Trabajo ejecutado menos planificado, a costo presupuestado.</span>
-          </div>
-
-          {/* BAC y costos reales */}
-          <div className="bg-slate-800 text-white p-4 rounded-xl shadow-sm flex flex-col justify-center gap-2 relative overflow-hidden">
-              <div className="absolute -right-4 -top-4 opacity-10"><Target size={100} /></div>
-              <div className="relative z-10">
-                  <p className="text-xs font-bold text-slate-400 uppercase">Presupuesto {curve.source === 'baseline' ? 'de la línea base' : 'actual'} (BAC)</p>
-                  <p className="text-2xl font-mono font-bold text-blue-300">${curve.summary.bac.toLocaleString(undefined, {maximumFractionDigits: 0})}</p>
-                  <div className="w-full h-px bg-slate-700 my-2"></div>
-                  <p className="text-[11px] text-slate-300">Costo real, CPI y estimado a conclusión: disponibles cuando se carguen los gastos reales de la obra.</p>
-              </div>
-          </div>
+      {/* Pestañas */}
+      <div className="flex flex-wrap gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-sm w-fit" role="tablist" aria-label="Avance y control">
+          {([
+              ['resumen', 'Cómo va la obra'],
+              ['cargar', 'Cargar avance'],
+              ['gantt', 'Gantt de seguimiento'],
+              ['certificados', 'Certificados'],
+          ] as [VistaControl, string][]).map(([id, label]) => (
+              <button
+                  key={id}
+                  role="tab"
+                  aria-selected={vista === id}
+                  onClick={() => setVista(id)}
+                  className={`px-3.5 py-2 text-sm font-bold rounded-lg transition-colors ${vista === id ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+              >
+                  {label}
+              </button>
+          ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* Chart Section */}
-          <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-slate-100">
-              <div className="flex justify-between items-center mb-6">
-                  <h3 className="font-bold text-slate-700 flex items-center gap-2">
-                      <Activity size={20} className="text-blue-500" /> Curva S: planificado vs ejecutado
-                  </h3>
-                  <div className="flex gap-4 text-xs font-bold">
-                      <div className="flex items-center gap-1"><div className="w-3 h-3 bg-blue-500 rounded-full"></div>Planificado (PV)</div>
-                      <div className="flex items-center gap-1"><div className="w-3 h-3 bg-emerald-500 rounded-full"></div>Ganado (EV)</div>
-                  </div>
-              </div>
-              
-              <div className="h-[400px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={curveData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                          <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} />
-                          <YAxis 
-                             fontSize={10} tickLine={false} axisLine={false} 
-                             tickFormatter={(value) => `$${value/1000}k`} 
-                          />
-                          <Tooltip 
-                             formatter={(value: number) => value == null ? '—' : `$${value.toLocaleString()}`}
-                             labelFormatter={(label: string, payload: any[]) => payload?.[0]?.payload?.date ? `${label} · ${civil(payload[0].payload.date)}` : label}
-                             labelStyle={{ color: '#64748b', fontWeight: 'bold' }}
-                             contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                          />
-                          {/* PV Line (Area) */}
-                          <Area type="monotone" dataKey="PV" stroke="#3b82f6" strokeWidth={2} fill="url(#colorPV)" fillOpacity={0.1} />
-                          <defs>
-                              <linearGradient id="colorPV" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                              </linearGradient>
-                          </defs>
-                          {/* EV Line (Solid Green) */}
-                          <Line type="monotone" dataKey="EV" stroke="#10b981" strokeWidth={3} dot={{r:3}} activeDot={{r:6}} />
-                      </ComposedChart>
-                  </ResponsiveContainer>
-              </div>
+      {useDb && !history.activeBaseline && (vista === 'resumen' || vista === 'certificados') && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl p-4">
+              Esta obra no tiene el plan fijado (línea base). La curva se compara contra el cronograma actual.
+              {canEdit && ' Fijalo con el botón de arriba para poder certificar y seguir el plan original.'}
           </div>
+      )}
+      {useDb && (vista === 'resumen' || vista === 'cargar') && (
+          <UndatedProgressNotice key={sinFecha.map(i => i.id).join(',')} projectId={project.id} items={sinFecha} canEdit={canEdit} />
+      )}
 
+      {vista === 'cargar' && (
+          useDb ? (
+              <ProgressEntryList
+                  projectId={project.id}
+                  items={itemsParaAvance}
+                  itemEntries={history.entries}
+                  taskEntries={history.taskEntries}
+                  plan={planGuardado}
+                  planSinGuardar={planState.dirty}
+                  canEdit={canEdit}
+                  onItemsUpdated={reflejarAvance}
+                  onIrAPlanificacion={onNavigate ? () => onNavigate('planning') : undefined}
+              />
+          ) : (
+              <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-600">
+                  {history.loading ? 'Cargando…' : 'El registro de avance con fecha todavía no está disponible en esta base de datos.'}
+              </div>
+          )
+      )}
+
+      {vista === 'gantt' && (
+          <div className="h-[78vh] min-h-[480px]">
+              <Planning mode="control" onNavigate={onNavigate} />
+          </div>
+      )}
+
+      {vista === 'resumen' && (<>
+      <ObraStatusSummary points={curve.points} summary={curve.summary} today={today} comparadoContra={curve.source} />
+
+      <div className="grid grid-cols-1 gap-6">
           {/* Critical Deviations Table */}
           <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col">
               <h3 className="font-bold text-slate-700 mb-4 flex items-center gap-2">
@@ -886,6 +852,9 @@ export const ManagementPanel: React.FC = () => {
           </div>
       </div>
 
+      </>)}
+
+      {vista === 'certificados' && (<>
       {/* --- CERTIFICADOS (Supabase) --- */}
       {useDb && history.certificates.length > 0 && (
         <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
@@ -982,6 +951,13 @@ export const ManagementPanel: React.FC = () => {
           </div>
         </div>
       )}
+
+      {(history.certificates.length === 0 || !useDb) && projectCertificates.length === 0 && (
+          <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-600">
+              Todavía no se emitió ningún certificado. {canEdit && 'Usá «Emitir Certificado» arriba cuando tengas avance cargado.'}
+          </div>
+      )}
+      </>)}
 
       {showIssueDialog && (
           <CertificateIssueDialog

@@ -506,25 +506,29 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: 'avance-y-certificados',
     section: 'obra',
-    title: 'Registrar el avance y emitir certificados',
-    summary: 'Medir con fecha, corregir y certificar por período.',
+    title: 'Cargar el avance y ver cómo va la obra',
+    summary: 'Planificación arma el plan; Avance y control registra lo hecho, compara y certifica.',
     tab: 'management',
-    keywords: ['avance', 'medición', 'certificado', 'certificar', 'curva s', 'spi', 'control'],
+    keywords: ['avance', 'medición', 'certificado', 'certificar', 'curva s', 'spi', 'control', 'atraso', 'seguimiento'],
     blocks: [
+      { type: 'p', text: '**Planificación** es para armar el plan antes de empezar: tareas, orden, plazos y la línea base. Lo que se va haciendo en la obra se carga en **Avance y control**.' },
       {
         type: 'ol',
         items: [
-          'En **Planificación**, tocá el porcentaje de una tarea. Cargá la **fecha de medición** y lo ejecutado: en cantidad (por ejemplo, 35 m² de 100) o en porcentaje.',
+          'En **Avance y control → Cargar avance**, buscá la tarea y tocá **Registrar**. Poné la **fecha de medición** y lo ejecutado: en cantidad (por ejemplo, 35 m² de 100) o en porcentaje.',
           'Cada medición queda en el **historial** de la tarea. Si te equivocaste, tocá **Corregir**: la medición original queda tachada y se guarda el motivo.',
-          'En **Avance y control** ves la curva de lo planificado contra lo ejecutado y el índice de cumplimiento del plazo (SPI).',
-          'Para certificar, tocá **Emitir certificado**, elegí el período y mirá la vista previa. Se certifica el avance medido hasta la fecha de cierre, a los precios de la línea base.',
+          'En **Cómo va la obra** ves en una frase si la obra va al día, atrasada o adelantada, cuánto debería estar hecho y cuánto está hecho, y la curva semana a semana.',
+          'Para certificar, tocá **Emitir certificado**, elegí el período y mirá la vista previa. Se certifica el avance medido hasta la fecha de cierre, a los precios de la línea base. Los emitidos están en la pestaña **Certificados**.',
         ],
       },
-      { type: 'p', text: 'Si la obra tiene plan de tareas, el avance se carga en **Planificación → Tareas**: tocá la tarea y **Avance**. El avance de cada ítem del presupuesto se calcula solo, según el peso de sus tareas.' },
+      { type: 'p', text: 'El avance se mide en proporción al costo: terminar la estructura mueve la obra más que terminar la limpieza. Por eso «la obra va 5 puntos atrasada» quiere decir 5 % del presupuesto.' },
+      { type: 'p', text: 'Si la obra tiene plan de tareas, se mide por tarea y el avance de cada ítem del presupuesto se calcula solo, según el peso de sus tareas. Los ítems que quedaron fuera del plan se miden aparte, al final de la lista.' },
+      { type: 'p', text: 'Si cargaste porcentajes en la tabla de Planificación antes de que existiera el registro con fecha, aparece un aviso: mientras tanto se cuentan como medidos hoy. Tocá **Registrar con fecha** para que la curva muestre cuándo se hicieron.' },
+      { type: 'p', text: 'El **Gantt de seguimiento** muestra las barras del plan fijado debajo de las actuales, para ver qué se corrió.' },
       { type: 'p', text: 'Durante la beta los certificados son **provisionales**: un documento interno, sin validación contractual.' },
       { type: 'p', text: 'Un certificado emitido no se modifica. Si después corregís una medición, la diferencia entra en el certificado siguiente (puede ser un importe negativo). Un administrador puede aprobarlo o anular el último.' },
       { type: 'p', text: 'Las tareas que agregaste después de fijar la línea base se certifican como **adicionales**, a su precio actual.' },
-      { type: 'tip', text: 'El costo real, el CPI y el estimado a conclusión aparecen cuando se carguen los gastos reales de la obra. Mientras tanto no se muestran para no dar números que no salen de datos.' },
+      { type: 'tip', text: 'Los términos técnicos (valor ganado, SPI) están en **Detalle técnico**, debajo de la curva. El costo real, el CPI y el estimado a conclusión aparecen cuando se carguen los gastos reales de la obra.' },
     ],
   },
   {
@@ -799,6 +803,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-17-avance-y-control',
+    date: '2026-12-17',
+    tag: 'mejora',
+    title: 'Avance y control, más claro',
+    body: 'Planificación queda para armar el plan, y lo que se va haciendo se carga en Avance y control → Cargar avance, con fecha. La pantalla abre con una frase que dice si la obra va al día, atrasada o adelantada, cuánto debería estar hecho y cuánto está hecho, y una curva en % de obra. El Gantt de seguimiento y los certificados tienen su pestaña, y los términos técnicos quedan en Detalle técnico.',
+    articleId: 'avance-y-certificados',
+  },
   {
     id: '2026-12-16-avance-visible',
     date: '2026-12-16',

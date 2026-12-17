@@ -48,3 +48,15 @@ Requiere la migración `20261215100000` en la base de la vista previa (staging).
 
 ## Celular (390 px)
 - [ ] Lista, acciones y diálogos de desdoblar, juntar y agregar se usan sin scroll horizontal.
+
+## Avance y control (17-dic)
+- [ ] Planificación muestra Tabla y Tareas, sin Seguimiento; «Cargar avance» (y tocar el % en la tabla o «Avance» en Tareas) abre Avance y control en la pestaña Cargar avance.
+- [ ] Cargar avance: con plan guardado lista tareas (sin esperas, hitos con bandera) y al final los ítems fuera del plan; sin plan, ítems por rubro. Buscar y filtrar por estado funciona.
+- [ ] Registrar una medición con fecha pasada: la fila muestra la última medición y la curva de Cómo va la obra la refleja en esa semana.
+- [ ] Obra con % cargados en la tabla sin historial (ej. Casa Gesell): aparece el aviso; «Registrar con fecha» con una fecha elegida los pasa al historial y el aviso desaparece.
+- [ ] Cómo va la obra: la frase (al día / atrasada / adelantada), las tres tarjetas y la curva en % coinciden; la línea verde llega hasta «HOY».
+- [ ] Detalle técnico muestra BAC, PV, EV, SV y SPI.
+- [ ] Gantt de seguimiento abre en Gantt; las filas de la lista quedan alineadas con las barras.
+- [ ] Certificados: lista de emitidos o mensaje si no hay.
+- [ ] Rol lector: ve las cuatro pestañas; en Cargar avance el botón dice «Historial» y no puede registrar; sin botón «Registrar con fecha».
+- [ ] Celular: encabezado, pestañas, aviso y lista sin scroll horizontal.
