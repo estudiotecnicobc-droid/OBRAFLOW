@@ -313,6 +313,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   // «Generar plan» cambia el cronograma por ítem: el Plan Base se fija en el render siguiente,
   // cuando el cronograma ya tiene las fechas nuevas. Con plan de tareas guardado no aplica.
   const [planBasePending, setPlanBasePending] = useState(false);
+  const [askRebuild, setAskRebuild] = useState(false);
   useEffect(() => {
       if (!planBasePending) return;
       setPlanBasePending(false);
@@ -1227,7 +1228,30 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
           </div>
       )}
 
-      {showAutoPlan && <AutoPlanModal onClose={() => setShowAutoPlan(false)} onApplied={() => { if (planState.plan?.revision == null) setPlanBasePending(true); }} />}
+      {showAutoPlan && <AutoPlanModal onClose={() => setShowAutoPlan(false)} onApplied={() => {
+          // Sin plan de tareas guardado, las tareas se rearman solas con el orden nuevo.
+          if (planState.plan?.revision == null) setPlanBasePending(true);
+          else setAskRebuild(true);
+      }} />}
+      {askRebuild && (
+          history.taskEntries.length > 0 ? (
+              <AskDialog
+                  title="El plan de tareas no cambió"
+                  message="El orden nuevo quedó en el cronograma por ítem, pero esta obra tiene un plan de tareas guardado con avance cargado, y las tareas con avance no se pueden quitar. Si querés este orden, ajustá los vínculos en la vista Tareas."
+                  confirmLabel="Ir a Tareas"
+                  onConfirm={() => setViewMode('tasks')}
+                  onClose={() => setAskRebuild(false)}
+              />
+          ) : (
+              <AskDialog
+                  title="¿Rearmar también el plan de tareas?"
+                  message="El orden nuevo quedó en el cronograma por ítem, pero esta obra ya tiene un plan de tareas guardado, que no cambia solo. Si lo rearmás con este orden se pierden los cambios hechos en Tareas (tareas desdobladas, esperas e hitos). Lo vas a poder revisar antes de guardarlo."
+                  confirmLabel="Rearmar tareas"
+                  onConfirm={() => { planState.rebuildFromBudget(); setViewMode('tasks'); }}
+                  onClose={() => setAskRebuild(false)}
+              />
+          )
+      )}
       {askBaseline === 'fix' && (
           <AskDialog
               title="Fijar una nueva línea base"

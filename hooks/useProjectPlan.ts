@@ -29,6 +29,8 @@ export interface UseProjectPlan {
   /** Aplica una edición; devuelve el mensaje de error si la operación no se pudo hacer. */
   apply: (op: (plan: ProjectPlan) => ProjectPlan) => string | null;
   save: () => Promise<boolean>;
+  /** Rearma el borrador 1:1 desde el presupuesto y su orden actual (pierde desdoblados, esperas e hitos). */
+  rebuildFromBudget: () => void;
   discard: () => void;
   reload: () => void;
 }
@@ -60,6 +62,9 @@ export function useProjectPlan(
   const latest = useRef({ sources, dependencies, itemIds });
   latest.current = { sources, dependencies, itemIds };
   const itemKey = useMemo(() => [...itemIds].sort().join('|'), [itemIds]);
+  // Cambia cuando cambian el orden, las fechas o las duraciones del cronograma por ítem
+  // (por ejemplo, al aplicar «Generar plan»).
+  const inputKey = useMemo(() => JSON.stringify([sources, dependencies]), [sources, dependencies]);
 
   useEffect(() => {
     if (!projectId) return;
@@ -100,18 +105,22 @@ export function useProjectPlan(
     return () => { cancelled = true; };
   }, [projectId, loadCount]);
 
-  // Cambios del presupuesto con el plan abierto: un plan automático sin tocar se
-  // vuelve a armar; uno guardado no se regenera, solo se limpian los ítems borrados.
+  // Cambios del presupuesto o del cronograma por ítem con el plan abierto: un plan
+  // automático sin tocar se vuelve a armar; uno guardado o editado no se regenera,
+  // solo se limpian los ítems borrados.
   const planRef = useRef(plan);
   planRef.current = plan;
   const savedRef = useRef(saved);
   savedRef.current = saved;
   const loadedKey = useRef<string | null>(null);
+  const loadedInputs = useRef<string | null>(null);
   useEffect(() => {
-    if (status !== 'ready') { loadedKey.current = null; return; }
-    if (loadedKey.current === null) { loadedKey.current = itemKey; return; }
-    if (loadedKey.current === itemKey) return;
+    if (status !== 'ready') { loadedKey.current = null; loadedInputs.current = null; return; }
+    if (loadedKey.current === null) { loadedKey.current = itemKey; loadedInputs.current = inputKey; return; }
+    const itemsChanged = loadedKey.current !== itemKey;
+    if (!itemsChanged && loadedInputs.current === inputKey) return;
     loadedKey.current = itemKey;
+    loadedInputs.current = inputKey;
     const current = planRef.current;
     if (!current) return;
     const { sources: src, dependencies: deps, itemIds: ids } = latest.current;
@@ -121,9 +130,10 @@ export function useProjectPlan(
       setSaved(regenerated);
       return;
     }
+    if (!itemsChanged) return;
     const { plan: reconciled, removedItems } = reconcileWithBudget(current, ids);
     if (removedItems > 0) setPlan(reconciled);
-  }, [itemKey, status]);
+  }, [itemKey, inputKey, status]);
 
   const dirty = !!plan && plan !== saved;
   const generated = !!plan && plan.revision === null;
@@ -171,6 +181,14 @@ export function useProjectPlan(
     }
   }, [projectId, plan]);
 
+  const rebuildFromBudget = useCallback(() => {
+    if (!plan) return;
+    const { sources: src, dependencies: deps } = latest.current;
+    setPlan({ ...planFromBudget(src, deps, newPlanId), revision: plan.revision });
+    setError(null);
+    setNotice(null);
+  }, [plan]);
+
   const discard = useCallback(() => {
     setPlan(saved);
     setError(null);
@@ -179,5 +197,5 @@ export function useProjectPlan(
 
   const reload = useCallback(() => setLoadCount(n => n + 1), []);
 
-  return { status, plan, generated, dirty, saving, error, conflict, notice, apply, save, discard, reload };
+  return { status, plan, generated, dirty, saving, error, conflict, notice, apply, save, rebuildFromBudget, discard, reload };
 }

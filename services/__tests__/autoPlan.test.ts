@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildAutoPlan, planNode } from '../autoPlan';
+import { buildAutoPlan, planNode, planOrderFor, isLoadBearing } from '../autoPlan';
 import { computeSchedule, topologicalOrder } from '../scheduleEngine';
 import { LinkType } from '../../types';
 
@@ -53,5 +53,48 @@ describe('autoPlan', () => {
     expect(start('rev') > end('agua')).toBe(true);
     expect(start('pint') > end('piso')).toBe(true);
     expect(start('inod') > end('piso')).toBe(true);
+  });
+});
+
+describe('autoPlan con mampostería portante', () => {
+  const casa = [
+    { id: 'exc', rubro: '03 MOVIMIENTO DE SUELOS', name: 'Excavación de zanjas' },
+    { id: 'viga', rubro: '04 FUNDACIONES', name: 'Viga de fundación de H.A.' },
+    { id: 'muro', rubro: '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS', name: 'Muro ladrillo cerámico 18' },
+    { id: 'losa', rubro: '05 ESTRUCTURAS RESISTENTES', name: 'Losa maciza de H.A.' },
+    { id: 'rev', rubro: '08 REVOQUES', name: 'Revoque grueso' },
+    { id: 'cub', rubro: '16 CUBIERTAS', name: 'Membrana líquida' },
+  ];
+  const has = (deps: ReturnType<typeof buildAutoPlan>, a: string, b: string) => deps.some(d => d.fromTaskId === a && d.toTaskId === b);
+
+  it('detecta el sistema portante', () => {
+    expect(isLoadBearing({ constructionSystem: 'Tradicional (Mampostería Portante)' })).toBe(true);
+    expect(isLoadBearing({ structureType: 'Muros Portantes Cerámicos' })).toBe(true);
+    expect(isLoadBearing({ constructionSystem: 'Tradicional (Estructura Independiente)' })).toBe(false);
+    expect(isLoadBearing({})).toBe(false);
+  });
+
+  it('levanta los muros antes de la losa y revoca después de la losa', () => {
+    const deps = buildAutoPlan(casa, id, { loadBearing: true });
+    expect(has(deps, 'viga', 'muro')).toBe(true);
+    expect(has(deps, 'muro', 'losa')).toBe(true);
+    expect(has(deps, 'losa', 'rev')).toBe(true);
+    expect(has(deps, 'viga', 'losa')).toBe(false);
+    expect(topologicalOrder(casa.map(i => i.id), deps).cyclic).toEqual([]);
+    const s = computeSchedule(casa.map(i => ({ id: i.id, quantity: 10, dailyYield: 5, crewSize: 1 })), deps, '2026-10-19', [1, 2, 3, 4, 5], []);
+    expect(s.get('losa')!.start > s.get('muro')!.end).toBe(true);
+    expect(s.get('rev')!.start > s.get('losa')!.end).toBe(true);
+  });
+
+  it('con estructura independiente la losa sigue antes que los muros', () => {
+    const deps = buildAutoPlan(casa, id);
+    expect(has(deps, 'losa', 'muro')).toBe(true);
+    expect(has(deps, 'muro', 'losa')).toBe(false);
+  });
+
+  it('la vista previa lista mampostería antes que estructura', () => {
+    const order = planOrderFor({ loadBearing: true });
+    expect(order.indexOf('06')).toBeLessThan(order.indexOf('05'));
+    expect(planOrderFor().indexOf('05')).toBeLessThan(planOrderFor().indexOf('06'));
   });
 });
