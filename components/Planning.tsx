@@ -600,14 +600,14 @@ export const Planning: React.FC = () => {
           <thead className={`bg-slate-100 text-slate-500 uppercase text-[10px] font-bold ${showGanttPanel ? '' : 'sticky top-0 z-10'}`}>
               <tr style={showGanttPanel ? { height: HEADER_HEIGHT, whiteSpace: 'nowrap' } : undefined}>
                   <th className="hidden md:table-cell p-3 border-r border-slate-200 w-12 text-center">ID</th>
-                  <th className="p-3 border-r border-slate-200 min-w-[200px]">Actividad</th>
+                  <th className={`p-3 border-r border-slate-200 ${showGanttPanel ? 'w-[220px] min-w-[150px] max-w-[220px]' : 'min-w-[200px]'}`}>Actividad</th>
+                  <th className="p-3 border-r border-slate-200 w-24 text-center bg-emerald-50/50">Avance %</th>
+                  <th className="p-3 border-r border-slate-200 w-24 text-center">Estado</th>
                   <th className="p-3 border-r border-slate-200 w-24 text-center bg-blue-50/50">Cómputo</th>
                   <th className="p-3 border-r border-slate-200 w-24 text-center bg-orange-50/50">Frentes (Cuadrillas)</th>
                   <th className="p-3 border-r border-slate-200 w-24 text-center">Rend. Base (u/día)</th>
                   <th className="p-3 border-r border-slate-200 w-24 text-center">Prod. Total</th>
                   <th className="p-3 border-r border-slate-200 w-24 text-center font-black text-slate-700">Duración (Días)</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center bg-emerald-50/50">Avance %</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center">Estado</th>
                   <th className="p-3 border-r border-slate-200 w-40 text-center">Precedencia</th>
                   <th className="p-3 border-r border-slate-200 w-28 text-center">Fecha Inicio</th>
                   <th className="p-3 border-r border-slate-200 w-28 text-center">Fecha Fin</th>
@@ -621,7 +621,7 @@ export const Planning: React.FC = () => {
                       return (
                           <tr key={item.id} style={rowStyle} className="bg-slate-100 font-bold text-slate-700">
                               <td className="hidden md:table-cell p-2 text-center text-slate-400"></td>
-                              <td className="p-2 truncate" colSpan={5}>
+                              <td className={`p-2 truncate ${showGanttPanel ? 'max-w-[220px]' : ''}`}>
                                   <button
                                       onClick={() => toggleSummary(item.id)}
                                       className="inline-flex items-center gap-2 hover:text-slate-900"
@@ -630,11 +630,12 @@ export const Planning: React.FC = () => {
                                       <ChevronRight size={14} className={`transition-transform ${collapsedSummaries.has(item.id) ? '' : 'rotate-90'}`} />
                                       <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: getCategoryColor(item.category) }} />
                                       {item.taskName}
-                                      <span className="text-[10px] font-medium text-slate-500">{item.progress}%</span>
                                   </button>
                               </td>
-                              <td className="p-2 text-center">{item.duration}</td>
+                              <td className="p-2 text-center text-[11px] text-slate-500">{item.progress}%</td>
                               <td className="p-2"></td>
+                              <td className="p-2" colSpan={4}></td>
+                              <td className="p-2 text-center">{item.duration}</td>
                               <td className="p-2"></td>
                               <td className="p-2 text-center">{toLocalDate(item.start).toLocaleDateString()}</td>
                               <td className="p-2 text-center">{toLocalDate(item.end).toLocaleDateString()}</td>
@@ -653,7 +654,7 @@ export const Planning: React.FC = () => {
                   return (
                   <tr key={item.id} style={rowStyle} className={`hover:bg-slate-50 transition-colors group ${item.isCritical ? 'bg-red-50/30' : ''}`}>
                       <td className="hidden md:table-cell p-2 text-center text-slate-400 font-mono">{item.index}</td>
-                      <td className="p-2 font-medium text-slate-700">
+                      <td className={`p-2 font-medium text-slate-700 ${showGanttPanel ? 'max-w-[220px]' : ''}`}>
                           <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
                                   {item.isCritical && <AlertCircle size={12} className="text-red-500 flex-shrink-0" />}
@@ -678,6 +679,65 @@ export const Planning: React.FC = () => {
                                   <PenTool size={14} />
                               </button>
                           </div>
+                      </td>
+
+                      {/* INPUT: Progress */}
+                      <td className="p-2 text-center bg-emerald-50/30">
+                          <div
+                            className={`flex items-center justify-center gap-1 ${showGanttPanel ? '' : 'flex-col'}`}
+                            title={medPercent != null ? `Según Planilla de Mediciones: ${medPercent}%` : undefined}
+                          >
+                              {useDb ? (
+                                  <button
+                                    onClick={() => setProgressItemId(item.id)}
+                                    className={`font-bold text-slate-700 rounded px-1.5 py-0.5 ${editMode ? 'border border-slate-300 hover:border-emerald-500' : 'hover:bg-slate-100'}`}
+                                    title={canEditProgress ? 'Registrar avance o ver el historial' : 'Ver historial de avance'}
+                                  >
+                                      {item.progress || 0}%
+                                  </button>
+                              ) : editMode ? (
+                                  <div className="flex items-center gap-1">
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        className="w-12 p-1 text-center border border-slate-300 rounded font-bold text-slate-700 focus:border-emerald-500 outline-none"
+                                        value={item.progress || 0}
+                                        onChange={(e) => {
+                                            const v = parseFloat(e.target.value);
+                                            if (Number.isFinite(v)) handleUpdate(item.id, 'progress', Math.min(100, Math.max(0, v)));
+                                        }}
+                                      />
+                                      <span className="text-[10px] text-slate-400">%</span>
+                                  </div>
+                              ) : (
+                                  <button
+                                    onClick={() => setEditMode(true)}
+                                    className="font-bold text-slate-700 rounded px-1.5 py-0.5 hover:bg-emerald-100"
+                                    title="Tocá para editar el avance"
+                                  >
+                                      {item.progress || 0}%
+                                  </button>
+                              )}
+                              {!showGanttPanel && medPercent != null && (
+                                  <div className="text-[9px] text-slate-400">(Med: {medPercent}%)</div>
+                              )}
+                          </div>
+                      </td>
+
+                      {/* CALC: Estado automático */}
+                      <td className="p-2 text-center">
+                          {(() => {
+                              const status = getItemStatus(item);
+                              return (
+                                  <span
+                                    className="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold text-white"
+                                    style={{ backgroundColor: STATUS_COLORS[status] }}
+                                  >
+                                      {STATUS_LABELS[status]}
+                                  </span>
+                              );
+                          })()}
                       </td>
 
                       {/* INPUT: Quantity */}
@@ -731,56 +791,6 @@ export const Planning: React.FC = () => {
                                   Sin rend.
                               </span>
                           )}
-                      </td>
-
-                      {/* INPUT: Progress */}
-                      <td className="p-2 text-center bg-emerald-50/30">
-                          <div
-                            className={`flex items-center justify-center gap-1 ${showGanttPanel ? '' : 'flex-col'}`}
-                            title={medPercent != null ? `Según Planilla de Mediciones: ${medPercent}%` : undefined}
-                          >
-                              {useDb ? (
-                                  <button
-                                    onClick={() => setProgressItemId(item.id)}
-                                    className={`font-bold text-slate-700 rounded px-1.5 py-0.5 ${editMode ? 'border border-slate-300 hover:border-emerald-500' : 'hover:bg-slate-100'}`}
-                                    title={canEditProgress ? 'Registrar avance o ver el historial' : 'Ver historial de avance'}
-                                  >
-                                      {item.progress || 0}%
-                                  </button>
-                              ) : editMode ? (
-                                  <div className="flex items-center gap-1">
-                                      <input
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        className="w-12 p-1 text-center border border-slate-300 rounded font-bold text-slate-700 focus:border-emerald-500 outline-none"
-                                        value={item.progress || 0}
-                                        onChange={(e) => handleUpdate(item.id, 'progress', Math.min(100, Math.max(0, parseFloat(e.target.value))))}
-                                      />
-                                      <span className="text-[10px] text-slate-400">%</span>
-                                  </div>
-                              ) : (
-                                  <span className="font-bold text-slate-700">{item.progress || 0}%</span>
-                              )}
-                              {!showGanttPanel && medPercent != null && (
-                                  <div className="text-[9px] text-slate-400">(Med: {medPercent}%)</div>
-                              )}
-                          </div>
-                      </td>
-
-                      {/* CALC: Estado automático */}
-                      <td className="p-2 text-center">
-                          {(() => {
-                              const status = getItemStatus(item);
-                              return (
-                                  <span
-                                    className="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold text-white"
-                                    style={{ backgroundColor: STATUS_COLORS[status] }}
-                                  >
-                                      {STATUS_LABELS[status]}
-                                  </span>
-                              );
-                          })()}
                       </td>
 
                       {/* INPUT: Predecessor */}

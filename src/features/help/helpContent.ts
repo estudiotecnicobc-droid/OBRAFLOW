@@ -800,6 +800,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-16-avance-visible',
+    date: '2026-12-16',
+    tag: 'corrección',
+    title: 'El avance vuelve a estar a mano en Planificación',
+    body: 'Con el Gantt abierto, la columna «Avance %» había quedado escondida a la derecha de la tabla. Ahora está al lado del nombre de la tarea, junto con el estado, y alcanza con tocar el porcentaje para editarlo.',
+    articleId: 'plan-de-trabajos',
+  },
+  {
     id: '2026-12-16-tareas-del-plan',
     date: '2026-12-16',
     tag: 'nuevo',

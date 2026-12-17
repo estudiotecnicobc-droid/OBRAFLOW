@@ -55,6 +55,8 @@ jobs:
         run: supabase/tests/admin/run.sh
       - name: Planificación (línea base, avance, certificados y capa de tareas)
         run: supabase/tests/planificacion/run.sh
+      - name: Funciones privilegiadas contra otra empresa (C-002)
+        run: supabase/tests/funciones/run.sh
 
   precios:
     name: Migraciones motor de precios
