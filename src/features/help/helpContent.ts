@@ -478,6 +478,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'p', text: 'Durante la obra, cargá el avance real para compararlo con lo planificado.' },
+      { type: 'p', text: 'Si en **Ajustes de la obra** el sistema constructivo es de mampostería portante, el plan levanta los muros antes de la losa y deja los revoques para después de la losa.' },
+      { type: 'p', text: 'La vista **Tareas** toma el orden que arma «Generar plan». Si ya guardaste un plan de tareas, al generar te pregunta si querés rearmarlo con el orden nuevo: se pierden las tareas desdobladas, las esperas y los hitos, y lo revisás antes de guardarlo. Si alguna tarea ya tiene avance cargado, el plan de tareas no se rearma y los vínculos se ajustan a mano en Tareas.' },
       { type: 'tip', text: 'Para ver más Gantt, tocá el botón de **pantalla completa** (arriba a la derecha; se sale con Esc). Los colores, las capas, el cursor de fecha, el plan base y exportar están en **Opciones** (el ícono de controles), que se abre solo cuando lo necesitás.' },
       { type: 'tip', text: 'Hasta el primer certificado, el Plan Base se actualiza solo al generar o guardar el plan. Después, si cambiás mucho el plan, podés guardar una línea base nueva con **Opciones → Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
       { type: 'tip', text: 'Para cambiarle el nombre al plan base elegido (por ejemplo, «Contrato»), tocá el lápiz al lado de **Plan base**. Cambia solo el nombre: las fechas y los costos no se tocan.' },
@@ -805,6 +807,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-17-tareas-con-plan-generado',
+    date: '2026-12-17',
+    tag: 'corrección',
+    title: 'La vista Tareas usa el plan generado, y los muros portantes van antes de la losa',
+    body: 'Después de tocar Generar plan de trabajos, la vista Tareas de Planificación muestra ese mismo orden y esas fechas; antes todas las tareas arrancaban el día de inicio. Si ya habías guardado un plan de tareas, ObraFlow te pregunta si querés rearmarlo con el orden nuevo. En obras de mampostería portante, el plan levanta los muros antes de la losa y hace los revoques después.',
+    articleId: 'plan-de-trabajos',
+  },
   {
     id: '2026-12-17-plan-base',
     date: '2026-12-17',

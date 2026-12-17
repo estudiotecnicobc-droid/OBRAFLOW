@@ -7,7 +7,8 @@
 // rubros que lo preceden. Las instalaciones se parten en dos etapas: la gruesa
 // (cañerías, cableado, conductos) antes de los revoques y la de terminación
 // (artefactos, griferías, tableros, equipos, pruebas) después de pisos y
-// revestimientos.
+// revestimientos. Con mampostería portante los muros van antes que la
+// estructura de H.A. (losa), y los revoques esperan a la losa.
 // ---------------------------------------------------------------------------
 import { LinkType, ProjectDependency } from '../types';
 
@@ -56,6 +57,22 @@ const PREDECESSORS: Record<string, Pred[]> = {
   '38': ['34', '35', ...INST.map(r => r + 'b')],
 };
 
+/** Cambios a la secuencia cuando los muros son portantes: muros → losa → revoques. */
+const LOAD_BEARING_PREDECESSORS: Record<string, Pred[]> = {
+  '06': ['04'],
+  '05': ['06'],
+  '08': ['05', '06', '07', ...INST_A],
+};
+
+export interface AutoPlanOptions {
+  /** Mampostería portante: los muros se levantan antes de la losa. */
+  loadBearing?: boolean;
+}
+
+/** Sistema constructivo o tipo de estructura de muros portantes. */
+export const isLoadBearing = (project: { constructionSystem?: string; structureType?: string }): boolean =>
+  /portante/i.test(project.constructionSystem ?? '') || /portante/i.test(project.structureType ?? '');
+
 /** Orden en que se listan los rubros en la vista previa. */
 export const PLAN_ORDER = [
   '01', '02', '03', '04', '05', '06', '07', '16', '19', ...INST_A, '08', '15', '13', '09', '10', '17', '18', '20',
@@ -79,7 +96,16 @@ export function planNode(item: AutoPlanItem): string {
   return num;
 }
 
-export function buildAutoPlan(items: AutoPlanItem[], newId: () => string): ProjectDependency[] {
+/** Orden de la vista previa según el sistema constructivo. */
+export function planOrderFor(options: AutoPlanOptions = {}): string[] {
+  if (!options.loadBearing) return PLAN_ORDER;
+  const order = PLAN_ORDER.filter(n => n !== '05');
+  order.splice(order.indexOf('06') + 1, 0, '05');
+  return order;
+}
+
+export function buildAutoPlan(items: AutoPlanItem[], newId: () => string, options: AutoPlanOptions = {}): ProjectDependency[] {
+  const predecessors = options.loadBearing ? { ...PREDECESSORS, ...LOAD_BEARING_PREDECESSORS } : PREDECESSORS;
   const groups = new Map<string, AutoPlanItem[]>();
   for (const it of items) {
     const n = planNode(it);
@@ -104,13 +130,13 @@ export function buildAutoPlan(items: AutoPlanItem[], newId: () => string): Proje
     if (groups.has(node)) return [[node, type, lag]];
     if (seen.has(node)) return [];
     seen.add(node);
-    return (PREDECESSORS[node] ?? []).flatMap(p => resolve(p, seen));
+    return (predecessors[node] ?? []).flatMap(p => resolve(p, seen));
   };
 
   groups.forEach((list, node) => {
     const first = list[0];
     const done = new Set<string>();
-    for (const pred of PREDECESSORS[node] ?? []) {
+    for (const pred of predecessors[node] ?? []) {
       for (const [p, type, lag] of resolve(pred, new Set([node]))) {
         if (p === node || done.has(p)) continue;
         done.add(p);
