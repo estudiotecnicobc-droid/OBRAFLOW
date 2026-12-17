@@ -817,6 +817,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     articleId: 'avance-y-certificados',
   },
   {
+    id: '2026-12-17-totales-y-formatos',
+    date: '2026-12-17',
+    tag: 'corrección',
+    title: 'Cada total con su nombre, y números con coma en el cómputo y los reportes',
+    body: 'El presupuesto muestra «Costo directo», el Inicio «Total con indirectos» y el reporte ejecutivo detalla costo directo, costos indirectos y total con indirectos, en el resumen y en la planilla. En el cómputo por dimensiones las cantidades de compra van con coma, los ladrillos se compran por unidad entera y el hormigón en múltiplos de 0,5 m³. En las fichas del reporte, la mano de obra se expresa en jornales. Las búsquedas de tareas y materiales encuentran sin importar los acentos, y «Iniciar cómputo» lleva directo al cómputo.',
+  },
+  {
     id: '2026-12-17-tareas-con-plan-generado',
     date: '2026-12-17',
     tag: 'corrección',
