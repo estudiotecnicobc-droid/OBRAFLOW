@@ -447,14 +447,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: 'Aprobar el presupuesto y pasar a obra',
     summary: 'Qué pasa cuando el cliente aprueba.',
     tab: 'dashboard',
-    keywords: ['aprobar', 'pasar a obra', 'línea base', 'candado'],
+    keywords: ['aprobar', 'pasar a obra', 'línea base', 'plan base', 'candado'],
     blocks: [
       { type: 'p', text: 'Cuando el presupuesto está aprobado, tocá **Aprobar y pasar a obra**: está en el Inicio de la obra y también aparece si entrás a una opción con candado. Al confirmar:' },
       {
         type: 'ol',
         items: [
           'La obra pasa al estado **En obra**.',
-          'Se guarda la **línea base**: una foto fija de las fechas y los costos de cada tarea. No cambia aunque después modifiques el presupuesto o el cronograma, y contra ella se compara el avance y se certifica.',
+          'Se guarda el **Plan Base**: la línea base contra la que se compara el avance y se certifica, con las fechas y los costos de cada tarea. Hasta que emitas el primer certificado se actualiza solo cada vez que generás o guardás el plan de trabajos; después queda fijo aunque cambies el presupuesto o el cronograma.',
           'Se habilita el módulo **Obra**: planificación, avance y control.',
         ],
       },
@@ -479,7 +479,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       },
       { type: 'p', text: 'Durante la obra, cargá el avance real para compararlo con lo planificado.' },
       { type: 'tip', text: 'Para ver más Gantt, tocá el botón de **pantalla completa** (arriba a la derecha; se sale con Esc). Los colores, las capas, el cursor de fecha, el plan base y exportar están en **Opciones** (el ícono de controles), que se abre solo cuando lo necesitás.' },
-      { type: 'tip', text: 'Si cambiás mucho el plan, podés guardar una línea base nueva con **Opciones → Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
+      { type: 'tip', text: 'Hasta el primer certificado, el Plan Base se actualiza solo al generar o guardar el plan. Después, si cambiás mucho el plan, podés guardar una línea base nueva con **Opciones → Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
+      { type: 'tip', text: 'Para cambiarle el nombre al plan base elegido (por ejemplo, «Contrato»), tocá el lápiz al lado de **Plan base**. Cambia solo el nombre: las fechas y los costos no se tocan.' },
     ],
   },
   {
@@ -804,6 +805,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-17-plan-base',
+    date: '2026-12-17',
+    tag: 'mejora',
+    title: 'Plan Base: se arma con tu plan y le podés cambiar el nombre',
+    body: 'Al aprobar el presupuesto se guarda el Plan Base. Hasta que emitas el primer certificado se actualiza solo cada vez que generás o guardás el plan de trabajos, así el avance se compara con el plan que armaste y no con el cronograma previo. Le podés cambiar el nombre con el lápiz al lado de Plan base. Fijar una línea base, aprobar y anular certificados ahora piden los datos en una ventana de ObraFlow en lugar de la del navegador.',
+    articleId: 'pasar-a-obra',
+  },
   {
     id: '2026-12-17-montos-formato',
     date: '2026-12-17',

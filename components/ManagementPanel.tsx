@@ -11,6 +11,7 @@ import { useFixBaseline } from '../hooks/useFixBaseline';
 import { useObraCurve } from '../hooks/useObraCurve';
 import { Certificate, planningHistoryService } from '../services/planningHistoryService';
 import { CertificateIssueDialog } from './planning/CertificateIssueDialog';
+import { AskDialog } from './AskDialog';
 import { ObraStatusSummary } from './control/ObraStatusSummary';
 import { ProgressEntryList } from './control/ProgressEntryList';
 import { UndatedProgressNotice } from './control/UndatedProgressNotice';
@@ -112,17 +113,14 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
     }
   };
 
-  const handleApprove = async (cert: Certificate) => {
-    if (!confirm(`¿Aprobar el certificado N° ${cert.number}?`)) return;
-    try { await planningHistoryService.approveCertificate(cert.id); notifyPlanningHistoryChanged(project.id); }
-    catch (e) { alert(e instanceof Error ? e.message : String(e)); }
-  };
-
-  const handleVoid = async (cert: Certificate) => {
-    const reason = prompt(`Motivo para anular el certificado N° ${cert.number}:`);
-    if (!reason || !reason.trim()) return;
-    try { await planningHistoryService.voidCertificate(cert.id, reason.trim()); notifyPlanningHistoryChanged(project.id); }
-    catch (e) { alert(e instanceof Error ? e.message : String(e)); }
+  const [certAction, setCertAction] = useState<null | { kind: 'approve' | 'void'; cert: Certificate }>(null);
+  const handleApprove = (cert: Certificate) => setCertAction({ kind: 'approve', cert });
+  const handleVoid = (cert: Certificate) => setCertAction({ kind: 'void', cert });
+  const confirmCertAction = async (reason: string) => {
+    if (!certAction) return;
+    if (certAction.kind === 'approve') await planningHistoryService.approveCertificate(certAction.cert.id);
+    else await planningHistoryService.voidCertificate(certAction.cert.id, reason);
+    notifyPlanningHistoryChanged(project.id);
   };
 
   const handleFixBaseline = async () => {
@@ -910,6 +908,19 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
       )}
 
       {/* --- CERTIFICATE PREVIEW MODAL --- */}
+      {certAction && (
+        <AskDialog
+          title={certAction.kind === 'approve' ? `Aprobar el certificado N° ${certAction.cert.number}` : `Anular el certificado N° ${certAction.cert.number}`}
+          message={certAction.kind === 'approve'
+            ? 'Queda aprobado y ya no se puede cambiar; solo se puede anular.'
+            : 'El certificado queda anulado y su importe deja de contar como certificado anterior. No se borra: queda en la lista con el motivo.'}
+          inputLabel={certAction.kind === 'void' ? 'Motivo de la anulación' : undefined}
+          confirmLabel={certAction.kind === 'approve' ? 'Aprobar' : 'Anular certificado'}
+          danger={certAction.kind === 'void'}
+          onConfirm={confirmCertAction}
+          onClose={() => setCertAction(null)}
+        />
+      )}
       {previewCert !== null && (
           <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex flex-col animate-in fade-in duration-200">
              {/* Toolbar */}

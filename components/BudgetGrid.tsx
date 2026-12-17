@@ -2,6 +2,7 @@ import React, { useMemo, useState, Fragment, useRef } from 'react';
 import { useERP } from '../context/ERPContext';
 import { calculateUnitPrice } from '../services/calculationService';
 import { MeasurementDrawer } from './MeasurementDrawer';
+import { AskDialog } from './AskDialog';
 import { QuantitySourceBadge } from './QuantitySourceBadge';
 import { getQuantitySource } from '../utils/quantitySource';
 import { officialRubro } from '../src/features/budgets/rubroMap';
@@ -227,12 +228,8 @@ export const BudgetGrid: React.FC = () => {
   });
 
   // --- Snapshot Logic ---
-  const handleSnapshot = () => {
-      const name = prompt("Nombre para la línea base (Snapshot):", `Linea Base ${snapshots.length + 1}`);
-      if (name) {
-          createSnapshot(name, totalProjectCost);
-      }
-  };
+  const [askSnapshot, setAskSnapshot] = useState(false);
+  const handleSnapshot = () => setAskSnapshot(true);
 
   const lastSnapshot = snapshots.length > 0 ? snapshots[0] : null;
   const deviation = lastSnapshot ? totalProjectCost - lastSnapshot.totalCost : 0;
@@ -391,6 +388,17 @@ export const BudgetGrid: React.FC = () => {
   return (
     <div className="space-y-6">
       {measuringItemId && <MeasurementDrawer budgetItemId={measuringItemId} onClose={() => setMeasuringItemId(null)} />}
+      {askSnapshot && (
+        <AskDialog
+          title="Fijar una línea base"
+          message="Se guarda una foto de los costos de hoy para comparar después."
+          inputLabel="Nombre"
+          defaultValue={`Línea base ${snapshots.length + 1}`}
+          confirmLabel="Fijar"
+          onConfirm={name => createSnapshot(name, totalProjectCost)}
+          onClose={() => setAskSnapshot(false)}
+        />
+      )}
       
       {/* CSS Injection for PDF Print */}
       <style>{`

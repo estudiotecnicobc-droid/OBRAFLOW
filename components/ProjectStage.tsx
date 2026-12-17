@@ -6,6 +6,7 @@ import { useProjectSchedule } from '../hooks/useProjectSchedule';
 import { ProjectStatus } from '../types';
 import { useFixBaseline } from '../hooks/useFixBaseline';
 import { PlanningHistoryUnavailable } from '../services/planningHistoryService';
+import { PLAN_BASE_NAME } from '../services/planBase';
 
 export type ProjectStage = 'budget' | 'works';
 
@@ -20,8 +21,7 @@ export const PassToWorksDialog: React.FC<{ onClose: () => void; onDone?: () => v
   const [error, setError] = useState<string | null>(null);
 
   const confirm = async () => {
-    const today = new Date().toLocaleDateString('es-AR');
-    const name = `Línea base al pasar a obra (${today})`;
+    const name = PLAN_BASE_NAME;
     setSaving(true);
     setError(null);
     try {
@@ -51,7 +51,7 @@ export const PassToWorksDialog: React.FC<{ onClose: () => void; onDone?: () => v
         <p className="text-sm text-slate-600">Al confirmar, <strong>{project.name}</strong>:</p>
         <ol className="text-sm text-slate-700 space-y-2 list-decimal pl-5">
           <li>Pasa al estado <strong>En obra</strong>.</li>
-          <li>Se fija la <strong>línea base</strong> del cronograma con el presupuesto actual.</li>
+          <li>Se fija el <strong>Plan Base</strong> con el presupuesto actual. Hasta el primer certificado se actualiza solo cada vez que guardás el plan de trabajos.</li>
           <li>Se habilita el módulo <strong>Obra</strong>: planificación, avance y control.</li>
         </ol>
         {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
