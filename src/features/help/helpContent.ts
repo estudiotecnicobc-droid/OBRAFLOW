@@ -808,7 +808,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-12-17',
     tag: 'mejora',
     title: 'Avance y control, más claro',
-    body: 'Planificación queda para armar el plan, y lo que se va haciendo se carga en Avance y control → Cargar avance, con fecha. La pantalla abre con una frase que dice si la obra va al día, atrasada o adelantada, cuánto debería estar hecho y cuánto está hecho, y una curva en % de obra. El Gantt de seguimiento y los certificados tienen su pestaña, y los términos técnicos quedan en Detalle técnico.',
+    body: 'Planificación queda para armar el plan, y lo que se va haciendo se carga en Avance y control → Cargar avance, con fecha. La pantalla abre con una frase que dice si la obra va al día, atrasada o adelantada, cuánto debería estar hecho y cuánto está hecho, y una curva en % de obra. El Gantt de seguimiento y los certificados tienen su pestaña, y los términos técnicos quedan en Detalle técnico. La curva de Inicio ahora dibuja la línea de lo hecho con el mismo avance.',
     articleId: 'avance-y-certificados',
   },
   {

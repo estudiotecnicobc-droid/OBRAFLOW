@@ -1123,7 +1123,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
         />
       )}
 
-      {project.items.length > 0 && activeView === 'stats' && <ProjectDashboardHeader />}
+      {project.items.length > 0 && activeView === 'stats' && <ProjectDashboardHeader onNavigate={onNavigate} />}
       {project.items.length > 0 && <NextStepsCard onNavigate={onNavigate} />}
 
       {activeView === 'stats' ? (
