@@ -147,3 +147,49 @@ describe('Reportes · explosión de insumos con los APU de la obra', () => {
     expect(cemento.purchaseQuantity).toBe(1);
   });
 });
+
+describe('Reportes · QA obra 6 (vereda y muro)', () => {
+  const src6: ReportSource = {
+    ...src,
+    items: [{ id: 'v', taskId: 'ver', quantity: 10 } as any],
+    tasks: [task('ver', '35 OBRAS EXTERIORES', 8)],
+    yieldsIndex: {
+      ver: [
+        { taskId: 'ver', materialId: 'cp', quantity: 72.9 },
+        { taskId: 'ver', materialId: 'cal', quantity: 4.9 },
+        { taskId: 'ver', materialId: 'tasa', quantity: 0.1 },
+        { taskId: 'ver', materialId: 'placa', quantity: 0.043 },
+      ],
+    },
+    materialsMap: {
+      cp: { id: 'cp', organizationId: 'o', name: 'Cemento Portland', unit: 'kg', cost: 329 },
+      cal: { id: 'cal', organizationId: 'o', name: 'Cal hidratada', unit: 'kg', cost: 316 },
+      tasa: { id: 'tasa', organizationId: 'o', name: 'Aviso de obra y tasas municipales de vereda', unit: 'gl', cost: 150000 },
+      placa: { id: 'placa', organizationId: 'o', name: 'Alquiler de placa vibrante (por día)', unit: 'un', cost: 55000 },
+    },
+  };
+
+  it('cemento y cal se compran en bolsas cuando el material no tiene unidad comercial', () => {
+    const by = Object.fromEntries(buildPurchaseList(src6).map(l => [l.id, l]));
+    expect(by.cp).toMatchObject({ purchaseQty: 15, purchaseUnit: 'bolsa de 50 kg', purchaseCost: 15 * 50 * 329 });
+    expect(by.cal).toMatchObject({ purchaseQty: 2, purchaseUnit: 'bolsa de 25 kg' });
+  });
+
+  it('alquileres y tasas van en su grupo; las tasas no se le piden al proveedor', () => {
+    const by = Object.fromEntries(buildPurchaseList(src6).map(l => [l.id, l]));
+    expect(by.placa.category).toBe('Alquileres y servicios');
+    expect(by.tasa.category).toBe('Trámites y tasas');
+    const pedido = buildQuoteSections(src6, { by: 'material', separate: true }).flatMap(s => s.lines.map(l => l.id));
+    expect(pedido).not.toContain('tasa');
+    expect(pedido).toContain('placa');
+    expect(quoteGroupOptions(src6, 'material').map(o => o.key)).not.toContain('Trámites y tasas');
+  });
+
+  it('la explosión trae la cantidad de compra de todos los materiales', () => {
+    const r = buildResourceExplosion(src6);
+    const by = Object.fromEntries(r.materials.map(m => [m.resourceId, m]));
+    expect(by.cp.purchaseQuantity).toBe(15);
+    expect(by.cp.commercialUnit).toBe('bolsa de 50 kg');
+    expect(by.tasa.purchaseQuantity).toBe(1);
+  });
+});

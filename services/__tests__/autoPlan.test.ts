@@ -240,3 +240,26 @@ describe('autoPlan · solapes y frentes (QA obra 5)', () => {
     ]);
   });
 });
+
+describe('autoPlan · obras exteriores sin edificio (QA obra 6)', () => {
+  let n = 0;
+  const id = () => `x${n++}`;
+  const items = [
+    { id: 'dem', rubro: '01 DEMOLICIONES', name: 'Demolición de vereda existente' },
+    { id: 'rep', rubro: '02 TRABAJOS PRELIMINARES', name: 'Replanteo y nivelación' },
+    { id: 'col', rubro: '05 ESTRUCTURAS RESISTENTES', name: 'Columnas de H°A°' },
+    { id: 'mur', rubro: '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS', name: 'Muro de ladrillo cerámico hueco' },
+    { id: 'ver', rubro: '35 OBRAS EXTERIORES', name: 'Vereda de hormigón con baldosa' },
+  ];
+
+  it('la vereda arranca después de la demolición y los preliminares, sin esperar al muro', () => {
+    const into = buildAutoPlan(items, id).filter(d => d.toTaskId === 'ver').map(d => d.fromTaskId).sort();
+    expect(into).toEqual(['dem', 'rep']);
+  });
+
+  it('en una casa (con pisos) las obras exteriores siguen esperando a la estructura y los muros', () => {
+    const casa = [...items, { id: 'pis', rubro: '11 PISOS', name: 'Porcelanato' }];
+    const into = buildAutoPlan(casa, id).filter(d => d.toTaskId === 'ver').map(d => d.fromTaskId).sort();
+    expect(into).toEqual(['col', 'mur']);
+  });
+});

@@ -183,6 +183,9 @@ export function buildAutoPlan(items: AutoPlanItem[], newId: () => string, option
     if (!groups.has(n)) groups.set(n, []);
     groups.get(n)!.push(it);
   }
+  // Sin edificio (ni cubierta, contrapisos, carpetas, pisos, cielorrasos ni revestimientos), las
+  // obras exteriores son un frente aparte: una vereda no espera al muro de la misma obra (QA obra 6).
+  if (!['09', '10', '11', '13', '14', '16'].some(n => groups.has(n))) predecessors['35'] = ['01', '02'];
 
   const deps: ProjectDependency[] = [];
   const link = (from: string, to: string, type: LinkType = LinkType.FS, lag = 0) =>

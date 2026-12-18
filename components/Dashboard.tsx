@@ -18,7 +18,8 @@ import { NextStepsCard } from './ProjectStage';
 import { ProjectDashboardHeader } from './ProjectDashboardHeader';
 import { ProjectWizard } from './ProjectWizard';
 import { takeReportIntent } from '../src/features/reports/reportIntents';
-import { useBudgetKStore } from '../store/useBudgetKStore';
+import { useBudgetKStore, computeBudgetKSummary, DEFAULT_BUSINESS_CONFIG } from '../store/useBudgetKStore';
+import { planningHistoryService, type Certificate } from '../services/planningHistoryService';
 
 const COLORS = ['#0ea5e9', '#22c55e', '#9333ea', '#eab308', '#f97316', '#ef4444'];
 
@@ -202,7 +203,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
   // --- Print Preview State ---
   const [showPreview, setShowPreview] = useState(false);
   // Abierto desde Reportes → Reporte ejecutivo
-  useEffect(() => { if (takeReportIntent('executive')) setShowPreview(true); }, []);
+  // Abierto desde Reportes: al cerrarlo vuelve a Reportes (QA obra 6: quedaba en Inicio).
+  const [fromReports, setFromReports] = useState(false);
+  useEffect(() => { if (takeReportIntent('executive')) { setShowPreview(true); setFromReports(true); } }, []);
+  const closePreview = () => {
+    setShowPreview(false);
+    if (fromReports) { setFromReports(false); onNavigate?.('reports'); }
+  };
   const [printScale, setPrintScale] = useState(1);
   const [companyLogo, setCompanyLogo] = useState<string | null>(null);
   const [selectedSections, setSelectedSections] = useState({
@@ -223,6 +230,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
       if (cfg) return cfg.ggdPct + cfg.ggiPct;
       return ((project.pricing?.generalExpensesPercent ?? 15) + (project.pricing?.financialExpensesPercent ?? 3)) / 100;
   }, [project.businessConfig, storedBusinessConfig, project.pricing]);
+  // Porcentaje de indirectos tal como se muestra: el mismo dato con que se calcula el monto (QA obra 6).
+  const indirectPctLabel = (indirectPct * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 });
+
+  // Certificados de la obra, para el reporte ejecutivo (si la base no tiene la tabla, no se muestran).
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
+  useEffect(() => {
+      let alive = true;
+      planningHistoryService.listCertificates(project.id).then(c => { if (alive) setCertificates(c); }).catch(() => { if (alive) setCertificates([]); });
+      return () => { alive = false; };
+  }, [project.id]);
 
   const stats = useMemo(() => {
     let totalCost = 0;
@@ -559,15 +576,47 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
         qty: item.quantity,
         unit: task.unit || '-',
         unitPrice: analysis.totalUnitCost,
-        total: analysis.totalUnitCost * item.quantity,
+        // Igual que el presupuesto: P.U. por cantidad a 4 decimales, al centavo.
+        total: Math.round(analysis.totalUnitCost * (Math.round(item.quantity * 1e4) / 1e4) * 100) / 100,
       });
     });
-    return Object.entries(grouped).map(([rubro, items]) => ({
-      rubro,
-      items,
-      subtotal: items.reduce((s, i) => s + i.total, 0),
-    }));
+    // Por número de rubro, no en el orden en que se cargaron (QA obra 6).
+    return Object.entries(grouped)
+      .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
+      .map(([rubro, items]) => ({
+        rubro,
+        items,
+        subtotal: items.reduce((s, i) => s + i.total, 0),
+      }));
   }, [project, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap]);
+
+  // Precio de venta con el coeficiente K del Cuadro Empresario: cada ítem al centavo, como el
+  // presupuesto y el contrato del certificado.
+  const sale = useMemo(() => {
+    const cfg = project.businessConfig ?? storedBusinessConfig ?? DEFAULT_BUSINESS_CONFIG;
+    const cd = budgetReport.reduce((s, g) => s + g.subtotal, 0);
+    const k = computeBudgetKSummary(cd, cfg).kFactor;
+    const total = budgetReport.reduce((s, g) => s + g.items.reduce((a, i) => a + Math.round(i.total * k * 100) / 100, 0), 0);
+    return { k, total: Math.round(total * 100) / 100 };
+  }, [budgetReport, project.businessConfig, storedBusinessConfig]);
+
+  // Estado de la obra para el reporte: avance ponderado por costo y certificados vigentes.
+  const obraStatus = useMemo(() => {
+    const earned = project.items.reduce((acc, item) => {
+      const task = tasks.find(t => t.id === item.taskId);
+      if (!task) return acc;
+      const a = calculateUnitPrice(task, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap, 9, taskLaborYieldsIndex);
+      return acc + a.totalUnitCost * item.quantity * (item.progress || 0) / 100;
+    }, 0);
+    const physical = stats.totalCost > 0 ? Math.min(1, earned / stats.totalCost) : 0;
+    const vigentes = certificates.filter(c => c.status !== 'voided');
+    const last = vigentes[vigentes.length - 1];
+    const label = project.status === 'completed' ? 'Finalizada'
+      : project.status === 'suspended' ? 'Suspendida'
+      : project.status === 'active' ? (physical >= 0.9995 ? 'Terminada (falta darla por finalizada)' : 'En obra')
+      : 'En presupuesto';
+    return { physical, label, certificates: vigentes.length, certified: last?.cumulativeAmount ?? 0, contract: last?.contractTotal ?? 0, lastEnd: last?.periodEnd };
+  }, [project.items, project.status, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap, taskLaborYieldsIndex, stats.totalCost, certificates]);
 
   // Pie de familias: solo costos directos (COSTO INDIRECTO se muestra en tarjeta KPI aparte).
   // Así la suma del pie = totalCost (costo directo total), sin inflación por indirectos.
@@ -795,7 +844,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                   <td style={{ padding: '5px 8px', textAlign: 'right', color: '#64748b' }}>100 %</td>
                 </tr>
                 <tr style={{ background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '5px 8px', color: '#475569' }}>Costos indirectos ({project.pricing?.generalExpensesPercent ?? 15} %)</td>
+                  <td style={{ padding: '5px 8px', color: '#475569' }}>Costos indirectos ({indirectPctLabel} %)</td>
                   <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#475569' }}>${stats.indirectCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   <td style={{ padding: '5px 8px', textAlign: 'right', color: '#94a3b8' }}>—</td>
                 </tr>
@@ -804,6 +853,33 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                   <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px' }}>${stats.totalCostWithIndirects.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   <td style={{ padding: '6px 8px' }}></td>
                 </tr>
+                <tr style={{ background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '5px 8px', color: '#475569' }}>Precio de venta (K {sale.k.toLocaleString('es-AR', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}, con beneficio e impuestos)</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${sale.total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', color: '#94a3b8' }}>—</td>
+                </tr>
+              </tbody>
+            </table>
+            {/* Estado de la obra: un ejecutivo de una obra terminada tiene que decirlo (QA obra 6). */}
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px', margin: '10px 0 4px' }}>
+              <tbody>
+                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '5px 8px', fontWeight: 700 }}>Estado de la obra</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', fontWeight: 700 }}>{obraStatus.label}</td>
+                </tr>
+                <tr style={{ background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '5px 8px' }}>Avance físico (ponderado por costo)</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>{Math.round(obraStatus.physical * 100)} %</td>
+                </tr>
+                {obraStatus.certificates > 0 && (
+                  <tr style={{ background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '5px 8px' }}>Certificado acumulado ({obraStatus.certificates} {obraStatus.certificates === 1 ? 'certificado' : 'certificados'}{obraStatus.lastEnd ? `, al ${obraStatus.lastEnd.split('-').reverse().join('/')}` : ''})</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>
+                      ${obraStatus.certified.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {obraStatus.contract > 0 && <span style={{ color: '#64748b', fontWeight: 400 }}> de ${obraStatus.contract.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -831,10 +907,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                 {rubroChartData.length > 0 && (
                   <div style={{ flex: '1 1 0', minWidth: 0 }}>
                     <p style={{ fontSize: '9px', fontWeight: 700, textAlign: 'center', color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Costo por Rubro</p>
-                    <BarChart width={340} height={170} data={rubroChartData} layout="vertical" margin={{ left: 8, right: 8 }}>
+                    {/* Una línea por rubro: con muchos rubros los nombres se encimaban (QA obra 6). */}
+                    <BarChart width={340} height={Math.max(170, rubroChartData.length * 20 + 30)} data={rubroChartData} layout="vertical" margin={{ left: 8, right: 8 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} />
                       <XAxis type="number" fontSize={8} tickFormatter={v => `$${Math.round(v/1000)}k`} />
-                      <YAxis type="category" dataKey="name" fontSize={8} width={100} />
+                      <YAxis type="category" dataKey="name" fontSize={8} width={110} interval={0}
+                        tickFormatter={(v: string) => (v.length > 24 ? `${v.slice(0, 23)}…` : v)} />
                       <Tooltip formatter={(v: number) => `$${v.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />
                       <Bar dataKey="value" fill="#0ea5e9" isAnimationActive={false} radius={[0, 3, 3, 0]} />
                     </BarChart>
@@ -889,12 +967,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                     <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   </tr>
                   <tr style={{ background: '#fff', color: '#475569' }}>
-                    <td colSpan={4} style={{ padding: '4px 8px', textTransform: 'uppercase', fontSize: '9px' }}>Costos indirectos ({project.pricing?.generalExpensesPercent ?? 15} %)</td>
+                    <td colSpan={4} style={{ padding: '4px 8px', textTransform: 'uppercase', fontSize: '9px' }}>Costos indirectos ({indirectPctLabel} %)</td>
                     <td style={{ padding: '4px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.indirectCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   </tr>
                   <tr style={{ background: '#1e293b', color: 'white', fontWeight: 900 }}>
                     <td colSpan={4} style={{ padding: '6px 8px', textTransform: 'uppercase', fontSize: '11px' }}>TOTAL CON INDIRECTOS</td>
                     <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '13px' }}>${stats.totalCostWithIndirects.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
+                  </tr>
+                  <tr style={{ background: '#fff', color: '#1e293b', fontWeight: 700 }}>
+                    <td colSpan={4} style={{ padding: '5px 8px', textTransform: 'uppercase', fontSize: '10px' }}>Precio de venta (K {sale.k.toLocaleString('es-AR', { minimumFractionDigits: 4, maximumFractionDigits: 4 })})</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${sale.total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1567,7 +1649,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
               >
                 <Printer size={16} /> Imprimir / PDF
               </button>
-              <button onClick={() => setShowPreview(false)} className="p-2 hover:bg-slate-100 rounded-lg text-slate-500"><X size={20}/></button>
+              <button onClick={closePreview} aria-label="Cerrar vista previa" className="p-2 hover:bg-slate-100 rounded-lg text-slate-500"><X size={20}/></button>
             </div>
           </div>
 
