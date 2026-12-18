@@ -458,7 +458,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         type: 'ol',
         items: [
           'La obra pasa al estado **En obra**.',
-          'Se guarda el **Plan Base**: la línea base contra la que se compara el avance y se certifica, con las fechas y los costos de cada tarea. Hasta que emitas el primer certificado se actualiza solo cada vez que generás o guardás el plan de trabajos; después queda fijo aunque cambies el presupuesto o el cronograma.',
+          'Se guarda el **Plan Base**: la línea base contra la que se compara el avance y se certifica, con las fechas y los costos de cada tarea. Hasta que emitas el primer certificado o cargues el primer avance se actualiza solo cada vez que generás o guardás el plan de trabajos; después queda fijo aunque cambies el presupuesto o el cronograma.',
           'Se habilita el módulo **Obra**: planificación, avance y control.',
         ],
       },
@@ -492,7 +492,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { type: 'p', text: 'La vista **Tareas** toma el orden que arma «Generar plan». Si ya guardaste un plan de tareas, al generar te pregunta si querés rearmarlo con el orden nuevo: se pierden las tareas desdobladas, las esperas y los hitos, y lo revisás antes de guardarlo. Si alguna tarea ya tiene avance cargado, el plan de tareas no se rearma y los vínculos se ajustan a mano en Tareas.' },
       { type: 'tip', text: 'Para repartir el ancho entre la tabla y el Gantt, arrastrá el **divisor** del medio. Sus flechas llevan el divisor a un extremo: con ‹ ves más Gantt y con › ves la tabla entera. Doble clic lo vuelve al ancho inicial. Para recorrer el Gantt, arrastralo con el mouse.' },
       { type: 'tip', text: 'Para ver más Gantt, tocá el botón de **pantalla completa** (arriba a la derecha; se sale con Esc). Los colores, las capas, el cursor de fecha, el plan base y exportar están en **Opciones** (el ícono de controles), que se abre solo cuando lo necesitás.' },
-      { type: 'tip', text: 'Hasta el primer certificado, el Plan Base se actualiza solo al generar o guardar el plan. Después, si cambiás mucho el plan, podés guardar una línea base nueva con **Opciones → Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
+      { type: 'tip', text: 'Hasta el primer certificado o el primer avance cargado, el Plan Base se actualiza solo al generar o guardar el plan. Después, si cambiás mucho el plan, podés guardar una línea base nueva con **Opciones → Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
       { type: 'tip', text: 'Para cambiarle el nombre al plan base elegido (por ejemplo, «Contrato»), tocá el lápiz al lado de **Plan base**. Cambia solo el nombre: las fechas y los costos no se tocan.' },
     ],
   },
@@ -517,6 +517,29 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'tip', text: 'Arriba se ven tres totales: lo que está en el plan, lo que queda sin tiempo y lo pendiente de planificar. Al fijar la línea base tiene que estar todo planificado o fuera del plan.' },
+    ],
+  },
+  {
+    id: 'reprogramar-plan',
+    section: 'obra',
+    title: 'Reprogramar el plan cuando la obra cambia',
+    summary: 'Actualizar el plan con el avance real y correr tareas, sin perder la línea base.',
+    tab: 'planning',
+    keywords: ['reprogramar', 'atraso', 'demora', 'lluvia', 'correr', 'mover', 'fecha', 'no antes de', 'actualizar', 'gantt', 'fin de obra', 'deshacer'],
+    blocks: [
+      { type: 'p', text: 'En la obra el plan cambia: llueve, un material no llega, una tarea termina antes. En **Planificación → Tareas** el plan vigente se ajusta a lo que pasa, y el **Plan Base** queda como estaba, para comparar contra lo prometido.' },
+      {
+        type: 'ol',
+        items: [
+          'Con avance cargado, si el plan no coincide con lo que pasó en obra aparece un aviso con el **fin previsto**. Tocá **Actualizar el plan con lo real**: las tareas terminadas toman sus fechas reales, las que están en curso terminan según lo que les falta y las que debían haber empezado y no tienen avance arrancan hoy. Lo que depende de ellas se corre solo. Antes de confirmar ves qué cambia y cuánto se mueve el fin de obra.',
+          'Para las tareas en curso elegís cómo calcular lo que falta: **al ritmo medido** (si el 60 % llevó 12 días hábiles, el total son 20) o **con la duración planeada**.',
+          'Para correr tareas que todavía no empezaron, tocá **Correr**, elegilas y poné cuántos **días hábiles** más tarde empiezan, o desde qué **fecha**. También ves el impacto antes de confirmar.',
+          'Si ya sabés que algo no puede empezar antes de una fecha (llega un material, una inspección), abrí la tarea y completá **No antes del**.',
+          'Después de actualizar o correr tareas aparece **Deshacer**, por si te equivocaste.',
+        ],
+      },
+      { type: 'tip', text: 'El inicio de una tarea empezada se estima con su primera medición: si el 20 % de una tarea de 10 días se midió el 5 de diciembre, empezó 2 días hábiles antes. Si en obra dos tareas se solaparon más de lo planeado, se ajusta el desfasaje del vínculo y te lo avisa.' },
+      { type: 'tip', text: 'Los certificados no cambian al reprogramar: se calculan por avance, no por fechas. Y en Gantt seguís viendo la línea base debajo de cada tarea.' },
     ],
   },
   {
@@ -825,6 +848,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-18-reprogramar-plan',
+    date: '2026-12-18',
+    tag: 'nuevo',
+    title: 'Reprogramar el plan cuando la obra cambia',
+    body: 'En Planificación → Tareas, si el avance cargado no coincide con el plan, un aviso muestra el fin previsto y con «Actualizar el plan con lo real» las tareas toman sus fechas reales y lo que sigue se corre solo. Con «Correr» movés tareas unos días o desde una fecha, y cada tarea tiene «No antes del». Antes de confirmar ves qué cambia y cuánto se mueve el fin de obra, y después lo podés deshacer. El Plan Base no cambia: desde el primer avance cargado ya no se actualiza solo.',
+    articleId: 'reprogramar-plan',
+  },
   {
     id: '2026-12-18-divisor-gantt',
     date: '2026-12-18',

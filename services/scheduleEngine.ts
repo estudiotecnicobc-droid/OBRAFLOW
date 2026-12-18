@@ -115,7 +115,7 @@ export function topologicalOrder(
  *   deseada cae en un día no hábil, se retrocede al hábil anterior — mismo
  *   criterio con el que FS/SS avanzan al hábil siguiente.
  */
-function resolveConstraintStart(
+export function resolveConstraintStart(
   dep: ProjectDependency,
   pred: ScheduleResult,
   duration: number,

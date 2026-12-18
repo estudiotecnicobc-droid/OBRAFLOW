@@ -30,6 +30,10 @@ describe('planBaseRefresh', () => {
     expect(planBaseRefresh([base(1, PLAN_BASE_NAME)], [], 1)).toBeNull();
     expect(planBaseRefresh([base(1, PLAN_BASE_NAME)], [], 0)).toEqual({ name: PLAN_BASE_NAME });
   });
+
+  it('con avance cargado queda congelado: los cambios del plan son reprogramaciones', () => {
+    expect(planBaseRefresh([base(1, PLAN_BASE_NAME)], [], 0, true)).toBeNull();
+  });
 });
 
 describe('lineasBaseParaElegir', () => {
