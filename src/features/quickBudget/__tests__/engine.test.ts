@@ -50,3 +50,43 @@ describe('Presupuesto rápido · plantillas', () => {
     expect(counts.size).toBeGreaterThan(4);
   });
 });
+
+describe('valores por defecto según la superficie de la obra', () => {
+  const est = RUBRO_TEMPLATES.find(t => t.id === 'rubro-05_estructuras_resistentes')!;
+
+  it('sin superficie quedan los de una vivienda de 70 m²', () => {
+    const v = defaultValues(est);
+    expect(v.slos).toBe(70);
+    expect(v.nc).toBe(12);
+  });
+
+  it('para un dormitorio de 12 m² se achican: losa, vigas, columnas y ventanas', () => {
+    const v = defaultValues(est, { surface: 12 });
+    expect(v.slos).toBe(12);
+    expect(v.lvi).toBeCloseTo(1.71, 2);
+    expect(v.nc).toBe(5);
+    expect(v.nvent).toBe(1);
+    expect(v.lenc).toBeCloseTo(14.08, 2);
+    expect(v.hc).toBe(2.8);
+  });
+});
+
+describe('ampliación en planta alta', () => {
+  const t = QUICK_TEMPLATES.find(x => x.id === 'ampliacion')!;
+  const incluidas = (ubic: number) => buildRows(t, { ...defaultValues(t), ubic }).filter(r => r.included);
+
+  it('no lleva excavación, fundaciones ni aislaciones contra el terreno', () => {
+    const names = incluidas(2).map(r => r.task.name);
+    for (const n of ['Excavación para zapatas', 'Zapatas aisladas de H°A°', 'Vigas de fundación de H°A°', 'Relleno y compactación interior', 'Capa aisladora horizontal doble'])
+      expect(names).not.toContain(n);
+    expect(names).toContain('Columnas de H°A°');
+  });
+
+  it('el contrapiso va sobre la losa y el volquete solo lleva escombro', () => {
+    const rows = incluidas(2);
+    const contrapiso = rows.find(r => r.task.code === 'OF-CON-103')!;
+    expect(contrapiso.task.name).toBe('Contrapiso de cascote sobre losa');
+    expect(rows.find(r => r.task.code === 'OF-DEM-014')!.quantity).toBeCloseTo(0.5, 6);
+    expect(incluidas(1).some(r => r.task.code === 'OF-CON-003')).toBe(true);
+  });
+});

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { todayInBuenosAires } from '../services/evmCurve';
 import { X, Sparkles, Check, AlertCircle, Loader2 } from 'lucide-react';
 import { useERP } from '../context/ERPContext';
-import { buildAutoPlan, planNode, planOrderFor, isLoadBearing, OVERHEAD_NODE, PREVIOS_NODE, FINAL_NODE, AutoPlanItem } from '../services/autoPlan';
+import { buildAutoPlan, planNode, planOrderFor, isLoadBearing, OVERHEAD_NODE, PREVIOS_NODE, FINAL_NODE, RELLENO_NODE, CAPA_NODE, BAJO_CONTRAPISO_NODE, AutoPlanItem } from '../services/autoPlan';
 import { computeSchedule } from '../services/scheduleEngine';
 import { toLocalDate } from '../services/calculationService';
 import { officialRubro } from '../src/features/budgets/rubroMap';
@@ -24,6 +24,9 @@ const nodeLabel = (node: string) => {
   if (node.endsWith('a') && node.length === 3) return `${rubro} · instalación gruesa`;
   if (node.endsWith('b') && node.length === 3) return `${rubro} · terminación`;
   if (node === OVERHEAD_NODE) return 'Gastos generales de obra (todo el plazo)';
+  if (node === RELLENO_NODE) return `${rubro} · relleno interior`;
+  if (node === CAPA_NODE) return `${rubro} · capa aisladora horizontal`;
+  if (node === BAJO_CONTRAPISO_NODE) return `${rubro} · bajo contrapiso`;
   return node === 'otros' ? 'Sin rubro' : rubro;
 };
 

@@ -18,6 +18,7 @@ import { NextStepsCard } from './ProjectStage';
 import { ProjectDashboardHeader } from './ProjectDashboardHeader';
 import { ProjectWizard } from './ProjectWizard';
 import { takeReportIntent } from '../src/features/reports/reportIntents';
+import { useBudgetKStore } from '../store/useBudgetKStore';
 
 const COLORS = ['#0ea5e9', '#22c55e', '#9333ea', '#eab308', '#f97316', '#ef4444'];
 
@@ -215,6 +216,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
   const logoInputRef = useRef<HTMLInputElement>(null);
 
   // 1. Cálculos de Estadísticas Globales
+  // Gastos generales del Cuadro Empresario (GGD + GGI), los mismos que usa el presupuesto.
+  const storedBusinessConfig = useBudgetKStore(s => s.configs[project.id]);
+  const indirectPct = useMemo(() => {
+      const cfg = project.businessConfig ?? storedBusinessConfig;
+      if (cfg) return cfg.ggdPct + cfg.ggiPct;
+      return ((project.pricing?.generalExpensesPercent ?? 15) + (project.pricing?.financialExpensesPercent ?? 3)) / 100;
+  }, [project.businessConfig, storedBusinessConfig, project.pricing]);
+
   const stats = useMemo(() => {
     let totalCost = 0;
     let totalMaterialCost = 0;
@@ -251,9 +260,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
       console.warn(`[Dashboard] ${discarded}/${project.items.length} ítems descartados: task no encontrada. Tasks disponibles: ${tasks.length}`);
     }
 
-    // Costo indirecto: usa el % configurado en el proyecto. Fallback: 15%.
-    // Nota: solo se aplica sobre costo directo (totalCost), nunca sobre sí mismo.
-    const indirectPct = (project.pricing?.generalExpensesPercent ?? 15) / 100;
+    // Costo indirecto: GGD + GGI del Cuadro Empresario, sobre el costo directo.
     const indirectCost = totalCost * indirectPct;
     const totalCostWithIndirects = totalCost + indirectCost;
 
@@ -268,7 +275,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
       totalDurationDays,
       byRubro,
     };
-  }, [project, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap]);
+  }, [project, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap, indirectPct]);
 
   // --- REPORT S-CURVE CALCULATION ---
   const sCurveData = useMemo(() => {
@@ -1099,7 +1106,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
             <div className="flex items-center gap-2 mt-1">
                 <span className="text-sm text-slate-500">Cliente: {project.client}</span>
                 <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-                <span className="text-sm font-bold text-blue-600" title={`Costo directo $${stats.totalCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} más ${project.pricing?.generalExpensesPercent ?? 15} % de costos indirectos`}>Total con indirectos: ${stats.totalCostWithIndirects.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span className="text-sm font-bold text-blue-600" title={`Costo directo $${stats.totalCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} más ${(indirectPct * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} % de gastos generales (GGD + GGI del Cuadro Empresario)`}>Total con indirectos: ${stats.totalCostWithIndirects.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
         </div>
         <div className="flex items-center gap-2">

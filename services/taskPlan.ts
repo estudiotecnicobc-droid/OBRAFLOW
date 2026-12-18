@@ -65,6 +65,13 @@ export function planFromBudget(
   dependencies: ProjectDependency[],
   newId: () => string,
 ): ProjectPlan {
+  // Los ítems de un mismo rubro van juntos, en el orden en que aparece cada rubro: un ítem que se
+  // agregó después (por ejemplo, con otro presupuesto rápido) no arma un segundo grupo al final.
+  const firstOf = new Map<string, number>();
+  items.forEach((it, i) => { const r = it.rubro ?? ''; if (!firstOf.has(r)) firstOf.set(r, i); });
+  items = items.map((it, i) => ({ it, i }))
+    .sort((a, b) => firstOf.get(a.it.rubro ?? '')! - firstOf.get(b.it.rubro ?? '')! || a.i - b.i)
+    .map(x => x.it);
   const taskIdByItem = new Map<string, string>();
   const tasks: PlanTask[] = items.map((item, index) => {
     const task = taskFromSourceItem(item, newId(), index + 1);

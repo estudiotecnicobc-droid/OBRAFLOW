@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildApuSheets, buildLaborBreakdown, buildPurchaseList, buildQuoteSections, quoteGroupOptions, type ReportSource, WORKDAY_HOURS,
+  buildApuSheets, buildLaborBreakdown, buildResourceExplosion, buildPurchaseList, buildQuoteSections, quoteGroupOptions, type ReportSource, WORKDAY_HOURS,
 } from '../reportData';
 import type { Task } from '../../../../types';
 
@@ -122,5 +122,28 @@ describe('Reportes · pedido de cotización por grupos', () => {
 
   it('sin grupos elegidos no hay líneas', () => {
     expect(buildQuoteSections(src, { by: 'material', include: [], separate: true })).toEqual([]);
+  });
+});
+
+describe('Reportes · explosión de insumos con los APU de la obra', () => {
+  const r = buildResourceExplosion(src);
+  const sheets = buildApuSheets(src);
+  const presupuesto = sheets.reduce((s, a) => s + a.unitCost * a.budgetQty, 0);
+
+  it('el total coincide con el costo directo del presupuesto', () => {
+    expect(r.totals.grandTotal).toBeCloseTo(presupuesto, 1);
+  });
+
+  it('la mano de obra va con cargas sociales y el precio global sin desglose va aparte', () => {
+    const oficial = r.labor.find(l => l.name === 'Oficial')!;
+    expect(oficial.unitCost).toBeCloseTo(2000, 6);
+    const global = r.labor.find(l => l.resourceId === 'sin-desglose')!;
+    expect(global.totalCost).toBeCloseTo(5000, 6);
+  });
+
+  it('materiales con la cantidad del APU, como el precio unitario', () => {
+    const cemento = r.materials.find(l => l.resourceId === 'cemento')!;
+    expect(cemento.totalQuantity).toBeCloseTo(40, 6);
+    expect(cemento.purchaseQuantity).toBe(1);
   });
 });

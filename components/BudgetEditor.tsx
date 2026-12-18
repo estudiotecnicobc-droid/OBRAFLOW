@@ -14,7 +14,6 @@ import {
 import { setReportIntent, takeReportIntent, type BudgetPrintMode, type HubReportId } from '../src/features/reports/reportIntents';
 import { BusinessConfig, Task, MasterTask, LaborCategory, ProjectTemplate, MasterTaskMaterial, MasterTaskLabor, MasterTaskEquipment } from '../types';
 import { useBudgetTemplates } from '../hooks/useBudgetTemplates';
-import { BudgetCostComparisonPanel } from '../src/features/budgets/components/BudgetCostComparisonPanel';
 import { BudgetIndexUpdatePanel } from '../src/features/budgets/components/BudgetIndexUpdatePanel';
 import { BudgetStalenessAlert } from './BudgetStalenessAlert';
 import { PROJECT_TEMPLATES } from '../constants';
@@ -353,7 +352,6 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   // --- PRINT PREVIEW STATE ---
   const [showPrintPreview, setShowPrintPreview] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
-  const [comparisonMode, setComparisonMode] = useState<'index' | 'dates'>('index');
   const [tableViewMode, setTableViewMode] = useState<'tecnico' | 'comercial'>('tecnico');
   const [printOptions, setPrintOptions] = useState({
       showUnitPrice: true,
@@ -1086,7 +1084,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   }
 
   const quickModal = quickOpen ? (
-    <QuickBudgetWizard orgTasks={masterTasks} initialRubro={quickRubro} existing={budgetExisting}
+    <QuickBudgetWizard orgTasks={masterTasks} initialRubro={quickRubro} existing={budgetExisting} surface={project.surface}
       onClose={() => { setQuickOpen(false); setQuickRubro(undefined); }}
       onApply={(rows, template, onProgress) => handleQuickApply(rows, template, onProgress, true)} />
   ) : null;
@@ -1420,27 +1418,9 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                           <Clock size={14} /> Última actualización: {new Date().toLocaleDateString()}
                       </div>
                   </div>
-                  <div role="tablist" aria-label="Tipo de comparación" className="flex flex-wrap gap-1 border-b border-slate-200 mb-6">
-                      {([['index', 'Actualizar por índice (CAC, ICC, inflación, dólar)'], ['dates', 'Comparar precios de la base entre dos fechas']] as const).map(([id, label]) => (
-                          <button
-                              key={id}
-                              role="tab"
-                              aria-selected={comparisonMode === id}
-                              onClick={() => setComparisonMode(id)}
-                              className={`px-4 py-3 text-sm font-semibold border-b-[3px] -mb-px ${comparisonMode === id ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
-                          >
-                              {label}
-                          </button>
-                      ))}
-                  </div>
-                  {comparisonMode === 'index' ? (
-                      <BudgetIndexUpdatePanel />
-                  ) : (
-                      <BudgetCostComparisonPanel
-                          projectId={project.id}
-                          organizationId={project.organizationId}
-                      />
-                  )}
+                  {/* «Comparar precios de la base entre dos fechas» queda oculta hasta que el catálogo
+                      guarde precios por fecha: sin ese historial daba $0 en todos los ítems. */}
+                  <BudgetIndexUpdatePanel />
               </div>
           )}
 
@@ -1761,6 +1741,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
             isOpen={showKPanel}
             onToggle={() => setShowKPanel(prev => !prev)}
             onSave={handleSaveBusinessConfig}
+            saleTotal={ventaTotal}
           />
 
           {/* CONFIGURATION SIDE PANEL (OVERLAY) */}

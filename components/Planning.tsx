@@ -44,7 +44,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
     updateProjectSettings
   } = useERP();
 
-  const { evm, itemCosts, scheduledItems, cpmItems, criticalPathStats } = useProjectSchedule();
+  const { evm, itemCosts, scheduledItems, cpmItems: cpmItemsBudget, criticalPathStats } = useProjectSchedule();
   const { hasPermission } = useAuth();
 
   // Plan de tareas (capa separada de los ítems). Si la base no tiene la
@@ -164,6 +164,20 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
       [savedPlan, project.startDate, workingDays, project.nonWorkingDates],
   );
   const savedPlanEnd = savedPlanSchedule ? planFinish(savedPlanSchedule) : null;
+
+  // En el Gantt de seguimiento, con plan de tareas guardado, cada ítem va de su primera a su última
+  // tarea (esperas incluidas), como en la línea base fijada desde ese plan.
+  const cpmItems = useMemo(() => {
+      if (!isControlMode || !savedPlan || !savedPlanSchedule) return cpmItemsBudget;
+      const dates = itemDatesFromTasks(savedPlan, savedPlanSchedule);
+      return cpmItemsBudget.map(i => {
+          const d = dates.get(i.id);
+          if (!d) return i;
+          const earlyStart = new Date(d.start + 'T00:00:00').getTime();
+          const earlyFinish = new Date(d.end + 'T00:00:00').getTime();
+          return { ...i, start: d.start, end: d.end, duration: Math.round((earlyFinish - earlyStart) / 86400000) + 1, earlyStart, earlyFinish };
+      });
+  }, [isControlMode, savedPlan, savedPlanSchedule, cpmItemsBudget]);
   const finishDate = useMemo(
       () => (savedPlanEnd ? toLocalDate(savedPlanEnd) : criticalPathStats.finishDate),
       [savedPlanEnd, criticalPathStats],
@@ -1140,11 +1154,13 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       {showBaseline && baselineSchedule?.has(item.id) && (() => {
                           const base = baselineSchedule.get(item.id)!;
                           const baseStartDay = Math.floor((new Date(base.start).getTime() - projectStart) / 86400000);
+                          // La línea base guardada en Supabase trae inicio y fin, sin duración.
+                          const baseDays = base.duration ?? Math.round((new Date(base.end).getTime() - new Date(base.start).getTime()) / 86400000) + 1;
                           return (
                               <rect
                                   x={baseStartDay * ganttScale}
                                   y={barY + BAR_HEIGHT + 3}
-                                  width={Math.max(2, base.duration * ganttScale)}
+                                  width={Math.max(2, baseDays * ganttScale)}
                                   height={4}
                                   rx="2"
                                   fill="#cbd5e1"
