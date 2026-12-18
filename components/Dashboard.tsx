@@ -1,13 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useERP } from '../context/ERPContext';
 import { calculateUnitPrice } from '../services/calculationService';
-import { CheckCircle2, Circle, ArrowRight, FileText, FolderPlus } from 'lucide-react';
+import { CheckCircle2, Circle, ArrowRight, BookOpen, Ruler, BarChart as BarChartIcon, FileText, FolderPlus } from 'lucide-react';
 import { NextStepsCard } from './ProjectStage';
 import { ProjectDashboardHeader } from './ProjectDashboardHeader';
 import { ProjectWizard } from './ProjectWizard';
-
-
-// ── Tarjeta de arranque para proyectos vacíos ──────────────────────────────────
+import { useBudgetKStore } from '../store/useBudgetKStore';
 
 const OnboardingChecklist: React.FC<{
   materialsCount: number;
@@ -35,9 +33,9 @@ const OnboardingChecklist: React.FC<{
     {
       number: 2,
       title: 'Medí tu proyecto',
-      description: 'Usá el Calculador Chandías para medir por dimensiones y generar ítems automáticamente.',
-      actionLabel: 'Iniciar Cómputo',
-      tab: 'chandias',
+      description: 'Cargá las medidas en el cómputo por dimensiones y mandá los ítems al presupuesto.',
+      actionLabel: 'Iniciar cómputo',
+      tab: 'computo',
       done: false,
     },
     {
@@ -174,6 +172,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const handleOpenWizard = () => setShowWizard(true);
 
   // 1. Cálculos de Estadísticas Globales
+  // Gastos generales del Cuadro Empresario (GGD + GGI), los mismos que usa el presupuesto.
+  const storedBusinessConfig = useBudgetKStore(s => s.configs[project.id]);
+  const indirectPct = useMemo(() => {
+      const cfg = project.businessConfig ?? storedBusinessConfig;
+      if (cfg) return cfg.ggdPct + cfg.ggiPct;
+      return ((project.pricing?.generalExpensesPercent ?? 15) + (project.pricing?.financialExpensesPercent ?? 3)) / 100;
+  }, [project.businessConfig, storedBusinessConfig, project.pricing]);
+  // Porcentaje de indirectos tal como se muestra: el mismo dato con que se calcula el monto (QA obra 6).
+  const indirectPctLabel = (indirectPct * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 });
+
   const stats = useMemo(() => {
     let totalCost = 0;
     let totalMaterialCost = 0;
@@ -210,9 +218,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       console.warn(`[Dashboard] ${discarded}/${project.items.length} ítems descartados: task no encontrada. Tasks disponibles: ${tasks.length}`);
     }
 
-    // Costo indirecto: usa el % configurado en el proyecto. Fallback: 15%.
-    // Nota: solo se aplica sobre costo directo (totalCost), nunca sobre sí mismo.
-    const indirectPct = (project.pricing?.generalExpensesPercent ?? 15) / 100;
+    // Costo indirecto: GGD + GGI del Cuadro Empresario, sobre el costo directo.
     const indirectCost = totalCost * indirectPct;
     const totalCostWithIndirects = totalCost + indirectCost;
 
@@ -227,7 +233,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       totalDurationDays,
       byRubro,
     };
-  }, [project, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap]);
+  }, [project, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap, indirectPct]);
 
   if (budgetItemsLoading || !tasksLoaded) {
     return (
@@ -256,7 +262,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             <div className="flex items-center gap-2 mt-1">
                 <span className="text-sm text-slate-500">Cliente: {project.client}</span>
                 <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-                <span className="text-sm font-bold text-blue-600">Total: ${stats.totalCostWithIndirects.toLocaleString()}</span>
+                <span className="text-sm font-bold text-blue-600" title={`Costo directo $${stats.totalCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} más ${(indirectPct * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} % de gastos generales (GGD + GGI del Cuadro Empresario)`}>Total con indirectos: ${stats.totalCostWithIndirects.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
         </div>
         {project.items.length > 0 && onNavigate && (

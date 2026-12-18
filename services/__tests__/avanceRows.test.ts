@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agruparPorRubro, avanceSinFecha, filasDesdeItems, filasDesdePlan, filtrarFilas, ultimaMedicionPor } from '../avanceRows';
+import { agruparPorRubro, avanceSinFecha, filasDesdeItems, filasDesdePlan, filtrarFilas, medicionesReemplazadas, ultimaMedicionPor } from '../avanceRows';
 import type { ProjectPlan } from '../../types';
 
 const items = [
@@ -62,6 +62,17 @@ describe('filas', () => {
     expect(f[3]).toMatchObject({ tipo: 'item', rubro: 'Gastos generales · fuera del plan', porcentaje: 50 });
   });
 
+  it('una tarea que es el ítem entero muestra lo medido por ítem antes de guardar el plan', () => {
+    const itemEntries = [e('a', 'i1', '2026-12-05', 100), e('b', 'i2', '2026-12-06', 40)];
+    const f = filasDesdePlan(plan, items, [], itemEntries);
+    expect(f[0]).toMatchObject({ id: 't1', porcentaje: 100, ultimaMedicion: '2026-12-05' });
+    // t2 mueve dos ítems: no se puede repartir lo medido por ítem.
+    expect(f[1]).toMatchObject({ id: 't2', porcentaje: 0, ultimaMedicion: null });
+    // Medida la tarea, manda la tarea.
+    const conTarea = filasDesdePlan(plan, items, [{ id: 'x', taskId: 't1', measuredOn: '2026-12-10', recordedAt: '2026-12-10T10:00:00Z', cumulativePercent: 60, supersedesEntryId: null }], itemEntries);
+    expect(conTarea[0]).toMatchObject({ porcentaje: 60, ultimaMedicion: '2026-12-10' });
+  });
+
   it('filtros y búsqueda', () => {
     const f = filasDesdeItems(items, []);
     expect(filtrarFilas(f, 'pendientes', '').map(x => x.id)).toEqual(['i3']);
@@ -69,5 +80,62 @@ describe('filas', () => {
     expect(filtrarFilas(f, 'terminadas', '').map(x => x.id)).toEqual(['i1']);
     expect(filtrarFilas(f, 'todas', 'fundac').map(x => x.id)).toEqual(['i2']);
     expect(agruparPorRubro(f).map(([r]) => r)).toEqual(['Movimiento de suelos', 'Fundaciones', 'Estructura', 'Gastos generales']);
+  });
+});
+
+describe('sin precio y búsqueda sin acentos', () => {
+  const conCosto = [
+    { ...items[0], totalCost: 1000 },
+    { ...items[1], totalCost: 0 },
+    { ...items[2] },
+  ];
+  it('marca sin precio solo los ítems con costo 0 conocido', () => {
+    expect(filasDesdeItems(conCosto, []).map(f => f.sinPrecio)).toEqual([false, true, false]);
+  });
+  it('una tarea es sin precio si todos sus ítems lo son', () => {
+    const plan: ProjectPlan = {
+      revision: 1,
+      tasks: [
+        { id: 't1', name: 'Zapata', kind: 'work', sortOrder: 1 } as ProjectPlan['tasks'][number],
+        { id: 't2', name: 'Excavación y zapata', kind: 'work', sortOrder: 2 } as ProjectPlan['tasks'][number],
+      ],
+      allocations: [
+        { taskId: 't1', budgetItemId: 'i2', costWeight: 100 },
+        { taskId: 't2', budgetItemId: 'i1', costWeight: 100 },
+      ],
+      dependencies: [], exclusions: [],
+    };
+    expect(filasDesdePlan(plan, conCosto, [], []).map(f => f.sinPrecio)).toEqual([true, false]);
+  });
+  it('«zanja» y «excavacion» encuentran sin importar acentos', () => {
+    const filas = filasDesdeItems(items, []);
+    expect(filtrarFilas(filas, 'todas', 'excavacion').map(f => f.id)).toEqual(['i1']);
+    expect(filtrarFilas(filas, 'todas', 'ZAPATA').map(f => f.id)).toEqual(['i2']);
+  });
+});
+
+describe('medicionesReemplazadas', () => {
+  const m = (id: string, measuredOn: string, recordedAt: string, pct: number, supersedesEntryId: string | null = null) =>
+    ({ id, measuredOn, recordedAt, cumulativePercent: pct, supersedesEntryId });
+  it('marca la corregida y la reemplazada por otra del mismo día (avance derivado de una tarea)', () => {
+    const r = medicionesReemplazadas([
+      m('a', '2026-11-12', '2026-12-17T19:20:53Z', 30),
+      m('b', '2026-11-26', '2026-12-17T19:20:59Z', 60),
+      m('c', '2026-11-12', '2026-12-17T19:22:22Z', 25),
+      m('d', '2026-12-01', '2026-12-17T19:30:00Z', 70),
+      m('e', '2026-12-01', '2026-12-17T19:31:00Z', 65, 'd'),
+    ]);
+    expect(r.get('a')).toBe('reemplazada');
+    expect(r.get('d')).toBe('corregida');
+    expect(r.has('b')).toBe(false);
+    expect(r.has('c')).toBe(false);
+    expect(r.has('e')).toBe(false);
+  });
+});
+
+describe('avanceSinFecha con ítems sin costo', () => {
+  it('no avisa de ítems en $0', () => {
+    const conCosto = items.map(i => ({ ...i, totalCost: i.id === 'i1' ? 0 : 1000 }));
+    expect(avanceSinFecha(conCosto, []).map(i => i.id)).toEqual(['i2', 'i4']);
   });
 });

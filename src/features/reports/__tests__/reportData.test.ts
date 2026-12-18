@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildApuSheets, buildLaborBreakdown, buildPurchaseList, buildQuoteSections, quoteGroupOptions, type ReportSource, WORKDAY_HOURS,
+  buildApuSheets, buildLaborBreakdown, buildResourceExplosion, buildPurchaseList, buildQuoteSections, quoteGroupOptions, type ReportSource, WORKDAY_HOURS,
 } from '../reportData';
 import type { Task } from '../../../../types';
 
@@ -54,9 +54,9 @@ describe('Reportes · lista de compras', () => {
     expect(byId.cemento.purchaseCost).toBe(15000);
   });
 
-  it('agrupa por categoría del material', () => {
-    expect(byId.cemento.category).toBe('Otros materiales');
-    expect(list.map(l => l.category)).toEqual(['Masillas', 'Otros materiales', 'Placas']);
+  it('agrupa por categoría del material y, sin categoría, por el tipo que dice el nombre', () => {
+    expect(byId.cemento.category).toBe('Áridos, cementos y cales');
+    expect(list.map(l => l.category)).toEqual(['Áridos, cementos y cales', 'Masillas', 'Placas']);
   });
 });
 
@@ -94,7 +94,7 @@ describe('Reportes · fichas de APU', () => {
 describe('Reportes · pedido de cotización por grupos', () => {
   it('lista los grupos disponibles con su cantidad de materiales', () => {
     expect(quoteGroupOptions(src, 'material')).toEqual([
-      { key: 'Masillas', materials: 1 }, { key: 'Otros materiales', materials: 1 }, { key: 'Placas', materials: 1 },
+      { key: 'Áridos, cementos y cales', materials: 1 }, { key: 'Masillas', materials: 1 }, { key: 'Placas', materials: 1 },
     ]);
     expect(quoteGroupOptions(src, 'rubro').map(g => g.key)).toEqual(['06 MAMPOSTERÍA', '13 CIELORRASOS']);
     expect(quoteGroupOptions(src, 'tarea').map(g => g.key)).toEqual(['Tarea cie', 'Tarea tab']);
@@ -122,5 +122,74 @@ describe('Reportes · pedido de cotización por grupos', () => {
 
   it('sin grupos elegidos no hay líneas', () => {
     expect(buildQuoteSections(src, { by: 'material', include: [], separate: true })).toEqual([]);
+  });
+});
+
+describe('Reportes · explosión de insumos con los APU de la obra', () => {
+  const r = buildResourceExplosion(src);
+  const sheets = buildApuSheets(src);
+  const presupuesto = sheets.reduce((s, a) => s + a.unitCost * a.budgetQty, 0);
+
+  it('el total coincide con el costo directo del presupuesto', () => {
+    expect(r.totals.grandTotal).toBeCloseTo(presupuesto, 1);
+  });
+
+  it('la mano de obra va con cargas sociales y el precio global sin desglose va aparte', () => {
+    const oficial = r.labor.find(l => l.name === 'Oficial')!;
+    expect(oficial.unitCost).toBeCloseTo(2000, 6);
+    const global = r.labor.find(l => l.resourceId === 'sin-desglose')!;
+    expect(global.totalCost).toBeCloseTo(5000, 6);
+  });
+
+  it('materiales con la cantidad del APU, como el precio unitario', () => {
+    const cemento = r.materials.find(l => l.resourceId === 'cemento')!;
+    expect(cemento.totalQuantity).toBeCloseTo(40, 6);
+    expect(cemento.purchaseQuantity).toBe(1);
+  });
+});
+
+describe('Reportes · QA obra 6 (vereda y muro)', () => {
+  const src6: ReportSource = {
+    ...src,
+    items: [{ id: 'v', taskId: 'ver', quantity: 10 } as any],
+    tasks: [task('ver', '35 OBRAS EXTERIORES', 8)],
+    yieldsIndex: {
+      ver: [
+        { taskId: 'ver', materialId: 'cp', quantity: 72.9 },
+        { taskId: 'ver', materialId: 'cal', quantity: 4.9 },
+        { taskId: 'ver', materialId: 'tasa', quantity: 0.1 },
+        { taskId: 'ver', materialId: 'placa', quantity: 0.043 },
+      ],
+    },
+    materialsMap: {
+      cp: { id: 'cp', organizationId: 'o', name: 'Cemento Portland', unit: 'kg', cost: 329 },
+      cal: { id: 'cal', organizationId: 'o', name: 'Cal hidratada', unit: 'kg', cost: 316 },
+      tasa: { id: 'tasa', organizationId: 'o', name: 'Aviso de obra y tasas municipales de vereda', unit: 'gl', cost: 150000 },
+      placa: { id: 'placa', organizationId: 'o', name: 'Alquiler de placa vibrante (por día)', unit: 'un', cost: 55000 },
+    },
+  };
+
+  it('cemento y cal se compran en bolsas cuando el material no tiene unidad comercial', () => {
+    const by = Object.fromEntries(buildPurchaseList(src6).map(l => [l.id, l]));
+    expect(by.cp).toMatchObject({ purchaseQty: 15, purchaseUnit: 'bolsa de 50 kg', purchaseCost: 15 * 50 * 329 });
+    expect(by.cal).toMatchObject({ purchaseQty: 2, purchaseUnit: 'bolsa de 25 kg' });
+  });
+
+  it('alquileres y tasas van en su grupo; las tasas no se le piden al proveedor', () => {
+    const by = Object.fromEntries(buildPurchaseList(src6).map(l => [l.id, l]));
+    expect(by.placa.category).toBe('Alquileres y servicios');
+    expect(by.tasa.category).toBe('Trámites y tasas');
+    const pedido = buildQuoteSections(src6, { by: 'material', separate: true }).flatMap(s => s.lines.map(l => l.id));
+    expect(pedido).not.toContain('tasa');
+    expect(pedido).toContain('placa');
+    expect(quoteGroupOptions(src6, 'material').map(o => o.key)).not.toContain('Trámites y tasas');
+  });
+
+  it('la explosión trae la cantidad de compra de todos los materiales', () => {
+    const r = buildResourceExplosion(src6);
+    const by = Object.fromEntries(r.materials.map(m => [m.resourceId, m]));
+    expect(by.cp.purchaseQuantity).toBe(15);
+    expect(by.cp.commercialUnit).toBe('bolsa de 50 kg');
+    expect(by.tasa.purchaseQuantity).toBe(1);
   });
 });

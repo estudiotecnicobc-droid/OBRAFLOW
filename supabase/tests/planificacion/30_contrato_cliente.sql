@@ -6,7 +6,7 @@ set client_min_messages = warning;
 \set payload `cat fixtures/contrato_cliente.json`
 
 insert into public.projects (id, organization_id, name, start_date) values
-  ('00000000-0000-0000-0000-0000000002c2', '00000000-0000-0000-0000-00000000000a', 'Casa contrato', current_date - 30);
+  ('00000000-0000-0000-0000-0000000002c2', '00000000-0000-0000-0000-00000000000a', 'Casa contrato', public.obra_hoy() - 30);
 insert into public.budget_items (id, project_id, organization_id, task_id, quantity) values
   ('00000000-0000-0000-0000-0000000009c1', '00000000-0000-0000-0000-0000000002c2', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000007a1', 10),
   ('00000000-0000-0000-0000-0000000009c2', '00000000-0000-0000-0000-0000000002c2', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000007a2', 300),
@@ -52,7 +52,7 @@ select pg_temp.check((select b.start_date = (select min((t->>'start_date')::date
                       where b.baseline_id = :'lb' and b.source_budget_item_id = '00000000-0000-0000-0000-0000000009c1'),
   'la losa empieza con su primera parte');
 
-select public.record_task_progress((select (j->>'first_task_id')::uuid from contrato), current_date, 'percent', 100) as r \gset
+select public.record_task_progress((select (j->>'first_task_id')::uuid from contrato), public.obra_hoy(), 'percent', 100) as r \gset
 select pg_temp.check((:'r'::jsonb->>'items_synced')::int = 1, 'el encofrado al 100 % actualiza la losa');
 select pg_temp.check((select progress = 25 from public.budget_items where id = '00000000-0000-0000-0000-0000000009c1'),
   'la losa queda en 25 %, el peso del encofrado');

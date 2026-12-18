@@ -21,6 +21,8 @@ interface Props {
   /** El servidor ya guardó; refleja el avance vigente de esos ítems en pantalla. */
   onItemsUpdated: (itemIds: string[]) => void;
   onIrAPlanificacion?: () => void;
+  /** Ítems del presupuesto agregados con la obra aprobada (fuera de la línea base). */
+  adicionalIds?: ReadonlySet<string>;
 }
 
 const fmtFecha = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
@@ -32,8 +34,10 @@ const FILTROS: { id: FiltroAvance; label: string }[] = [
 ];
 
 export const ProgressEntryList: React.FC<Props> = ({
-  projectId, items, itemEntries, taskEntries, plan, planSinGuardar, canEdit, onItemsUpdated, onIrAPlanificacion,
+  projectId, items, itemEntries, taskEntries, plan, planSinGuardar, canEdit, onItemsUpdated, onIrAPlanificacion, adicionalIds,
 }) => {
+  const esAdicional = (f: { tipo: 'tarea' | 'item'; id: string; itemIds: string[] }) => !!adicionalIds && adicionalIds.size > 0 && (
+    f.tipo === 'item' ? adicionalIds.has(f.id) : f.itemIds.length > 0 && f.itemIds.every(id => adicionalIds.has(id)));
   const [filtro, setFiltro] = useState<FiltroAvance>('todas');
   const [texto, setTexto] = useState('');
   const [midiendoKey, setMidiendoKey] = useState<string | null>(null);
@@ -116,6 +120,18 @@ export const ProgressEntryList: React.FC<Props> = ({
                     {f.hito && <Flag size={13} className="text-violet-600 shrink-0" />}
                     {f.porcentaje >= 100 && !f.hito && <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />}
                     <span>{f.nombre}</span>
+                    {esAdicional(f) && (
+                      <span className="text-[10px] font-bold uppercase text-amber-800 bg-amber-100 border border-amber-200 rounded px-1.5 py-0.5"
+                        title="Se agregó con la obra aprobada: se certifica como adicional, al precio de hoy">
+                        Adicional
+                      </span>
+                    )}
+                    {f.sinPrecio && (
+                      <span className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5"
+                        title="Se puede medir, pero no suma al avance de la obra ni se certifica hasta que tenga precio">
+                        Sin precio
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-slate-500">
                     {f.cantidad > 0 && <>{f.cantidad.toLocaleString('es-AR', { maximumFractionDigits: 2 })} {f.unidad} · </>}
@@ -152,11 +168,13 @@ export const ProgressEntryList: React.FC<Props> = ({
             ? params => planningHistoryService.recordTaskProgress({ taskId: midiendo.id, ...params })
             : undefined}
           title={midiendo.hito ? 'Cumplimiento del hito' : midiendo.tipo === 'tarea' ? 'Avance de la tarea' : undefined}
-          hint={midiendo.tipo === 'tarea'
-            ? (midiendo.itemIds.length > 0
-              ? 'El avance de sus ítems del presupuesto se calcula solo, según el peso de cada tarea.'
-              : 'Tarea sin costo: su avance no cambia el de los ítems.')
-            : undefined}
+          hint={midiendo.sinPrecio
+            ? 'Este trabajo no tiene precio en el presupuesto: podés registrar el avance, pero no suma al avance de la obra ni entra en los certificados hasta que le cargues el precio.'
+            : midiendo.tipo === 'tarea'
+              ? (midiendo.itemIds.length > 0
+                ? 'El avance de sus ítems del presupuesto se calcula solo, según el peso de cada tarea.'
+                : 'Tarea sin costo: su avance no cambia el de los ítems.')
+              : undefined}
           binary={midiendo.hito}
           canEdit={canEdit}
           onClose={() => setMidiendoKey(null)}

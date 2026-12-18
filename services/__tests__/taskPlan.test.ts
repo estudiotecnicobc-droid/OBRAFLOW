@@ -13,6 +13,7 @@ import {
   criticalTasks,
   currentTaskProgress,
   validatePlan,
+  stretchOverheadTasks,
 } from '../taskPlan';
 import { computeSchedule } from '../scheduleEngine';
 import { buildAutoPlan } from '../autoPlan';
@@ -316,5 +317,50 @@ describe('currentTaskProgress', () => {
     ]);
     expect(map.get('A')).toBe(55);
     expect(map.get('B')).toBe(100);
+  });
+});
+
+describe('stretchOverheadTasks', () => {
+  const task = (p: Partial<PlanTask> & { id: string; name: string }): PlanTask => ({
+    kind: 'work', sortOrder: 0, durationMode: 'manual', durationDays: 5, calendar: 'working', crews: 1, ...p,
+  } as PlanTask);
+  const base: ProjectPlan = {
+    revision: 1,
+    tasks: [
+      task({ id: 'a', name: 'Picado de revoque flojo', rubro: '01 DEMOLICIONES', durationDays: 10 }),
+      task({ id: 'b', name: 'Revoque grueso hidrófugo', rubro: '08 REVOQUES', durationDays: 10 }),
+      task({ id: 'seg', name: 'Seguro de responsabilidad civil', rubro: '02 TRABAJOS PRELIMINARES', durationDays: 5 }),
+    ],
+    allocations: [],
+    dependencies: [{ predecessorId: 'a', successorId: 'b', linkType: LinkType.FS, lagDays: 0 }],
+    exclusions: [],
+  };
+
+  it('estira el seguro sin vínculos a todo el plazo del resto del plan', () => {
+    const out = stretchOverheadTasks(base, '2026-09-21', WORKING, []);
+    expect(out.tasks.find(t => t.id === 'seg')!.durationDays).toBe(20);
+    const sched = schedulePlan(out, '2026-09-21', WORKING, []);
+    expect(sched.get('seg')!.end).toBe(sched.get('b')!.end);
+  });
+
+  it('no toca un gasto vinculado ni devuelve otro objeto si no hay cambios', () => {
+    const linked = { ...base, dependencies: [...base.dependencies, { predecessorId: 'b', successorId: 'seg', linkType: LinkType.FS, lagDays: 0 }] };
+    expect(stretchOverheadTasks(linked, '2026-09-21', WORKING, [])).toBe(linked);
+    const once = stretchOverheadTasks(base, '2026-09-21', WORKING, []);
+    expect(stretchOverheadTasks(once, '2026-09-21', WORKING, [])).toBe(once);
+  });
+});
+
+describe('planFromBudget agrupa por rubro', () => {
+  it('un ítem agregado después va con los de su rubro', () => {
+    let n = 0;
+    const plan = planFromBudget([
+      { id: 'a', name: 'Protección', rubro: '02 TRABAJOS PRELIMINARES', quantity: 1 },
+      { id: 'b', name: 'Columnas', rubro: '05 ESTRUCTURAS RESISTENTES', quantity: 1 },
+      { id: 'c', name: 'Pintura', rubro: '34 PINTURA', quantity: 1 },
+      { id: 'd', name: 'Losa', rubro: '05 ESTRUCTURAS RESISTENTES', quantity: 1 },
+    ], [], () => `t${++n}`);
+    expect(plan.tasks.map(t => t.name)).toEqual(['Protección', 'Columnas', 'Losa', 'Pintura']);
+    expect(plan.tasks.map(t => t.sortOrder)).toEqual([1, 2, 3, 4]);
   });
 });

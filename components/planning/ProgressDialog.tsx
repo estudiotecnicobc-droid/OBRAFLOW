@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import { medicionesReemplazadas } from '../../services/avanceRows';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X, History, Pencil } from 'lucide-react';
 import { ProgressEntry, planningHistoryService } from '../../services/planningHistoryService';
 import { todayInBuenosAires } from '../../services/evmCurve';
 import { notifyPlanningHistoryChanged } from '../../hooks/usePlanningHistory';
+import { useERP } from '../../context/ERPContext';
 
 /** Medición mostrada en el historial: de un ítem o de una tarea del plan. */
 type HistoryEntry = Pick<ProgressEntry,
@@ -30,13 +32,22 @@ interface Props {
 }
 
 const fmtDate = (d: string) => d.split('-').reverse().join('/');
+/** Último «Medido por» elegido en la sesión: la carga siguiente arranca igual. */
+let ultimoMetodo: 'percent' | 'quantity' | null = null;
 const fmtNum = (v: number) => v.toLocaleString('es-AR', { maximumFractionDigits: 2 });
 
 export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRecord, title, hint, binary, canEdit, onClose, onSaved }) => {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   const today = todayInBuenosAires();
+  const { project } = useERP();
+  const obraStart = project.id === projectId && project.startDate ? project.startDate.slice(0, 10) : null;
   const canUseQuantity = item.quantity > 0 && !binary;
   const [measuredOn, setMeasuredOn] = useState(today);
-  const [method, setMethod] = useState<'percent' | 'quantity'>(canUseQuantity ? 'quantity' : 'percent');
+  const [method, setMethod] = useState<'percent' | 'quantity'>(canUseQuantity && ultimoMetodo === 'quantity' ? 'quantity' : 'percent');
   const [value, setValue] = useState('');
   const [note, setNote] = useState('');
   const [correcting, setCorrecting] = useState<HistoryEntry | null>(null);
@@ -44,7 +55,7 @@ export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRe
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const superseded = useMemo(() => new Set(entries.map(e => e.supersedesEntryId).filter(Boolean)), [entries]);
+  const superseded = useMemo(() => medicionesReemplazadas(entries), [entries]);
   const history = useMemo(
     () => [...entries].sort((a, b) => (b.measuredOn + b.recordedAt).localeCompare(a.measuredOn + a.recordedAt)),
     [entries],
@@ -80,6 +91,7 @@ export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRe
       const res = onRecord
         ? await onRecord(params)
         : await planningHistoryService.recordProgress({ budgetItemId: item.id, ...params });
+      if (!correcting && !binary) ultimoMetodo = method;
       onSaved(res.progress);
       notifyPlanningHistoryChanged(projectId);
       setValue(''); setNote(''); setCorrecting(null); setReason('');
@@ -118,7 +130,7 @@ export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRe
               <label className="text-xs font-bold text-slate-600">Medido por
                 <select value={method} onChange={e => setMethod(e.target.value as 'percent' | 'quantity')}
                   className="mt-1 w-full p-2 border border-slate-300 rounded-lg text-sm font-normal">
-                  {canUseQuantity && <option value="quantity">Cantidad ejecutada ({item.unit})</option>}
+                  {canUseQuantity && <option value="quantity">Cantidad ({item.unit})</option>}
                   <option value="percent">Porcentaje</option>
                 </select>
               </label>
@@ -128,6 +140,11 @@ export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRe
               <input inputMode="decimal" value={value} onChange={e => setValue(e.target.value)}
                 className="mt-1 w-full p-2 border border-slate-300 rounded-lg text-sm font-normal" placeholder={method === 'quantity' ? `de ${fmtNum(item.quantity)}` : binary ? '0 o 100' : '0 a 100'} />
             </label>
+            {obraStart && measuredOn < obraStart && (
+              <p role="note" className="text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-2">
+                Esta fecha es anterior al inicio de la obra ({fmtDate(obraStart)}). Se registra igual y cuenta como avance previo al inicio.
+              </p>
+            )}
             {previewPct != null && <p className="text-xs text-slate-500">Equivale a {fmtNum(previewPct)} %.</p>}
             {correcting ? (
               <label className="block text-xs font-bold text-slate-600">Motivo de la corrección
@@ -164,7 +181,7 @@ export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRe
                       {e.method === 'quantity' && e.quantityDone != null && `${fmtNum(e.quantityDone)} ${item.unit}. `}
                       {e.correctionReason && `Corrección: ${e.correctionReason}. `}
                       {e.note}
-                      {isSuperseded && ' (corregida)'}
+                      {isSuperseded && (superseded.get(e.id) === 'corregida' ? ' (corregida)' : ' (reemplazada por otra del mismo día)')}
                     </span>
                     {canEdit && !isSuperseded && (
                       <button onClick={() => startCorrection(e)} className="text-xs text-blue-600 hover:underline flex items-center gap-1 shrink-0"><Pencil size={12} /> Corregir</button>

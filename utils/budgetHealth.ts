@@ -1,10 +1,14 @@
 // Salud del presupuesto: detecta datos faltantes y números que no cierran.
 // Función pura (sin React ni Supabase) para poder testearla.
 
+import { sameWork } from '../src/features/quickBudget/taskFamilies';
+
 export interface HealthRow {
   itemId: string;
   /** Tarea del catálogo (para detectar repetidas). */
   taskId?: string;
+  /** Código de la tarea (para detectar tareas equivalentes con otro nombre). */
+  code?: string;
   /** Rubro donde se muestra el ítem (para comparar precios entre ítems equivalentes). */
   rubro?: string;
   name: string;
@@ -22,6 +26,8 @@ export interface HealthRow {
   apuHasMissing: boolean;
   /** Total de la planilla de medición, si el ítem tiene planilla. */
   measuredQuantity?: number;
+  /** Cantidad que propuso el presupuesto rápido al agregar el ítem. */
+  referenceQuantity?: number;
 }
 
 export type HealthIssueId =
@@ -32,8 +38,10 @@ export type HealthIssueId =
   | 'medido_distinto'
   | 'concentracion'
   | 'desproporcion'
+  | 'superficie_planta'
   | 'pu_atipico'
   | 'repetida'
+  | 'equivalente'
   | 'sin_mano_obra';
 
 export interface HealthIssue {
@@ -59,6 +67,20 @@ export const PU_OUTLIER_MIN_GROUP = 4;
 /** Mínimo de materiales para exigir mano de obra (con menos, es provisión o subcontrato). */
 export const MIN_MATERIALS_FOR_LABOR = 2;
 export const MAX_QTY_PER_SURFACE: Record<'m2' | 'm3' | 'ml', number> = { m2: 12, m3: 3, ml: 25 };
+/**
+ * Trabajos que se miden en planta (losas, contrapisos, carpetas, pisos, cielorrasos): no pueden
+ * superar mucho la superficie de la obra. Las cubiertas tienen más margen por aleros y pendiente.
+ */
+const PLAN_AREA = /\blosa|capa de compresi|contrapiso|carpeta|\bpisos?\b|porcelanato|cielorraso|entrepiso/i;
+const ROOF_AREA = /cubierta|\bchapa|\bteja|membrana|azotea|\btecho/i;
+export const MAX_PLAN_AREA_FACTOR = 1.5;
+export const MAX_ROOF_AREA_FACTOR = 2;
+/** Superficie en planta máxima razonable para un ítem en m², o null si no es un trabajo en planta. */
+export function maxPlanArea(name: string, surface: number): number | null {
+  if (ROOF_AREA.test(name)) return surface * MAX_ROOF_AREA_FACTOR;
+  if (PLAN_AREA.test(name)) return surface * MAX_PLAN_AREA_FACTOR;
+  return null;
+}
 
 /** «m²», «M2», «m2.» → «m2»; «m», «ml», «m.l.» → «ml». */
 export function normalizeUnit(unit: string): 'm2' | 'm3' | 'ml' | null {
@@ -139,8 +161,15 @@ export function analyzeBudgetHealth(
 
   const isOutOfSync = (r: HealthRow) =>
     r.measuredQuantity !== undefined && Math.abs(r.measuredQuantity - r.quantity) > EPS;
-  const isComma = (r: HealthRow) =>
-    r.measuredQuantity !== undefined && looksLikeCommaError(r.quantity, r.measuredQuantity);
+  // Sin planilla, se compara con lo que propuso el presupuesto rápido. Una referencia de 1
+  // (un global, una unidad) no sirve: pasar de 1 a 10 artefactos es un cambio normal.
+  const referenceOf = (r: HealthRow) =>
+    r.measuredQuantity ?? (r.referenceQuantity !== undefined && r.referenceQuantity !== 1 ? r.referenceQuantity : undefined);
+  const isComma = (r: HealthRow) => {
+    const ref = referenceOf(r);
+    return ref !== undefined && looksLikeCommaError(r.quantity, ref);
+  };
+  const commaFromQuick = rows.some(r => r.measuredQuantity === undefined && isComma(r));
 
   push({
     id: 'sin_precio', level: 'error',
@@ -152,7 +181,9 @@ export function analyzeBudgetHealth(
     id: 'posible_coma', level: 'error',
     itemIds: ids(isComma),
     title: n => `${plural(n, 'cantidad parece', 'cantidades parecen')} multiplicada${n === 1 ? '' : 's'} por 10, 100 o 1000`,
-    hint: 'Puede ser un decimal mal cargado (por ejemplo, 25 en lugar de 2,5). Compará con la planilla de medición.',
+    hint: commaFromQuick
+      ? 'Puede ser un decimal mal cargado (por ejemplo, 25 en lugar de 2,5). Compará con la cantidad que propuso el presupuesto rápido o con la planilla de medición.'
+      : 'Puede ser un decimal mal cargado (por ejemplo, 25 en lugar de 2,5). Compará con la planilla de medición.',
   });
   push({
     id: 'cantidad_cero', level: 'warning',
@@ -190,6 +221,15 @@ export function analyzeBudgetHealth(
     hint: 'Si es intencional (por ejemplo, por sector), conviene diferenciar el nombre. El calculador no actualiza tareas repetidas.',
   });
 
+  // Dos tareas distintas que hacen el mismo trabajo (otro código u otro nombre): se cobra dos veces.
+  const equivalent = findEquivalentItems(rows);
+  push({
+    id: 'equivalente', level: 'warning',
+    itemIds: ids(r => equivalent.has(r.itemId)),
+    title: n => `${plural(n, 'ítem hace', 'ítems hacen')} el mismo trabajo que otro del presupuesto${equivalentNames(rows, equivalent)}`,
+    hint: 'Por ejemplo, dos limpiezas finales o la pintura de dos plantillas. Dejá uno solo, o ignoralo si son sectores distintos.',
+  });
+
   push({
     id: 'sin_mano_obra', level: 'warning',
     // Con un solo recurso suele ser una provisión, un trámite o un subcontrato (volquete, planos, mesada):
@@ -221,7 +261,44 @@ export function analyzeBudgetHealth(
       title: n => `${plural(n, 'cantidad parece', 'cantidades parecen')} excesiva${n === 1 ? '' : 's'} para una obra de ${surface.toLocaleString('es-AR')} m²`,
       hint: 'Revisá la cantidad y la unidad del ítem.',
     });
+    const oversized = rows.filter(r => {
+      if (normalizeUnit(r.unit) !== 'm2') return false;
+      const max = maxPlanArea(r.name, surface);
+      return max !== null && r.quantity > max + EPS && !opts.ignored?.has(ignoreKey('superficie_planta', r.itemId));
+    });
+    push({
+      id: 'superficie_planta', level: 'error',
+      itemIds: oversized.map(r => r.itemId),
+      title: n => `${plural(n, 'ítem en planta supera', 'ítems en planta superan')} la superficie de la obra (${surface.toLocaleString('es-AR')} m²): ${oversized.slice(0, 3).map(r => `${r.name} ${r.quantity.toLocaleString('es-AR')} m²`).join(', ')}${oversized.length > 3 ? '…' : ''}`,
+      hint: 'Una losa, un contrapiso o un piso no pueden medir mucho más que la obra: corregí la cantidad o la superficie de la obra.',
+    });
   }
 
   return issues;
+}
+
+/**
+ * Ítems con otra tarea que hace el mismo trabajo: mismo nombre sin lo que va entre paréntesis o la
+ * misma familia de tareas (por código). Los ítems de una misma tarea ya los marca «repetida».
+ */
+export function findEquivalentItems(rows: HealthRow[]): Set<string> {
+  const out = new Set<string>();
+  for (let i = 0; i < rows.length; i++) {
+    for (let j = i + 1; j < rows.length; j++) {
+      const a = rows[i], b = rows[j];
+      // Sin tarea no se sabe qué trabajo es; con la misma tarea ya avisa «repetida».
+      if (!a.taskId || !b.taskId || a.taskId === b.taskId) continue;
+      if (!(a.quantity > 0) || !(b.quantity > 0)) continue;
+      if (sameWork({ name: a.name, code: a.code }, { name: b.name, code: b.code })) {
+        out.add(a.itemId);
+        out.add(b.itemId);
+      }
+    }
+  }
+  return out;
+}
+
+function equivalentNames(rows: HealthRow[], ids: Set<string>): string {
+  const names = [...new Set(rows.filter(r => ids.has(r.itemId)).map(r => r.name))];
+  return names.length && names.length <= 6 ? `: ${names.join(', ')}` : '';
 }

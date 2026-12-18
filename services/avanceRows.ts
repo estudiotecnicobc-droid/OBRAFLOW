@@ -16,6 +16,8 @@ export interface ItemParaAvance {
   unit: string;
   quantity: number;
   progress: number;
+  /** Costo total del ítem. 0: sin precio (su avance no pesa en la obra ni se certifica). */
+  totalCost?: number;
 }
 
 export interface FilaAvance {
@@ -30,6 +32,8 @@ export interface FilaAvance {
   hito: boolean;
   /** Ítems del presupuesto que mueve (tareas del plan). */
   itemIds: string[];
+  /** Trabajo sin precio: se puede medir, pero no suma al avance de la obra ni se certifica. */
+  sinPrecio: boolean;
 }
 
 export type FiltroAvance = 'todas' | 'pendientes' | 'en_curso' | 'terminadas';
@@ -62,6 +66,7 @@ export function filasDesdeItems(items: ItemParaAvance[], entries: (MedicionBase 
     ultimaMedicion: ultima.get(i.id)?.measuredOn ?? null,
     hito: false,
     itemIds: [i.id],
+    sinPrecio: i.totalCost !== undefined && i.totalCost <= 0,
   }));
 }
 
@@ -76,6 +81,11 @@ export function filasDesdePlan(
   itemEntries: (MedicionBase & { budgetItemId: string })[],
 ): FilaAvance[] {
   const ultima = ultimaMedicionPor(taskEntries, e => e.taskId);
+  // Mediciones por ítem cargadas antes de guardar el plan de tareas: si la tarea es el ítem
+  // entero (una tarea, un ítem), su avance es el del ítem hasta que se mida la tarea.
+  const ultimaItem = ultimaMedicionPor(itemEntries, e => e.budgetItemId);
+  const tareasPorItem = new Map<string, number>();
+  plan.allocations.forEach(a => tareasPorItem.set(a.budgetItemId, (tareasPorItem.get(a.budgetItemId) ?? 0) + 1));
   const itemsPorId = new Map(items.map(i => [i.id, i]));
   const porTarea = new Map<string, string[]>();
   plan.allocations.forEach(a => porTarea.set(a.taskId, [...(porTarea.get(a.taskId) ?? []), a.budgetItemId]));
@@ -86,7 +96,8 @@ export function filasDesdePlan(
     .map(t => {
       const ids = porTarea.get(t.id) ?? [];
       const primerItem = ids.length ? itemsPorId.get(ids[0]) : undefined;
-      const u = ultima.get(t.id);
+      const u = ultima.get(t.id)
+        ?? (ids.length === 1 && tareasPorItem.get(ids[0]) === 1 ? ultimaItem.get(ids[0]) : undefined);
       return {
         tipo: 'tarea' as const,
         id: t.id,
@@ -98,6 +109,8 @@ export function filasDesdePlan(
         ultimaMedicion: u?.measuredOn ?? null,
         hito: t.kind === 'milestone',
         itemIds: ids,
+        sinPrecio: t.kind === 'work' && ids.length > 0
+          && ids.every(id => { const c = itemsPorId.get(id)?.totalCost; return c !== undefined && c <= 0; }),
       };
     });
 
@@ -107,13 +120,16 @@ export function filasDesdePlan(
   return [...tareas, ...fuera];
 }
 
+/** Minúsculas y sin acentos: «latex» encuentra «Látex». */
+export const normalizarBusqueda = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
+
 export function filtrarFilas(filas: FilaAvance[], filtro: FiltroAvance, texto: string): FilaAvance[] {
-  const q = texto.trim().toLocaleLowerCase('es');
+  const q = normalizarBusqueda(texto.trim());
   return filas.filter(f => {
     if (filtro === 'pendientes' && f.porcentaje > 0) return false;
     if (filtro === 'en_curso' && (f.porcentaje <= 0 || f.porcentaje >= 100)) return false;
     if (filtro === 'terminadas' && f.porcentaje < 100) return false;
-    return !q || f.nombre.toLocaleLowerCase('es').includes(q) || f.rubro.toLocaleLowerCase('es').includes(q);
+    return !q || normalizarBusqueda(f.nombre).includes(q) || normalizarBusqueda(f.rubro).includes(q);
   });
 }
 
@@ -121,6 +137,23 @@ export function agruparPorRubro(filas: FilaAvance[]): [string, FilaAvance[]][] {
   const grupos = new Map<string, FilaAvance[]>();
   filas.forEach(f => grupos.set(f.rubro, [...(grupos.get(f.rubro) ?? []), f]));
   return [...grupos];
+}
+
+/**
+ * Mediciones que ya no cuentan: las corregidas explícitamente y las que tienen otra posterior
+ * con la misma fecha de medición (la última registrada manda, igual que en la base). Pasa con el
+ * avance que se deriva al ítem al corregir la medición de una tarea.
+ */
+export function medicionesReemplazadas(entries: MedicionBase[]): Map<string, 'corregida' | 'reemplazada'> {
+  const out = new Map<string, 'corregida' | 'reemplazada'>();
+  entries.forEach(e => { if (e.supersedesEntryId) out.set(e.supersedesEntryId, 'corregida'); });
+  const vigentes = entries.filter(e => !out.has(e.id));
+  for (const e of vigentes) {
+    if (vigentes.some(o => o.id !== e.id && o.measuredOn === e.measuredOn && o.recordedAt > e.recordedAt)) {
+      out.set(e.id, 'reemplazada');
+    }
+  }
+  return out;
 }
 
 /**
@@ -132,6 +165,8 @@ export function avanceSinFecha(items: ItemParaAvance[], entries: (MedicionBase &
   return items.filter(i => {
     const p = i.progress || 0;
     if (p <= 0) return false;
+    // Un ítem sin costo no mueve la curva ni se certifica: avisar de él confunde.
+    if (i.totalCost !== undefined && !(i.totalCost > 0)) return false;
     const u = ultima.get(i.id);
     return !u || Math.abs(u.cumulativePercent - p) > 0.005;
   });

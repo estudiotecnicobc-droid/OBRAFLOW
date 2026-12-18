@@ -367,7 +367,7 @@ const ReportViewer: React.FC<{ report: HubReportId; organizationId: string; onBa
         <div className="text-center py-12 text-slate-400 text-sm">Organización no disponible. Recargá la página.</div>
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 p-6">
-          {report === 'explosion' && <ConsolidatedProjectReport organizationId={organizationId} />}
+          {report === 'explosion' && <ConsolidatedProjectReport organizationId={organizationId} localSource={src} />}
           {report === 'apu-empresa' && <APUSummaryReport organizationId={organizationId} />}
           {report === 'desglose-fecha' && <BudgetBreakdownReport organizationId={organizationId} />}
         </div>

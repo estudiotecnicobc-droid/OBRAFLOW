@@ -287,13 +287,15 @@ function fallbackCommercialUnit(nombre: string, unit: string): string {
 
 /**
  * purchaseQty de fallback para materiales sin CF inyectado.
- * - Hormigón: redondeo a 2 decimales hacia arriba (ej: 1.498 → 1.50)
+ * - Hormigón: múltiplos de 0,5 m³ hacia arriba, como la «Compra sugerida» (9,08 → 9,5)
  * - Acero ya tiene CF inyectado por injectSteelConversionFactor → no llega aquí
+ * - Piezas que se compran por unidad (ladrillos, bloques): entero hacia arriba (739,37 → 740)
  * - Encofrado y default: cantidad técnica (se compra exacto)
  */
-function fallbackPurchaseQty(nombre: string, cantidad: number): number {
+export function fallbackPurchaseQty(nombre: string, cantidad: number, unit = ''): number {
   const n = nombre.toLowerCase();
-  if (n.includes('hormig')) return Math.ceil(cantidad * 100) / 100;
+  if (n.includes('hormig')) return Math.ceil(cantidad * 2 - 1e-9) / 2;
+  if (/^(un|u|unid|unidad|unidades|pza|pieza|piezas)\.?$/i.test(unit.trim())) return Math.ceil(cantidad - 1e-9);
   return cantidad;
 }
 
@@ -515,7 +517,7 @@ export function mapMaterialToReal(
     priceSource: matchedBy === 'missing' ? undefined : matched?.priceSource,
     conversionFactor,
     commercialUnit,
-    purchaseQty: convertToCommercial(m.cantidad, conversionFactor) ?? fallbackPurchaseQty(m.nombre, m.cantidad),
+    purchaseQty: convertToCommercial(m.cantidad, conversionFactor) ?? fallbackPurchaseQty(m.nombre, m.cantidad, m.unit),
   };
 }
 
@@ -582,7 +584,7 @@ export function consolidateResolved(
         acc.cantidad = parseFloat((acc.cantidad + m.cantidad).toFixed(4));
         acc.totalCost = parseFloat((acc.unitCost * acc.cantidad).toFixed(2));
         // Recomputar purchaseQty sobre la cantidad acumulada final
-        acc.purchaseQty = convertToCommercial(acc.cantidad, acc.conversionFactor) ?? fallbackPurchaseQty(acc.nombre, acc.cantidad);
+        acc.purchaseQty = convertToCommercial(acc.cantidad, acc.conversionFactor) ?? fallbackPurchaseQty(acc.nombre, acc.cantidad, acc.unit);
       }
     }
   }

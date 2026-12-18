@@ -8,6 +8,13 @@ export interface QuickInput {
   unit: string;
   note?: string;
   options?: { value: number; label: string }[];
+  /**
+   * El valor por defecto está pensado para una vivienda de 70 m². Si se conoce la superficie de la
+   * obra, se ajusta: 'area' en proporción, 'perimeter' con la raíz, 'count' en proporción y redondeado.
+   */
+  scale?: 'area' | 'perimeter' | 'count';
+  /** Aviso que depende de lo cargado (por ejemplo, que el sistema elegido ya trae lo que se pide). */
+  hint?: (v: V) => string | undefined;
 }
 
 export interface QuickCalc {

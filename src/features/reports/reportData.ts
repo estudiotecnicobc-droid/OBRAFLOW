@@ -1,8 +1,10 @@
 import type {
-  BudgetItem, Crew, LaborCategory, Material, Task, TaskCrewYield, TaskLaborYield, TaskToolYield, TaskYield, Tool,
+  BudgetItem, Crew, LaborCategory, Material, RpcAPUSummary, RpcConsolidatedResult, RpcResourceLine, Task, TaskCrewYield,
+  TaskLaborYield, TaskToolYield, TaskYield, Tool,
 } from '../../../types';
 import { calculateHourlyLaborCost, calculateUnitPrice } from '../../../services/calculationService';
-import { piecePurchase } from '../../../utils/purchase';
+import { piecePurchase, purchasePack } from '../../../utils/purchase';
+import { materialFamily, TRAMITES_Y_TASAS } from './materialFamily';
 
 /** Jornada que usa el motor de precios unitarios (calculateUnitPrice). */
 export const WORKDAY_HOURS = 9;
@@ -49,9 +51,10 @@ export interface PurchaseLine {
 type Acc = Map<string, { mat: Material; qty: number; rubros: Set<string> }>;
 
 function toPurchaseLine(mat: Material, qty: number, rubros: Set<string>): PurchaseLine {
-  const cf = mat.conversionFactor && mat.conversionFactor > 1 ? mat.conversionFactor : 1;
+  const pack = purchasePack(mat);
+  const cf = pack?.factor ?? 1;
   const purchaseQty = cf > 1 ? Math.ceil(qty / cf - 1e-9) : piecePurchase(mat.unit, qty) ?? Math.ceil(qty - 1e-9);
-  const purchaseUnit = cf > 1 ? (mat.commercialUnit || mat.commercialFormat || `${cf} ${mat.unit}`) : mat.unit;
+  const purchaseUnit = pack?.unit ?? mat.unit;
   const purchaseUnitCost = (mat.cost || 0) * cf;
   return {
     id: mat.id,
@@ -63,7 +66,7 @@ function toPurchaseLine(mat: Material, qty: number, rubros: Set<string>): Purcha
     unitCost: mat.cost || 0,
     purchaseUnitCost,
     purchaseCost: purchaseQty * purchaseUnitCost,
-    category: mat.category?.trim() || 'Otros materiales',
+    category: materialFamily(mat),
     rubros: [...rubros].sort(),
   };
 }
@@ -112,8 +115,10 @@ export type QuoteGrouping = 'material' | 'rubro' | 'tarea';
 const taskLabel = (task?: Task) =>
   task ? (task.code ? `${task.code} · ${task.name}` : task.name) : 'Tarea sin nombre';
 
-const groupKeyFn = (by: QuoteGrouping) => (mat: Material, task: Task | undefined): string =>
-  by === 'material' ? (mat.category?.trim() || 'Otros materiales')
+const groupKeyFn = (by: QuoteGrouping) => (mat: Material, task: Task | undefined): string | null =>
+  // Las tasas y los trámites no se le piden a un proveedor (QA obra 6).
+  materialFamily(mat) === TRAMITES_Y_TASAS ? null
+    : by === 'material' ? materialFamily(mat)
     : by === 'rubro' ? rubroOf(task)
       : taskLabel(task);
 
@@ -143,10 +148,10 @@ export function buildQuoteSections(
   const fn = groupKeyFn(opts.by);
   const allowed = opts.include ? new Set(opts.include) : null;
   if (!opts.separate) {
-    const acc = accumulate(src, (m, t) => (!allowed || allowed.has(fn(m, t)) ? '' : null)).get('');
+    const acc = accumulate(src, (m, t) => { const k = fn(m, t); return k !== null && (!allowed || allowed.has(k)) ? '' : null; }).get('');
     return acc ? [{ lines: accToLines(acc) }].filter(s => s.lines.length > 0) : [];
   }
-  return [...accumulate(src, (m, t) => { const k = fn(m, t); return !allowed || allowed.has(k) ? k : null; }).entries()]
+  return [...accumulate(src, (m, t) => { const k = fn(m, t); return k !== null && (!allowed || allowed.has(k)) ? k : null; }).entries()]
     .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
     .map(([title, acc]) => ({ title, lines: accToLines(acc) }))
     .filter(s => s.lines.length > 0);
@@ -334,4 +339,89 @@ export function buildApuSheets(src: ReportSource): ApuSheet[] {
       };
     })
     .sort((a, b) => a.rubro.localeCompare(b.rubro, 'es', { numeric: true }) || a.name.localeCompare(b.name));
+}
+
+// ── Explosión de insumos con los APU de la obra ─────────────────────────────
+
+/**
+ * Materiales, mano de obra y equipos totales de la obra con los mismos rendimientos y precios
+ * que el presupuesto (mano de obra con cargas sociales y seguro). Lo que una tarea tiene como
+ * precio global, sin desglose, va en una línea «Sin desglose» para que los totales coincidan.
+ */
+export function buildResourceExplosion(src: ReportSource): RpcConsolidatedResult {
+  type Line = { name: string; unit: string; qty: number; cost: number; sources: Set<string> };
+  const mats = new Map<string, Line>();
+  const labor = new Map<string, Line>();
+  const equip = new Map<string, Line>();
+  const add = (m: Map<string, Line>, key: string, name: string, unit: string, qty: number, cost: number, source: string) => {
+    if (qty <= 0 && cost <= 0) return;
+    const e = m.get(key) ?? { name, unit, qty: 0, cost: 0, sources: new Set<string>() };
+    e.qty += qty;
+    e.cost += cost;
+    e.sources.add(source);
+    m.set(key, e);
+  };
+  const totals = { material: 0, labor: 0, equipment: 0 };
+  const apuSummary: RpcAPUSummary[] = [];
+
+  for (const sheet of buildApuSheets(src)) {
+    const q = sheet.budgetQty;
+    let matLines = 0;
+    for (const y of src.yieldsIndex[sheet.taskId] || []) {
+      const mat = src.materialsMap[y.materialId];
+      if (!mat) continue;
+      // Igual que el precio unitario del presupuesto: cantidad del APU, sin desperdicio.
+      const qty = y.quantity * q;
+      add(mats, mat.id, mat.name, mat.unit, qty, qty * (mat.cost || 0), sheet.name);
+      matLines += qty * (mat.cost || 0);
+    }
+    let labLines = 0;
+    for (const r of sheet.labor) { add(labor, r.name, r.name, 'HH', r.qty * q, r.subtotal * q, sheet.name); labLines += r.subtotal * q; }
+    let eqLines = 0;
+    for (const r of sheet.equipment) { add(equip, r.name, r.name, 'HM', r.qty * q, r.subtotal * q, sheet.name); eqLines += r.subtotal * q; }
+
+    const matTotal = (sheet.materialCost + sheet.fixedCost) * q;
+    const labTotal = sheet.laborCost * q;
+    const eqTotal = sheet.equipmentCost * q;
+    if (matTotal - matLines > 0.5) add(mats, 'sin-desglose', 'Sin desglose (precio global de la tarea)', 'gl', 0, matTotal - matLines, sheet.name);
+    if (labTotal - labLines > 0.5) add(labor, 'sin-desglose', 'Sin desglose (precio global de la tarea)', 'gl', 0, labTotal - labLines, sheet.name);
+    if (eqTotal - eqLines > 0.5) add(equip, 'sin-desglose', 'Sin desglose (precio global de la tarea)', 'gl', 0, eqTotal - eqLines, sheet.name);
+    totals.material += Math.max(matTotal, matLines);
+    totals.labor += Math.max(labTotal, labLines);
+    totals.equipment += Math.max(eqTotal, eqLines);
+    apuSummary.push({
+      masterTaskId: sheet.taskId, name: sheet.name, requestedQty: q,
+      unitCosts: { material: sheet.materialCost + sheet.fixedCost, labor: sheet.laborCost, equipment: sheet.equipmentCost, total: sheet.unitCost },
+    });
+  }
+
+  const toLines = (m: Map<string, Line>): RpcResourceLine[] => [...m.entries()]
+    .map(([id, e]) => {
+      const mat = src.materialsMap[id];
+      const pack = mat ? purchasePack(mat) : undefined;
+      // Cantidad de compra: en la unidad comercial (o la bolsa) si hay; si no, la técnica redondeada hacia arriba.
+      const purchase = pack
+        ? { conversionFactor: pack.factor, commercialUnit: pack.unit, purchaseQuantity: Math.ceil(e.qty / pack.factor - 1e-9) }
+        : mat && e.qty > 0 ? { purchaseQuantity: piecePurchase(e.unit, e.qty) ?? Math.ceil(e.qty - 1e-9) } : {};
+      return {
+        resourceId: id, code: mat?.code ?? '', name: e.name, unit: e.unit,
+        totalQuantity: e.qty, unitCost: e.qty > 0 ? e.cost / e.qty : 0, totalCost: e.cost,
+        sourceTaskNames: [...e.sources].sort(),
+        ...purchase,
+      } as RpcResourceLine;
+    })
+    .sort((a, b) => b.totalCost - a.totalCost);
+
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  return {
+    materials: toLines(mats),
+    labor: toLines(labor),
+    equipment: toLines(equip),
+    apuSummary,
+    totals: {
+      material: r2(totals.material), labor: r2(totals.labor), equipment: r2(totals.equipment),
+      grandTotal: r2(totals.material + totals.labor + totals.equipment),
+    },
+    computedAt: new Date().toISOString(),
+  };
 }

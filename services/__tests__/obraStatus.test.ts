@@ -85,6 +85,11 @@ describe('resumirObra', () => {
     expect(r.estado).toBe('sin_inicio');
     expect(r.detalle).toBe('El plan arranca el 02/11.');
   });
+  it('sigue sin inicio aunque haya avance cargado antes de la fecha de arranque', () => {
+    const r = resumirObra({ points, summary: summary(0, 0.1), today: '2026-10-20' });
+    expect(r.estado).toBe('sin_inicio');
+    expect(r.detalle).toBe('El plan arranca el 02/11. Ya hay 0,1 % de la obra cargado antes del inicio.');
+  });
   it('terminada', () => {
     expect(resumirObra({ points, summary: summary(100, 100), today: '2026-12-10' }).estado).toBe('terminada');
   });

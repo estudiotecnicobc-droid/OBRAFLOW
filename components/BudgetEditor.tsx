@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { printDocument } from '../utils/printDocument';
 import { generateId } from '../utils/generateId';
 import { useERP } from '../context/ERPContext';
@@ -13,7 +14,6 @@ import {
 import { setReportIntent, takeReportIntent, type BudgetPrintMode, type HubReportId } from '../src/features/reports/reportIntents';
 import { BusinessConfig, Task, MasterTask, LaborCategory, ProjectTemplate, MasterTaskMaterial, MasterTaskLabor, MasterTaskEquipment } from '../types';
 import { useBudgetTemplates } from '../hooks/useBudgetTemplates';
-import { BudgetCostComparisonPanel } from '../src/features/budgets/components/BudgetCostComparisonPanel';
 import { BudgetIndexUpdatePanel } from '../src/features/budgets/components/BudgetIndexUpdatePanel';
 import { BudgetStalenessAlert } from './BudgetStalenessAlert';
 import { PROJECT_TEMPLATES } from '../constants';
@@ -43,6 +43,8 @@ import { QuantitySourceBadge } from './QuantitySourceBadge';
 import { getQuantitySource, consumePendingHighlight } from '../utils/quantitySource';
 import { analyzeBudgetHealth, ignoreKey, type HealthIssueId, type HealthRow } from '../utils/budgetHealth';
 import { BudgetHealthBar } from './BudgetHealthBar';
+import { getProjectStage } from './ProjectStage';
+import { usePlanningHistory } from '../hooks/usePlanningHistory';
 
 interface BudgetEditorProps {
   onNavigate?: (tab: string) => void;
@@ -216,8 +218,12 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     }
   };
   // ── Presupuesto rápido: plantillas del sistema ──────────────────────────────
-  const handleQuickApply = async (rows: QuickSelection[], template: QuickTemplate): Promise<string> => {
-    const { message } = await applyQuickRows(rows, template.name);
+  const handleQuickApply = async (
+    rows: QuickSelection[], template: QuickTemplate,
+    onProgress?: (done: number, total: number, phase: 'catalog' | 'items') => void,
+    keepReference = false,
+  ): Promise<string> => {
+    const { message } = await applyQuickRows(rows, template.name, onProgress, keepReference);
     setWizardDismissed(true);
     return message;
   };
@@ -337,7 +343,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   useEffect(() => {
     if (highlightIds.size === 0) return;
     const first = document.querySelector(`[data-budget-item-id="${[...highlightIds][0]}"]`);
-    first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    first?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'start' });
     const t = setTimeout(() => setHighlightIds(new Set()), 5000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -346,7 +352,6 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   // --- PRINT PREVIEW STATE ---
   const [showPrintPreview, setShowPrintPreview] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
-  const [comparisonMode, setComparisonMode] = useState<'index' | 'dates'>('index');
   const [tableViewMode, setTableViewMode] = useState<'tecnico' | 'comercial'>('tecnico');
   const [printOptions, setPrintOptions] = useState({
       showUnitPrice: true,
@@ -464,7 +469,9 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
       
       const totalMatEq = unitMatEq * item.quantity;
       const totalLab = unitLab * item.quantity;
-      const totalItem = totalMatEq + totalLab;
+      // P.U. al centavo (totalUnitCost) por la cantidad a 4 decimales: la misma cuenta que la
+      // línea base (useProjectSchedule → baselineBuilder), así el costo directo coincide con el contrato.
+      const totalItem = Math.round(analysis.totalUnitCost * (Math.round(item.quantity * 1e4) / 1e4) * 100) / 100;
 
       if (categoryTotals[category]) {
           categoryTotals[category].mat += totalMatEq;
@@ -506,6 +513,15 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     return { grouped, categoryTotals };
   }, [project.items, tasks, pinnedRubros, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap]);
 
+  // ── Adicionales: con la obra aprobada, lo que no está en la línea base vigente ──
+  const isWorks = getProjectStage(project.status) === 'works';
+  const planHistory = usePlanningHistory(isWorks ? project.id : undefined);
+  const additionalIds = useMemo(() => {
+    if (!isWorks || !planHistory.activeBaseline) return new Set<string>();
+    const inBaseline = new Set(planHistory.activeItems.map(i => i.sourceBudgetItemId));
+    return new Set(project.items.filter(i => !inBaseline.has(i.id)).map(i => i.id));
+  }, [isWorks, planHistory.activeBaseline, planHistory.activeItems, project.items]);
+
   // ── Salud del presupuesto ────────────────────────────────────────────────
   const healthRows = useMemo((): HealthRow[] => {
     const out: HealthRow[] = [];
@@ -520,6 +536,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
         out.push({
           itemId: row.item.id,
           taskId: row.task.id,
+          code: (row.task.masterTaskId ? masterTasks.find(m => m.id === row.task.masterTaskId)?.code : undefined) ?? row.task.code,
           rubro,
           name: row.item.name || row.task.name,
           unit: row.task.unit || '',
@@ -530,11 +547,12 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
           total: row.totalItem,
           apuHasMissing: comp.hasMissing,
           measuredQuantity: src.kind === 'medido' ? src.sheet?.totalQuantity : undefined,
+          referenceQuantity: row.item.referenceQuantity ?? undefined,
         });
       }
     }
     return out;
-  }, [budgetData, yieldsIndex, materialsMap, taskLaborYieldsIndex, laborCategoriesMap, toolYieldsIndex, toolsMap, measurementSheets]);
+  }, [budgetData, yieldsIndex, materialsMap, taskLaborYieldsIndex, laborCategoriesMap, toolYieldsIndex, toolsMap, measurementSheets, masterTasks]);
 
   // Avisos descartados por el usuario («no es un error»), por obra y en este navegador.
   const ignoredKey = `obraflow_health_ignored_${project.id}`;
@@ -583,7 +601,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     highlightTimer.current = setTimeout(() => { setHighlightIds(new Set()); setFocusItemId(null); }, 8000);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       document.querySelector(`[data-budget-item-id="${itemIds[index]}"]`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'start' });
     }));
   };
 
@@ -621,9 +639,9 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
    * Map keyed by BudgetItem.id → BudgetItemSaleBreakdown.
    * Lookup O(1) en render: breakdownByItemId[row.item.id]?.salePriceUnit
    *
-   * Para totales del presupuesto usar budgetKSummary.finalSalePrice
-   * (fuente de verdad), NO la suma de salePriceTotal de los ítems
-   * (puede diferir por punto flotante).
+   * El importe de cada ítem va al centavo, como en el certificado: el total de venta de los
+   * documentos (ventaTotal) es la suma de esos importes, así coincide con lo que se lista
+   * y con el contrato que se certifica.
    */
   const breakdownByItemId = useMemo((): Record<string, BudgetItemSaleBreakdown> => {
     const inputs: ItemDirectCostInput[] = [];
@@ -641,8 +659,12 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     });
 
     const breakdowns = computeBudgetItemSaleBreakdown(inputs, budgetKSummary);
-    return Object.fromEntries(breakdowns.map(b => [b.id, b]));
+    return Object.fromEntries(breakdowns.map(b => [b.id, { ...b, salePriceTotal: Math.round(b.salePriceTotal * 100) / 100 }]));
   }, [budgetData.grouped, budgetKSummary]);
+  const ventaTotal = useMemo(
+    () => Math.round((Object.values(breakdownByItemId) as BudgetItemSaleBreakdown[]).reduce((s, b) => s + b.salePriceTotal, 0) * 100) / 100,
+    [breakdownByItemId],
+  );
 
   // Auto-expandir 'Otros' cuando tiene ítems (no está en la lista inicial de rubros)
   useEffect(() => {
@@ -726,7 +748,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     () => arrangeRubros(rubroIndexEntries, indexPref.view),
     [rubroIndexEntries, indexPref.view],
   );
-  const tableTotal = tableViewMode === 'comercial' ? budgetKSummary.finalSalePrice : grandTotals.subtotal;
+  const tableTotal = tableViewMode === 'comercial' ? ventaTotal : grandTotals.subtotal;
 
   // ── Todos los rubros a mostrar en sidebar = ERPContext + categorías dinámicas ──
   const allSidebarRubros = useMemo(() => {
@@ -814,14 +836,16 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   const budgetExisting = useMemo(() => {
     const codes: string[] = [];
     const names: string[] = [];
+    const items: { name: string; code?: string }[] = [];
     for (const it of project.items) {
       const t = tasks.find(x => x.id === it.taskId);
       if (!t) continue;
       names.push(t.name);
-      const code = t.masterTaskId ? masterTasks.find(m => m.id === t.masterTaskId)?.code : undefined;
+      const code = (t.masterTaskId ? masterTasks.find(m => m.id === t.masterTaskId)?.code : undefined) ?? t.code;
       if (code) codes.push(code);
+      items.push({ name: it.name || t.name, code });
     }
-    return { codes, names };
+    return { codes, names, items };
   }, [project.items, tasks, masterTasks]);
 
   const GLOBAL_PREFIX = 'global:';
@@ -1063,8 +1087,9 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   }
 
   const quickModal = quickOpen ? (
-    <QuickBudgetWizard orgTasks={masterTasks} initialRubro={quickRubro} existing={budgetExisting}
-      onClose={() => { setQuickOpen(false); setQuickRubro(undefined); }} onApply={handleQuickApply} />
+    <QuickBudgetWizard orgTasks={masterTasks} initialRubro={quickRubro} existing={budgetExisting} surface={project.surface}
+      onClose={() => { setQuickOpen(false); setQuickRubro(undefined); }}
+      onApply={(rows, template, onProgress) => handleQuickApply(rows, template, onProgress, true)} />
   ) : null;
 
   if (project.items.length === 0 && !wizardDismissed) {
@@ -1396,27 +1421,9 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                           <Clock size={14} /> Última actualización: {new Date().toLocaleDateString()}
                       </div>
                   </div>
-                  <div role="tablist" aria-label="Tipo de comparación" className="flex flex-wrap gap-1 border-b border-slate-200 mb-6">
-                      {([['index', 'Actualizar por índice (CAC, ICC, inflación, dólar)'], ['dates', 'Comparar precios de la base entre dos fechas']] as const).map(([id, label]) => (
-                          <button
-                              key={id}
-                              role="tab"
-                              aria-selected={comparisonMode === id}
-                              onClick={() => setComparisonMode(id)}
-                              className={`px-4 py-3 text-sm font-semibold border-b-[3px] -mb-px ${comparisonMode === id ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
-                          >
-                              {label}
-                          </button>
-                      ))}
-                  </div>
-                  {comparisonMode === 'index' ? (
-                      <BudgetIndexUpdatePanel />
-                  ) : (
-                      <BudgetCostComparisonPanel
-                          projectId={project.id}
-                          organizationId={project.organizationId}
-                      />
-                  )}
+                  {/* «Comparar precios de la base entre dos fechas» queda oculta hasta que el catálogo
+                      guarde precios por fecha: sin ese historial daba $0 en todos los ítems. */}
+                  <BudgetIndexUpdatePanel />
               </div>
           )}
 
@@ -1497,7 +1504,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                   <div className="flex items-baseline justify-between text-xs">
                                                       <span className="font-black uppercase tracking-wider text-slate-600">{section.label}</span>
                                                       <span className="font-mono font-bold text-slate-700">
-                                                          ${section.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                                          ${section.amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                           <span className="ml-2 text-slate-400 font-normal">{tableTotal > 0 ? ((section.amount / tableTotal) * 100).toFixed(1) : '0.0'}%</span>
                                                       </span>
                                                   </div>
@@ -1516,14 +1523,14 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                               <>
                                                   <td colSpan={4}></td>
                                                   <td className="p-2 text-right font-mono font-bold text-sm">
-                                                      ${totals.total.toLocaleString(undefined, {minimumFractionDigits: 2})}
+                                                      ${totals.total.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                                                   </td>
                                               </>
                                           ) : (
                                               <>
                                                   <td colSpan={1}></td>
                                                   <td className="p-2 text-right font-mono font-bold text-sm text-emerald-300">
-                                                      ${items.reduce((s, r) => s + (breakdownByItemId[r.item.id]?.salePriceTotal ?? 0), 0).toLocaleString(undefined, {minimumFractionDigits: 2})}
+                                                      ${items.reduce((s, r) => s + (breakdownByItemId[r.item.id]?.salePriceTotal ?? 0), 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                                                   </td>
                                               </>
                                           )}
@@ -1550,7 +1557,13 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                         <tr key={row.item.id} data-budget-item-id={row.item.id} className={`border-b border-slate-100 hover:bg-blue-50/30 transition-colors group ${focusItemId === row.item.id ? 'bg-teal-100 ring-2 ring-inset ring-teal-600' : highlightIds.has(row.item.id) ? 'bg-teal-50 ring-2 ring-inset ring-teal-300' : ''}`}>
                                                             {/* Description */}
                                                             <td className="p-2 pl-8">
-                                                                <div className="font-medium text-slate-700 text-xs max-w-[24rem]">{row.task.name}</div>
+                                                                <div className="font-medium text-slate-700 text-xs max-w-[24rem]">
+                                                                    {row.task.name}
+                                                                    {additionalIds.has(row.item.id) && (
+                                                                        <span title="Se agregó con la obra aprobada: no está en la línea base y se certifica como adicional, al precio de hoy."
+                                                                            className="ml-1.5 align-middle text-[9px] font-bold uppercase bg-amber-100 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded">Adicional</span>
+                                                                    )}
+                                                                </div>
                                                                 <div className="text-[9px] text-slate-400">{row.task.code}</div>
                                                             </td>
                                                             
@@ -1584,7 +1597,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                                             className="text-center text-sm font-bold text-slate-700 cursor-pointer hover:text-blue-600 hover:bg-blue-50 px-2 py-0.5 rounded transition-colors"
                                                                             title={src.kind === 'medido' ? 'Doble clic para abrir la planilla de medición' : 'Doble clic para editar'}
                                                                         >
-                                                                            {row.item.quantity}
+                                                                            {Number(row.item.quantity).toLocaleString('es-AR', { maximumFractionDigits: 2 })}
                                                                         </div>
                                                                         <QuantitySourceBadge source={src} onClick={openSheet} />
                                                                     </div>
@@ -1597,24 +1610,24 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                             {tableViewMode === 'tecnico' ? (
                                                                 <>
                                                                     <td className="p-2 text-right text-xs text-slate-500 border-l border-slate-100 font-mono">
-                                                                        ${row.unitMatEq.toFixed(2)}
+                                                                        ${row.unitMatEq.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                                     </td>
                                                                     <td className="p-2 text-right text-xs font-bold text-slate-600 bg-blue-50/20 font-mono">
-                                                                        ${row.totalMatEq.toLocaleString(undefined, {minimumFractionDigits: 2})}
+                                                                        ${row.totalMatEq.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                                                                     </td>
                                                                     <td className="p-2 text-right text-xs text-slate-500 border-l border-slate-100 font-mono">
-                                                                        ${row.unitLab.toFixed(2)}
+                                                                        ${row.unitLab.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                                     </td>
                                                                     <td className="p-2 text-right text-xs font-bold text-slate-600 bg-orange-50/20 font-mono">
-                                                                        ${row.totalLab.toLocaleString(undefined, {minimumFractionDigits: 2})}
+                                                                        ${row.totalLab.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                                                                     </td>
                                                                     <td className="p-2 text-right text-xs font-bold text-slate-800 bg-slate-100/50 border-l border-slate-200 font-mono">
-                                                                        ${row.totalItem.toLocaleString(undefined, {minimumFractionDigits: 2})}
+                                                                        ${row.totalItem.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                                                                     </td>
                                                                 </>
                                                             ) : (() => {
                                                                 const bd = breakdownByItemId[row.item.id];
-                                                                const fmt = (n: number) => n.toLocaleString(undefined, {minimumFractionDigits: 2});
+                                                                const fmt = (n: number) => n.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
                                                                 return (
                                                                     <>
                                                                         <td className="p-2 text-right text-xs text-slate-600 border-l border-slate-100 font-mono bg-emerald-50/30">
@@ -1703,19 +1716,19 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                       <div>
                           <div className="text-[10px] font-bold text-slate-400 uppercase">Materiales + Eq</div>
                           <div className="text-sm xl:text-lg font-mono font-medium text-blue-300">
-                              ${grandTotals.mat.toLocaleString(undefined, {maximumFractionDigits: 0})}
+                              ${grandTotals.mat.toLocaleString('es-AR', {maximumFractionDigits: 0})}
                           </div>
                       </div>
                       <div>
                           <div className="text-[10px] font-bold text-slate-400 uppercase">Mano de Obra</div>
                           <div className="text-sm xl:text-lg font-mono font-medium text-orange-300">
-                              ${grandTotals.lab.toLocaleString(undefined, {maximumFractionDigits: 0})}
+                              ${grandTotals.lab.toLocaleString('es-AR', {maximumFractionDigits: 0})}
                           </div>
                       </div>
                       <div>
-                          <div className="text-xs font-bold text-slate-300 uppercase mb-1">TOTAL GENERAL</div>
+                          <div className="text-xs font-bold text-slate-300 uppercase mb-1">{grandTotals.adjustmentAmount ? 'Costo directo ajustado' : 'Costo directo'}</div>
                           <div className="text-xl xl:text-3xl font-black text-white font-mono tracking-tight leading-none">
-                              ${grandTotals.finalTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                              ${grandTotals.finalTotal.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                           </div>
                       </div>
                   </div>
@@ -1731,6 +1744,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
             isOpen={showKPanel}
             onToggle={() => setShowKPanel(prev => !prev)}
             onSave={handleSaveBusinessConfig}
+            saleTotal={ventaTotal}
           />
 
           {/* CONFIGURATION SIDE PANEL (OVERLAY) */}
@@ -1760,14 +1774,20 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
 
                       {/* Panel Body */}
                       <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                          {configPanel.mode === 'add' && isWorks && (
+                              <div role="note" className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                  <strong>La obra ya está aprobada:</strong> lo que agregues entra como <strong>adicional</strong>.
+                                  {' '}No cambia el contrato{planHistory.activeBaseline ? ` (línea base «${planHistory.activeBaseline.name}»)` : ''} y se certifica aparte, al precio de hoy.
+                              </div>
+                          )}
                           
                           {/* Task Selector */}
                           {(() => {
-                              const search = taskSearch.toLowerCase();
-
                               // Normalize: strip accents, lowercase, trim
                               const normCat = (s: string) =>
                                   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+                              // Sin acentos: «latex» encuentra «Látex».
+                              const search = normCat(taskSearch);
                               const normPanel = normCat(configPanel.category);
 
                               const activeMasterTasks = masterTasks.filter(mt => mt.isActive);
@@ -1782,18 +1802,18 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
 
                               const sameCatMaster = activeMasterTasks.filter(mt =>
                                   isSameCat(mt.category) &&
-                                  (!search || mt.name.toLowerCase().includes(search))
+                                  (!search || normCat(mt.name).includes(search))
                               );
                               const otherCatMaster = activeMasterTasks.filter(mt =>
                                   !isSameCat(mt.category) &&
-                                  (!search || mt.name.toLowerCase().includes(search))
+                                  (!search || normCat(mt.name).includes(search))
                               );
 
                               const allMasterIds = new Set(activeMasterTasks.map(mt => mt.id));
                               const catProjectTasks = tasks.filter(t =>
                                   t.category === configPanel.category &&
                                   (!t.masterTaskId || !allMasterIds.has(t.masterTaskId)) &&
-                                  (!search || t.name.toLowerCase().includes(search))
+                                  (!search || normCat(t.name).includes(search))
                               );
 
                               const orgCodes = new Set(activeMasterTasks.filter(mt => mt.code).map(mt => normCat(mt.code!)));
@@ -2020,6 +2040,18 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                               <AlertCircle size={13} /> Esta tarea ya está en el presupuesto. Editá la cantidad desde el ítem existente.
                                           </p>
                                       )}
+                                      {(() => {
+                                          if (configPanel.mode !== 'add' || !configPanel.selectedTaskId || selectedGlobal) return null;
+                                          const sel = tasks.find(t => t.id === configPanel.selectedTaskId);
+                                          if (!sel) return null;
+                                          const rubroSel = officialRubro(sel.category, sel.name);
+                                          if (!rubroSel || rubroSel === panelRubro) return null;
+                                          return (
+                                              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-center gap-2">
+                                                  <AlertCircle size={13} /> Se agrega en {rubroSel}, que es el rubro de esta tarea en tu catálogo.
+                                              </p>
+                                          );
+                                      })()}
                                       {importingMaster && (
                                           <p className="text-xs text-blue-600 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
                                               Importando del catálogo maestro...
@@ -2164,7 +2196,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
           )}
 
           {/* PRINT PREVIEW MODAL */}
-          {showPrintPreview && (
+          {showPrintPreview && createPortal((
               <div className="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:p-0 print:bg-white print:static">
                   <div className="bg-white w-full max-w-6xl h-[90vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col print:h-auto print:w-full print:max-w-none print:shadow-none print:rounded-none">
                       
@@ -2456,11 +2488,11 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                                         <div className="text-[9px] text-slate-500">{row.task.code}</div>
                                                                     </td>
                                                                     <td className="py-1.5 text-center text-slate-500">{row.task.unit}</td>
-                                                                    {printOptions.showQuantity && <td className="py-1.5 text-center font-mono font-bold text-slate-700">{row.item.quantity}</td>}
-                                                                    {printOptions.showUnitPrice && <td className="py-1.5 text-right font-mono text-slate-600">${row.analysis.totalUnitCost.toFixed(2)}</td>}
-                                                                    {printOptions.showMatSubtotal && <td className="py-1.5 text-right font-mono text-slate-600">${row.totalMatEq.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>}
-                                                                    {printOptions.showLabSubtotal && <td className="py-1.5 text-right font-mono text-slate-600">${row.totalLab.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>}
-                                                                    {printOptions.showTotal && <td className="py-1.5 text-right font-mono font-bold text-slate-900">${row.totalItem.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>}
+                                                                    {printOptions.showQuantity && <td className="py-1.5 text-center font-mono font-bold text-slate-700">{Number(row.item.quantity).toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>}
+                                                                    {printOptions.showUnitPrice && <td className="py-1.5 text-right font-mono text-slate-600">${row.analysis.totalUnitCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>}
+                                                                    {printOptions.showMatSubtotal && <td className="py-1.5 text-right font-mono text-slate-600">${row.totalMatEq.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>}
+                                                                    {printOptions.showLabSubtotal && <td className="py-1.5 text-right font-mono text-slate-600">${row.totalLab.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>}
+                                                                    {printOptions.showTotal && <td className="py-1.5 text-right font-mono font-bold text-slate-900">${row.totalItem.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>}
                                                                     {printOptions.showIncidence && <td className="py-1.5 text-right font-mono text-slate-500 text-[10px]">{itemIncidence.toFixed(2)}%</td>}
                                                                 </tr>
                                                               );
@@ -2470,9 +2502,9 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                                   <td colSpan={2} className="py-2 text-right font-bold text-[10px] text-slate-500 uppercase">Subtotal {rubro}</td>
                                                                   {printOptions.showQuantity && <td></td>}
                                                                   {printOptions.showUnitPrice && <td></td>}
-                                                                  {printOptions.showMatSubtotal && <td className="py-2 text-right font-mono font-bold text-slate-700">${totals.mat.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>}
-                                                                  {printOptions.showLabSubtotal && <td className="py-2 text-right font-mono font-bold text-slate-700">${totals.lab.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>}
-                                                                  {printOptions.showTotal && <td className="py-2 text-right font-mono font-bold text-slate-900">${totals.total.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>}
+                                                                  {printOptions.showMatSubtotal && <td className="py-2 text-right font-mono font-bold text-slate-700">${totals.mat.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>}
+                                                                  {printOptions.showLabSubtotal && <td className="py-2 text-right font-mono font-bold text-slate-700">${totals.lab.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>}
+                                                                  {printOptions.showTotal && <td className="py-2 text-right font-mono font-bold text-slate-900">${totals.total.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>}
                                                                   {printOptions.showIncidence && <td className="py-2 text-right font-mono font-bold text-slate-900">{rubroIncidence.toFixed(2)}%</td>}
                                                               </tr>
                                                           )}
@@ -2489,7 +2521,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                       const isResumido = pm === 'resumido';
 
                                       if (isResumido) {
-                                          const fmt = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2 });
+                                          const fmt = (n: number) => n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                                           return (
                                               <table className="w-full text-left border-collapse text-xs">
                                                   <thead>
@@ -2562,7 +2594,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                               )}
                                                               {items.map((row) => {
                                                                   const bd = breakdownByItemId[row.item.id];
-                                                                  const fmt = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2 });
+                                                                  const fmt = (n: number) => n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                                                                   return (
                                                                       <tr key={row.item.id} className="border-b border-slate-100 break-inside-avoid">
                                                                           <td className="py-1.5 pr-2">
@@ -2570,7 +2602,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                                               <div className="text-[9px] text-slate-500">{row.task.code}</div>
                                                                           </td>
                                                                           <td className="py-1.5 text-center text-slate-500">{row.task.unit}</td>
-                                                                          <td className="py-1.5 text-center font-mono font-bold text-slate-700">{row.item.quantity}</td>
+                                                                          <td className="py-1.5 text-center font-mono font-bold text-slate-700">{Number(row.item.quantity).toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
                                                                           {isTecnico && <td className="py-1.5 text-right font-mono text-slate-600">${fmt(bd?.directCostUnit ?? 0)}</td>}
                                                                           {isInterno && <td className="py-1.5 text-right font-mono text-slate-600">${fmt(bd?.directCostTotal ?? 0)}</td>}
                                                                           {isInterno && <td className="py-1.5 text-right font-mono text-slate-500 text-[10px]">{((bd?.incidence ?? 0) * 100).toFixed(2)}%</td>}
@@ -2586,7 +2618,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                               {printOptions.showCategoryHeaders && (
                                                                   <tr className="break-inside-avoid bg-slate-50 border-t border-slate-300">
                                                                       <td colSpan={subtotalLabelColSpan} className="py-2 text-right font-bold text-[10px] text-slate-500 uppercase">Subtotal {rubro}</td>
-                                                                      <td className="py-2 text-right font-mono font-bold text-slate-900">${rubroSaleTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                                                                      <td className="py-2 text-right font-mono font-bold text-slate-900">${rubroSaleTotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                                                   </tr>
                                                               )}
                                                           </React.Fragment>
@@ -2605,18 +2637,18 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                   {printOptions.showMatSubtotal && (
                                                       <div className="text-right">
                                                           <div className="text-[10px] font-bold text-slate-500 uppercase">Total Materiales</div>
-                                                          <div className="text-sm font-mono font-bold text-slate-800">${grandTotals.mat.toLocaleString(undefined, {minimumFractionDigits: 2})}</div>
+                                                          <div className="text-sm font-mono font-bold text-slate-800">${grandTotals.mat.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
                                                       </div>
                                                   )}
                                                   {printOptions.showLabSubtotal && (
                                                       <div className="text-right">
                                                           <div className="text-[10px] font-bold text-slate-500 uppercase">Total Mano de Obra</div>
-                                                          <div className="text-sm font-mono font-bold text-slate-800">${grandTotals.lab.toLocaleString(undefined, {minimumFractionDigits: 2})}</div>
+                                                          <div className="text-sm font-mono font-bold text-slate-800">${grandTotals.lab.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
                                                       </div>
                                                   )}
                                                   <div className="text-right">
-                                                      <div className="text-[10px] font-bold text-slate-500 uppercase">TOTAL GENERAL</div>
-                                                      <div className="text-xl font-black text-slate-900 font-mono">${grandTotals.finalTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</div>
+                                                      <div className="text-[10px] font-bold text-slate-500 uppercase">{grandTotals.adjustmentAmount ? 'Costo directo ajustado' : 'Costo directo'}</div>
+                                                      <div className="text-xl font-black text-slate-900 font-mono">${grandTotals.finalTotal.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
                                                   </div>
                                               </div>
                                           </div>
@@ -2634,7 +2666,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                       ].map(({ label, val }) => (
                                                           <div key={label} className="text-right">
                                                               <div className="text-[10px] font-bold text-slate-500 uppercase">{label}</div>
-                                                              <div className="font-mono text-slate-700">${val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                                                              <div className="font-mono text-slate-700">${val.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                                           </div>
                                                       ))}
                                                   </div>
@@ -2643,13 +2675,13 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                               <div className="flex justify-end gap-8 items-end">
                                                   {printOptions.printMode === 'tecnico' && (
                                                       <div className="text-right">
-                                                          <div className="text-[10px] font-bold text-slate-500 uppercase">Costo Directo Total</div>
-                                                          <div className="text-sm font-mono font-bold text-slate-700">${grandTotals.subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                                                          <div className="text-[10px] font-bold text-slate-500 uppercase">Costo directo</div>
+                                                          <div className="text-sm font-mono font-bold text-slate-700">${grandTotals.subtotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                                       </div>
                                                   )}
                                                   <div className="text-right">
                                                       <div className="text-[10px] font-bold text-slate-500 uppercase">Precio de Venta</div>
-                                                      <div className="text-xl font-black text-slate-900 font-mono">${budgetKSummary.finalSalePrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                                                      <div className="text-xl font-black text-slate-900 font-mono">${ventaTotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                                   </div>
                                               </div>
                                           </div>
@@ -2660,7 +2692,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                       </div>
                   </div>
               </div>
-          )}
+          ), document.body)}
 
       </div>
     </div>

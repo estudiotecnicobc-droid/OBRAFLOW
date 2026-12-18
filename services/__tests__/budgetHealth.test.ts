@@ -66,6 +66,19 @@ describe('analyzeBudgetHealth', () => {
     expect(r.medido_distinto.itemIds).toEqual(['dif']);
   });
 
+  it('error de coma frente a lo que propuso el presupuesto rápido', () => {
+    const r = byId([
+      row({ itemId: 'rapido', quantity: 21.6, referenceQuantity: 2.16 }),
+      row({ itemId: 'cambio', quantity: 3, referenceQuantity: 2.16 }),
+      row({ itemId: 'uno', unit: 'u', quantity: 10, referenceQuantity: 1 }),
+      // La planilla manda sobre la referencia.
+      row({ itemId: 'planilla', quantity: 25, measuredQuantity: 25, referenceQuantity: 2.5 }),
+    ]);
+    expect(r.posible_coma.itemIds).toEqual(['rapido']);
+    expect(r.posible_coma.hint).toContain('presupuesto rápido');
+    expect(r.medido_distinto).toBeUndefined();
+  });
+
   it('concentración: solo con 5 ítems o más', () => {
     const big = row({ itemId: 'big', total: 1_000_000 });
     const small = [1, 2, 3, 4].map(i => row({ itemId: `s${i}`, total: 1000 }));
@@ -182,5 +195,32 @@ describe('analyzeBudgetHealth', () => {
       row({ itemId: 'base', unit: 'm3', unitLabor: 0, materialLines: 3 }),
     ]);
     expect(r.sin_mano_obra.itemIds).toEqual(['base']);
+  });
+});
+
+describe('ítems en planta contra la superficie de la obra', () => {
+  // Caso de la Obra 4: dormitorio de 12 m² con techo de chapa y una losa de 70 m² de más.
+  const rows = [
+    row({ itemId: 'losa', name: 'Losa de viguetas pretensadas y ladrillo', quantity: 70 }),
+    row({ itemId: 'capa', name: 'Capa de compresión de H° con malla', quantity: 70 }),
+    row({ itemId: 'chapa', name: 'Chapa prepintada trapezoidal o sinusoidal', quantity: 19.6 }),
+    row({ itemId: 'piso', name: 'Piso cerámico o porcelanato', quantity: 10.5 }),
+    row({ itemId: 'revoque', name: 'Revoque grueso interior', quantity: 30.55 }),
+  ];
+
+  it('marca la losa y la capa, no la chapa con aleros ni los revoques', () => {
+    const issue = byId(rows, 12).superficie_planta;
+    expect(issue.level).toBe('error');
+    expect(issue.itemIds).toEqual(['losa', 'capa']);
+    expect(issue.title).toContain('Losa de viguetas pretensadas y ladrillo 70 m²');
+  });
+
+  it('sin superficie cargada no opina', () => {
+    expect(byId(rows).superficie_planta).toBeUndefined();
+  });
+
+  it('se puede ignorar un ítem', () => {
+    const issues = analyzeBudgetHealth(rows, { surface: 12, ignored: new Set([ignoreKey('superficie_planta', 'losa')]) });
+    expect(issues.find(i => i.id === 'superficie_planta')!.itemIds).toEqual(['capa']);
   });
 });

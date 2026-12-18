@@ -1,7 +1,10 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
+import { todayInBuenosAires } from '../services/evmCurve';
 import { createPortal } from 'react-dom';
 import XLSXStyle from 'xlsx-js-style';
 import { useERP } from '../context/ERPContext';
+import { useAuth } from '../context/AuthContext';
+import { nombreEmpresa } from '../utils/companyName';
 import { calculateUnitPrice, addDays, calculateDuration } from '../services/calculationService';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, ComposedChart, Area, Line } from 'recharts';
 import {
@@ -11,15 +14,19 @@ import {
   BarChart2, TrendingUp, FileCheck, FolderPlus, PieChart as PieChartIcon,
   CheckCircle2, Circle, ArrowRight, BookOpen, Ruler, BarChart as BarChartIcon,
 } from 'lucide-react';
+import { useBudgetKStore, computeBudgetKSummary, DEFAULT_BUSINESS_CONFIG } from '../store/useBudgetKStore';
+import { planningHistoryService, type Certificate } from '../services/planningHistoryService';
+
 
 const COLORS = ['#0ea5e9', '#22c55e', '#9333ea', '#eab308', '#f97316', '#ef4444'];
 
 /**
  * Reporte completo de la obra (resumen, gráficos, presupuesto, insumos y fichas APU) con vista previa
- * e impresión. Se abre desde Reportes.
+ * e impresión. Se abre desde Reportes → Obra completa.
  */
 export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const { project, tasks, materials, yields, tools, toolYields, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap } = useERP();
+  const { activeOrganization } = useAuth();
+  const { project, tasks, materials, yields, tools, toolYields, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, receptions, snapshots, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap } = useERP();
   const [printScale, setPrintScale] = useState(1);
   const [companyLogo, setCompanyLogo] = useState<string | null>(null);
   const [selectedSections, setSelectedSections] = useState({
@@ -33,6 +40,24 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
   const logoInputRef = useRef<HTMLInputElement>(null);
 
   // 1. Cálculos de Estadísticas Globales
+  // Gastos generales del Cuadro Empresario (GGD + GGI), los mismos que usa el presupuesto.
+  const storedBusinessConfig = useBudgetKStore(s => s.configs[project.id]);
+  const indirectPct = useMemo(() => {
+      const cfg = project.businessConfig ?? storedBusinessConfig;
+      if (cfg) return cfg.ggdPct + cfg.ggiPct;
+      return ((project.pricing?.generalExpensesPercent ?? 15) + (project.pricing?.financialExpensesPercent ?? 3)) / 100;
+  }, [project.businessConfig, storedBusinessConfig, project.pricing]);
+  // Porcentaje de indirectos tal como se muestra: el mismo dato con que se calcula el monto (QA obra 6).
+  const indirectPctLabel = (indirectPct * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 });
+
+  // Certificados de la obra, para el reporte ejecutivo (si la base no tiene la tabla, no se muestran).
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
+  useEffect(() => {
+      let alive = true;
+      planningHistoryService.listCertificates(project.id).then(c => { if (alive) setCertificates(c); }).catch(() => { if (alive) setCertificates([]); });
+      return () => { alive = false; };
+  }, [project.id]);
+
   const stats = useMemo(() => {
     let totalCost = 0;
     let totalMaterialCost = 0;
@@ -69,9 +94,7 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
       console.warn(`[Dashboard] ${discarded}/${project.items.length} ítems descartados: task no encontrada. Tasks disponibles: ${tasks.length}`);
     }
 
-    // Costo indirecto: usa el % configurado en el proyecto. Fallback: 15%.
-    // Nota: solo se aplica sobre costo directo (totalCost), nunca sobre sí mismo.
-    const indirectPct = (project.pricing?.generalExpensesPercent ?? 15) / 100;
+    // Costo indirecto: GGD + GGI del Cuadro Empresario, sobre el costo directo.
     const indirectCost = totalCost * indirectPct;
     const totalCostWithIndirects = totalCost + indirectCost;
 
@@ -86,7 +109,7 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
       totalDurationDays,
       byRubro,
     };
-  }, [project, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap]);
+  }, [project, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap, indirectPct]);
 
   // 2. Reporte: Consolidado de Materiales (Explosión de Insumos)
   const materialList = useMemo(() => {
@@ -136,7 +159,8 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
       const itemLabor = (taskLaborYieldsIndex[item.taskId] || []).map(ly => ({
         ...ly,
         name: laborCategoriesMap[ly.laborCategoryId]?.role || 'Mano de Obra',
-        totalQty: ly.quantity * item.quantity,
+        // ly.quantity es la cantidad de personas de la cuadrilla: jornales = personas × días de trabajo.
+        totalQty: (task?.dailyYield || 0) > 0 ? (ly.quantity * item.quantity) / task!.dailyYield : 0,
         hasNoPrice: !laborCategoriesMap[ly.laborCategoryId] || laborCategoriesMap[ly.laborCategoryId].basicHourlyRate === 0,
       }));
       const unitPrice = analysis?.totalUnitCost || 0;
@@ -170,15 +194,47 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
         qty: item.quantity,
         unit: task.unit || '-',
         unitPrice: analysis.totalUnitCost,
-        total: analysis.totalUnitCost * item.quantity,
+        // Igual que el presupuesto: P.U. por cantidad a 4 decimales, al centavo.
+        total: Math.round(analysis.totalUnitCost * (Math.round(item.quantity * 1e4) / 1e4) * 100) / 100,
       });
     });
-    return Object.entries(grouped).map(([rubro, items]) => ({
-      rubro,
-      items,
-      subtotal: items.reduce((s, i) => s + i.total, 0),
-    }));
+    // Por número de rubro, no en el orden en que se cargaron (QA obra 6).
+    return Object.entries(grouped)
+      .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
+      .map(([rubro, items]) => ({
+        rubro,
+        items,
+        subtotal: items.reduce((s, i) => s + i.total, 0),
+      }));
   }, [project, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap]);
+
+  // Precio de venta con el coeficiente K del Cuadro Empresario: cada ítem al centavo, como el
+  // presupuesto y el contrato del certificado.
+  const sale = useMemo(() => {
+    const cfg = project.businessConfig ?? storedBusinessConfig ?? DEFAULT_BUSINESS_CONFIG;
+    const cd = budgetReport.reduce((s, g) => s + g.subtotal, 0);
+    const k = computeBudgetKSummary(cd, cfg).kFactor;
+    const total = budgetReport.reduce((s, g) => s + g.items.reduce((a, i) => a + Math.round(i.total * k * 100) / 100, 0), 0);
+    return { k, total: Math.round(total * 100) / 100 };
+  }, [budgetReport, project.businessConfig, storedBusinessConfig]);
+
+  // Estado de la obra para el reporte: avance ponderado por costo y certificados vigentes.
+  const obraStatus = useMemo(() => {
+    const earned = project.items.reduce((acc, item) => {
+      const task = tasks.find(t => t.id === item.taskId);
+      if (!task) return acc;
+      const a = calculateUnitPrice(task, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap, 9, taskLaborYieldsIndex);
+      return acc + a.totalUnitCost * item.quantity * (item.progress || 0) / 100;
+    }, 0);
+    const physical = stats.totalCost > 0 ? Math.min(1, earned / stats.totalCost) : 0;
+    const vigentes = certificates.filter(c => c.status !== 'voided');
+    const last = vigentes[vigentes.length - 1];
+    const label = project.status === 'completed' ? 'Finalizada'
+      : project.status === 'suspended' ? 'Suspendida'
+      : project.status === 'active' ? (physical >= 0.9995 ? 'Terminada (falta darla por finalizada)' : 'En obra')
+      : 'En presupuesto';
+    return { physical, label, certificates: vigentes.length, certified: last?.cumulativeAmount ?? 0, contract: last?.contractTotal ?? 0, lastEnd: last?.periodEnd };
+  }, [project.items, project.status, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap, taskLaborYieldsIndex, stats.totalCost, certificates]);
 
   // Pie de familias: solo costos directos (COSTO INDIRECTO se muestra en tarjeta KPI aparte).
   // Así la suma del pie = totalCost (costo directo total), sin inflación por indirectos.
@@ -254,7 +310,7 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
               </div>
               {companyLogo
                 ? <img src={companyLogo} alt="Logo" style={{ height: 52, objectFit: 'contain', maxWidth: 160 }} />
-                : <div style={{ textAlign: 'right' }}><p style={{ margin: 0, fontWeight: 700, fontSize: '13px' }}>{project.companyName || 'EMPRESA CONSTRUCTORA'}</p><p style={{ margin: 0, fontSize: '10px', color: '#94a3b8' }}>Obraflow ERP</p></div>
+                : <div style={{ textAlign: 'right' }}><p style={{ margin: 0, fontWeight: 700, fontSize: '13px' }}>{nombreEmpresa(project.companyName, activeOrganization?.name) || 'Empresa constructora'}</p><p style={{ margin: 0, fontSize: '10px', color: '#94a3b8' }}>Obraflow ERP</p></div>
               }
             </div>
             {/* Info del proyecto */}
@@ -263,7 +319,7 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
                 { label: 'Proyecto', value: project.name },
                 { label: 'Cliente', value: project.client },
                 { label: 'Ubicación', value: project.address || '—' },
-                { label: 'Inicio', value: project.startDate || '—' },
+                { label: 'Inicio', value: project.startDate ? project.startDate.slice(0, 10).split('-').reverse().join('/') : '—' },
                 { label: 'Superficie', value: project.surface ? `${project.surface} m²` : '—' },
                 { label: 'Sistema Constructivo', value: project.constructionSystem || '—' },
               ] as { label: string; value: string }[]).map(({ label, value }) => (
@@ -290,25 +346,52 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
                 ] as { label: string; value: number }[]).filter(r => r.value > 0).map((row, i) => (
                   <tr key={row.label} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '5px 8px' }}>{row.label}</td>
-                    <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${row.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
-                    <td style={{ padding: '5px 8px', textAlign: 'right', color: '#64748b' }}>{stats.totalCost > 0 ? `${((row.value / stats.totalCost) * 100).toFixed(1)}%` : '—'}</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${row.value.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right', color: '#64748b' }}>{stats.totalCost > 0 ? `${((row.value / stats.totalCost) * 100).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %` : '—'}</td>
                   </tr>
                 ))}
                 <tr style={{ background: '#f1f5f9', fontWeight: 700, borderTop: '2px solid #94a3b8' }}>
-                  <td style={{ padding: '5px 8px' }}>Costo Directo Total</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', color: '#64748b' }}>100%</td>
+                  <td style={{ padding: '5px 8px' }}>Costo directo</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', color: '#64748b' }}>100 %</td>
                 </tr>
                 <tr style={{ background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '5px 8px', color: '#475569' }}>Costos Indirectos ({project.pricing?.generalExpensesPercent ?? 15}%)</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#475569' }}>${stats.indirectCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                  <td style={{ padding: '5px 8px', color: '#475569' }}>Costos indirectos ({indirectPctLabel} %)</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#475569' }}>${stats.indirectCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   <td style={{ padding: '5px 8px', textAlign: 'right', color: '#94a3b8' }}>—</td>
                 </tr>
                 <tr style={{ background: '#1e293b', color: 'white', fontWeight: 900 }}>
-                  <td style={{ padding: '6px 8px', textTransform: 'uppercase', fontSize: '12px' }}>PRESUPUESTO TOTAL</td>
-                  <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px' }}>${stats.totalCostWithIndirects.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                  <td style={{ padding: '6px 8px', textTransform: 'uppercase', fontSize: '12px' }}>TOTAL CON INDIRECTOS</td>
+                  <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px' }}>${stats.totalCostWithIndirects.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   <td style={{ padding: '6px 8px' }}></td>
                 </tr>
+                <tr style={{ background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '5px 8px', color: '#475569' }}>Precio de venta (K {sale.k.toLocaleString('es-AR', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}, con beneficio e impuestos)</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${sale.total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', color: '#94a3b8' }}>—</td>
+                </tr>
+              </tbody>
+            </table>
+            {/* Estado de la obra: un ejecutivo de una obra terminada tiene que decirlo (QA obra 6). */}
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px', margin: '10px 0 4px' }}>
+              <tbody>
+                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '5px 8px', fontWeight: 700 }}>Estado de la obra</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', fontWeight: 700 }}>{obraStatus.label}</td>
+                </tr>
+                <tr style={{ background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '5px 8px' }}>Avance físico (ponderado por costo)</td>
+                  <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>{Math.round(obraStatus.physical * 100)} %</td>
+                </tr>
+                {obraStatus.certificates > 0 && (
+                  <tr style={{ background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '5px 8px' }}>Certificado acumulado ({obraStatus.certificates} {obraStatus.certificates === 1 ? 'certificado' : 'certificados'}{obraStatus.lastEnd ? `, al ${obraStatus.lastEnd.split('-').reverse().join('/')}` : ''})</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>
+                      ${obraStatus.certified.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {obraStatus.contract > 0 && <span style={{ color: '#64748b', fontWeight: 400 }}> de ${obraStatus.contract.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -336,11 +419,13 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
                 {rubroChartData.length > 0 && (
                   <div style={{ flex: '1 1 0', minWidth: 0 }}>
                     <p style={{ fontSize: '9px', fontWeight: 700, textAlign: 'center', color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Costo por Rubro</p>
-                    <BarChart width={340} height={170} data={rubroChartData} layout="vertical" margin={{ left: 8, right: 8 }}>
+                    {/* Una línea por rubro: con muchos rubros los nombres se encimaban (QA obra 6). */}
+                    <BarChart width={340} height={Math.max(170, rubroChartData.length * 20 + 30)} data={rubroChartData} layout="vertical" margin={{ left: 8, right: 8 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} />
                       <XAxis type="number" fontSize={8} tickFormatter={v => `$${Math.round(v/1000)}k`} />
-                      <YAxis type="category" dataKey="name" fontSize={8} width={100} />
-                      <Tooltip formatter={(v: number) => `$${v.toLocaleString()}`} />
+                      <YAxis type="category" dataKey="name" fontSize={8} width={110} interval={0}
+                        tickFormatter={(v: string) => (v.length > 24 ? `${v.slice(0, 23)}…` : v)} />
+                      <Tooltip formatter={(v: number) => `$${v.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />
                       <Bar dataKey="value" fill="#0ea5e9" isAnimationActive={false} radius={[0, 3, 3, 0]} />
                     </BarChart>
                   </div>
@@ -377,21 +462,33 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
                       {group.items.map((item, ii) => (
                         <tr key={ii} style={{ background: ii % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
                           <td style={{ padding: '4px 6px 4px 12px' }}>{item.name}</td>
-                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace' }}>{item.qty.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace' }}>{item.qty.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
                           <td style={{ padding: '4px 6px', textAlign: 'right', color: '#64748b' }}>{item.unit}</td>
-                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace' }}>${item.unitPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
-                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${item.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace' }}>${item.unitPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                          <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${item.total.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                         </tr>
                       ))}
                       <tr style={{ background: '#f1f5f9' }}>
                         <td colSpan={4} style={{ padding: '4px 6px', textAlign: 'right', fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', color: '#475569' }}>Subtotal {group.rubro}</td>
-                        <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${group.subtotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                        <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>${group.subtotal.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                       </tr>
                     </React.Fragment>
                   ))}
+                  <tr style={{ background: '#e2e8f0', fontWeight: 700, borderTop: '2px solid #94a3b8' }}>
+                    <td colSpan={4} style={{ padding: '5px 8px', textTransform: 'uppercase', fontSize: '10px' }}>Costo directo</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
+                  </tr>
+                  <tr style={{ background: '#fff', color: '#475569' }}>
+                    <td colSpan={4} style={{ padding: '4px 8px', textTransform: 'uppercase', fontSize: '9px' }}>Costos indirectos ({indirectPctLabel} %)</td>
+                    <td style={{ padding: '4px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.indirectCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
+                  </tr>
                   <tr style={{ background: '#1e293b', color: 'white', fontWeight: 900 }}>
                     <td colSpan={4} style={{ padding: '6px 8px', textTransform: 'uppercase', fontSize: '11px' }}>TOTAL CON INDIRECTOS</td>
-                    <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '13px' }}>${stats.totalCostWithIndirects.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                    <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '13px' }}>${stats.totalCostWithIndirects.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
+                  </tr>
+                  <tr style={{ background: '#fff', color: '#1e293b', fontWeight: 700 }}>
+                    <td colSpan={4} style={{ padding: '5px 8px', textTransform: 'uppercase', fontSize: '10px' }}>Precio de venta (K {sale.k.toLocaleString('es-AR', { minimumFractionDigits: 4, maximumFractionDigits: 4 })})</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'right', fontFamily: 'monospace' }}>${sale.total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                   </tr>
                 </tbody>
               </table>
@@ -422,18 +519,18 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
                     <tr key={i} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ padding: '4px 6px', fontWeight: 500 }}>{m.name}</td>
                       <td style={{ padding: '4px 6px', textAlign: 'right', color: '#64748b' }}>{m.unit}</td>
-                      <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>{m.totalQty.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                      <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>{m.totalQty.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
                       <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace', color: m.cost > 0 ? '#475569' : '#d97706', fontWeight: m.cost === 0 ? 700 : 400 }}>
-                        {m.cost > 0 ? `$${m.cost.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : 'S/P'}
+                        {m.cost > 0 ? `$${m.cost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'S/P'}
                       </td>
                       <td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: 'monospace' }}>
-                        {m.cost > 0 ? `$${(m.totalQty * m.cost).toLocaleString(undefined, { maximumFractionDigits: 0 })}` : '—'}
+                        {m.cost > 0 ? `$${(m.totalQty * m.cost).toLocaleString('es-AR', { maximumFractionDigits: 0 })}` : '—'}
                       </td>
                     </tr>
                   ))}
                   <tr style={{ background: '#e2e8f0', fontWeight: 700 }}>
                     <td colSpan={4} style={{ padding: '5px 6px', textAlign: 'right', textTransform: 'uppercase', fontSize: '9px', letterSpacing: '1px' }}>Total Materiales</td>
-                    <td style={{ padding: '5px 6px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalMaterialCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                    <td style={{ padding: '5px 6px', textAlign: 'right', fontFamily: 'monospace' }}>${stats.totalMaterialCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                   </tr>
                 </tbody>
               </table>
@@ -461,14 +558,14 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, fontSize: '9px', fontFamily: 'monospace', flexShrink: 0 }}>
                         <span style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 3, padding: '1px 6px', fontWeight: 700 }}>
-                          {t.quantity.toLocaleString(undefined, { maximumFractionDigits: 2 })} {t.taskUnit}
+                          {t.quantity.toLocaleString('es-AR', { maximumFractionDigits: 2 })} {t.taskUnit}
                         </span>
                         {t.unitPrice > 0 && (
                           <span style={{ background: '#1e293b', color: 'white', borderRadius: 3, padding: '1px 6px', fontWeight: 700 }}>
-                            P.U. ${t.unitPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })} | Total ${t.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                            P.U. ${t.unitPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} | Total ${t.total.toLocaleString('es-AR', { maximumFractionDigits: 0 })}
                           </span>
                         )}
-                        {t.taskDailyYield > 0 && <span style={{ color: '#64748b' }}>Rend. {t.taskDailyYield} {t.taskUnit}/día</span>}
+                        {t.taskDailyYield > 0 && <span style={{ color: '#64748b' }}>Rend. {t.taskDailyYield.toLocaleString('es-AR', { maximumFractionDigits: 4 })} {t.taskUnit}/día</span>}
                       </div>
                     </div>
                     {t.hasPriceWarning && (
@@ -483,7 +580,7 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
                           ? t.materials.map((m, i) => (
                               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f8fafc', padding: '1px 0', gap: 4 }}>
                                 <span style={{ color: m.hasNoPrice ? '#d97706' : '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
-                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{m.totalNeeded.toLocaleString(undefined, { maximumFractionDigits: 2 })} {m.unit}</span>
+                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{m.totalNeeded.toLocaleString('es-AR', { maximumFractionDigits: 2 })} {m.unit}</span>
                               </div>
                             ))
                           : <p style={{ color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>Sin datos</p>
@@ -495,7 +592,7 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
                           ? t.laborItems.map((l, i) => (
                               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f8fafc', padding: '1px 0', gap: 4 }}>
                                 <span style={{ color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name}</span>
-                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{l.totalQty.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{l.totalQty > 0 ? `${l.totalQty.toLocaleString('es-AR', { maximumFractionDigits: 2 })} jornales` : 'sin rendimiento'}</span>
                               </div>
                             ))
                           : <p style={{ color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>Sin datos</p>
@@ -507,7 +604,7 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
                           ? t.tools.map((to, i) => (
                               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f8fafc', padding: '1px 0', gap: 4 }}>
                                 <span style={{ color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{to.name}</span>
-                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{to.totalHours.toLocaleString(undefined, { maximumFractionDigits: 1 })} hs</span>
+                                <span style={{ fontFamily: 'monospace', color: '#64748b', flexShrink: 0 }}>{to.totalHours.toLocaleString('es-AR', { maximumFractionDigits: 1 })} hs</span>
                               </div>
                             ))
                           : <p style={{ color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>Sin datos</p>
@@ -666,7 +763,7 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
               >
                 <Printer size={16} /> Imprimir / PDF
               </button>
-              <button onClick={onClose} aria-label="Cerrar" className="p-2 hover:bg-slate-100 rounded-lg text-slate-500"><X size={20}/></button>
+              <button onClick={onClose} aria-label="Cerrar vista previa" className="p-2 hover:bg-slate-100 rounded-lg text-slate-500"><X size={20}/></button>
             </div>
           </div>
 
