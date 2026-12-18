@@ -1,7 +1,19 @@
 import type { QuickRow, QuickTemplate, V } from './types';
 
-export function defaultValues(t: QuickTemplate): V {
-  return Object.fromEntries(t.inputs.map(i => [i.key, i.default]));
+/** Superficie de la vivienda para la que están pensados los valores por defecto. */
+export const DEFAULT_SURFACE = 70;
+
+export function defaultValues(t: QuickTemplate, ctx?: { surface?: number }): V {
+  const s = ctx?.surface && ctx.surface > 0 ? ctx.surface : 0;
+  return Object.fromEntries(t.inputs.map(i => {
+    if (!s || !i.scale || !i.default) return [i.key, i.default];
+    const r = s / DEFAULT_SURFACE;
+    const v = i.scale === 'area' ? i.default * r
+      : i.scale === 'perimeter' ? i.default * Math.sqrt(r)
+      : Math.max(1, Math.round(i.default * r));
+    // Las cantidades en unidades van enteras.
+    return [i.key, i.unit === 'u' ? Math.max(1, Math.round(v)) : Math.round(v * 100) / 100];
+  }));
 }
 
 /** Medidas + valores calculados, en el orden en que se definen. */

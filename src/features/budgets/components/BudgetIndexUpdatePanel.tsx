@@ -205,9 +205,13 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
       const b = valueAt(pts, basePeriod)!;
       const t = valueAt(pts, targetPeriod)!;
       const fmtV = (v: number) => v.toLocaleString('es-AR', { maximumFractionDigits: 2 });
+      // Algunas series (IPC encadenado) tienen valores de muchas cifras: ahí se muestra solo la variación.
+      const legible = Math.max(b, t) < 1e6;
       return {
         comp: comps.length === 4 ? 'Todo el presupuesto' : comps.map(c => COMPONENT_LABEL[c]).join(' y '),
-        text: `${INDEX_SERIES[code].label}: ${fmtV(t)} (${formatPeriod(targetPeriod)}) ÷ ${fmtV(b)} (${formatPeriod(basePeriod)}) =`,
+        text: legible
+          ? `${INDEX_SERIES[code].label}: ${fmtV(t)} (${formatPeriod(targetPeriod)}) ÷ ${fmtV(b)} (${formatPeriod(basePeriod)}) =`
+          : `${INDEX_SERIES[code].label}: variación de ${formatPeriod(basePeriod)} a ${formatPeriod(targetPeriod)} =`,
         f: t / b,
       };
     });
@@ -237,7 +241,7 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
         factors, totals: updatedTotals, items: updatedItems,
       }));
       setVersions(prev => [...prev, ...created]);
-      setMessage({ ok: true, text: `Se guardó la versión ${next}. Las anteriores quedan guardadas para comparar.` });
+      setMessage({ ok: true, text: `Se guardó la versión ${next}. El presupuesto de la obra no cambia; las versiones quedan guardadas para comparar e imprimir.` });
     } catch (err: any) {
       setMessage({ ok: false, text: `No se pudo guardar: ${err.message}` });
     } finally {
@@ -290,7 +294,7 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900">Actualizar presupuesto por índice</h2>
-          <p className="text-sm text-slate-500">Mes base: {formatPeriod(createdMonth)} (creación de la obra){monthsSince > 0 ? ` · pasaron ${monthsSince} ${monthsSince === 1 ? 'mes' : 'meses'}` : ''}</p>
+          <p className="text-sm text-slate-500">Mes base: {formatPeriod(createdMonth)} ({project.createdAt ? 'creación de la obra' : 'inicio de la obra'}){monthsSince > 0 ? ` · pasaron ${monthsSince} ${monthsSince === 1 ? 'mes' : 'meses'}` : ''}</p>
         </div>
       </div>
 
@@ -354,7 +358,7 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
           {commonPeriods.length > 0 && (
             <div className="flex flex-wrap gap-4">
               <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
-                Mes base (publicado al crear la obra)
+                {project.createdAt ? 'Mes base (publicado al crear la obra)' : 'Mes base (del inicio de la obra)'}
                 <select value={basePeriod} onChange={e => setBasePeriod(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-sm font-normal text-slate-800">
                   {commonPeriods.slice().reverse().map(p => <option key={p} value={p}>{formatPeriod(p)}</option>)}
                 </select>
@@ -433,6 +437,10 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
             <div className="bg-slate-50 rounded-lg p-4"><div className="text-xs font-semibold text-slate-500">PRECIO DE VENTA ACTUALIZADO</div><div className="text-xl font-bold mt-1">{money(updatedTotals.sale)}</div></div>
             <div className="bg-amber-50 rounded-lg p-4"><div className="text-xs font-semibold text-amber-800">AUMENTO PARA EL CLIENTE</div><div className="text-xl font-bold mt-1 text-amber-700">{money(updatedTotals.sale - originalTotals.sale)}</div></div>
           </div>
+          <p className="text-xs text-slate-500">
+            Guardar una versión no cambia el presupuesto de la obra: queda guardada para mostrarle al cliente,
+            imprimirla y compararla. Los ítems, el total y lo que se aprueba siguen con los precios actuales.
+          </p>
           {message && (
             <div className={`text-sm rounded-lg p-3 border ${message.ok ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>{message.text}</div>
           )}

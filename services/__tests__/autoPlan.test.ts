@@ -30,7 +30,8 @@ describe('autoPlan', () => {
     const deps = buildAutoPlan(items, id);
     const has = (a: string, b: string, t = LinkType.FS) => deps.some(d => d.fromTaskId === a && d.toTaskId === b && d.type === t);
     expect(has('mamp1', 'mamp2')).toBe(true);
-    expect(has('mamp1', 'cai', LinkType.SS)).toBe(true);
+    // La capa aisladora horizontal va antes de levantar el muro.
+    expect(has('cai', 'mamp1')).toBe(true);
     expect(has('mamp2', 'agua')).toBe(true);
     expect(has('agua', 'rev')).toBe(true);
     expect(has('boca', 'rev')).toBe(true);
@@ -49,7 +50,8 @@ describe('autoPlan', () => {
     );
     const end = (x: string) => s.get(x)!.end;
     const start = (x: string) => s.get(x)!.start;
-    expect(start('mamp1')).toBe('2026-11-02');
+    expect(start('cai')).toBe('2026-11-02');
+    expect(start('mamp1') > end('cai')).toBe(true);
     expect(start('rev') > end('agua')).toBe(true);
     expect(start('pint') > end('piso')).toBe(true);
     expect(start('inod') > end('piso')).toBe(true);
@@ -153,5 +155,26 @@ describe('autoPlan con mampostería portante', () => {
       frente.map(c => ({ id: c.id, quantity: 1, dailyYield: 1, crewSize: 1 })), deps, '2026-12-31', [1, 2, 3, 4, 5], [],
     );
     for (const k of ['aviso', 'rel', 'prot', 'sill']) expect(sched.get('pic')!.start > sched.get(k)!.end).toBe(true);
+  });
+
+  it('ampliación: relleno después de fundar, capa aisladora antes del muro, film antes del contrapiso', () => {
+    const items = [
+      { id: 'exc', rubro: '03 MOVIMIENTO DE SUELOS', name: 'Excavación para zapatas' },
+      { id: 'rel', rubro: '03 MOVIMIENTO DE SUELOS', name: 'Relleno y compactación interior' },
+      { id: 'zap', rubro: '04 FUNDACIONES', name: 'Zapatas aisladas de H°A°' },
+      { id: 'capa', rubro: '07 AISLACIONES EN MUROS', name: 'Capa aisladora horizontal doble' },
+      { id: 'film', rubro: '07 AISLACIONES EN MUROS', name: 'Aislación hidrófuga bajo contrapiso' },
+      { id: 'col', rubro: '05 ESTRUCTURAS RESISTENTES', name: 'Columnas de H°A°' },
+      { id: 'muro', rubro: '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS', name: 'Muro de ladrillo' },
+      { id: 'rev', rubro: '08 REVOQUES', name: 'Revoque grueso' },
+      { id: 'cpi', rubro: '09 CONTRAPISOS', name: 'Contrapiso de cascote sobre terreno' },
+    ];
+    const deps = buildAutoPlan(items, id);
+    const sched = computeSchedule(items.map(c => ({ id: c.id, quantity: 1, dailyYield: 1, crewSize: 1 })), deps, '2026-11-02', [1, 2, 3, 4, 5], []);
+    const s = (k: string) => sched.get(k)!;
+    expect(s('rel').start > s('zap').end).toBe(true);
+    expect(s('muro').start > s('capa').end).toBe(true);
+    expect(s('film').start > s('rel').end).toBe(true);
+    expect(s('cpi').start > s('film').end).toBe(true);
   });
 });

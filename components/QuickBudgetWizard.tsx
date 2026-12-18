@@ -25,6 +25,8 @@ interface Props {
   onApply: (rows: QuickSelection[], template: QuickTemplate, onProgress?: (done: number, total: number, phase: 'catalog' | 'items') => void) => Promise<string>;
   /** Abre el asistente directo en las tareas de este rubro (por ejemplo, "34 PINTURA"). */
   initialRubro?: string;
+  /** Superficie de la obra: ajusta los valores por defecto de los rubros pensados para 70 m². */
+  surface?: number;
   /** Códigos y nombres de las tareas que ya están en el presupuesto. */
   existing?: { codes: string[]; names: string[] };
 }
@@ -52,7 +54,7 @@ const stepImage = (t: QuickTemplate) => {
 
 const TEMPLATES = QUICK_TEMPLATES.map(t => (t.id === DURLOCK_TEMPLATE.id ? DURLOCK_TEMPLATE : t));
 
-export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply, initialRubro, existing }) => {
+export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply, initialRubro, existing, surface }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [picked, setPicked] = useState<QuickTemplate[]>([]);
   const [inputsBy, setInputsBy] = useState<Record<string, V>>({});
@@ -98,7 +100,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
 
   const pick = (ts: QuickTemplate[]) => {
     setPicked(ts);
-    setInputsBy(prev => Object.fromEntries(ts.map(t => [t.id, prev[t.id] ?? defaultValues(t)])));
+    setInputsBy(prev => Object.fromEntries(ts.map(t => [t.id, prev[t.id] ?? defaultValues(t, { surface })])));
     setOverrides({});
     setStep(2);
   };
@@ -122,12 +124,12 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
     setInputsBy(p => ({ ...p, [tid]: { ...p[tid], [key]: val } }));
 
   const evaluatedBy = useMemo(
-    () => Object.fromEntries(picked.map(t => [t.id, evaluate(t, inputsBy[t.id] ?? defaultValues(t))])),
-    [picked, inputsBy],
+    () => Object.fromEntries(picked.map(t => [t.id, evaluate(t, inputsBy[t.id] ?? defaultValues(t, { surface }))])),
+    [picked, inputsBy, surface],
   );
   const baseRows = useMemo(
-    () => picked.flatMap(t => buildRows(t, inputsBy[t.id] ?? defaultValues(t))),
-    [picked, inputsBy],
+    () => picked.flatMap(t => buildRows(t, inputsBy[t.id] ?? defaultValues(t, { surface }))),
+    [picked, inputsBy, surface],
   );
   const rows: QuickSelection[] = useMemo(
     () => baseRows.map((r, i) => {
@@ -351,7 +353,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                                 {SOURCE_BADGE[row.source.kind].label}
                               </span>
                               {row.already && (
-                                <span title="Ya está en el presupuesto: no se agrega salvo que la tildes." className="text-[10px] px-1.5 py-0.5 border rounded bg-amber-50 text-amber-700 border-amber-200">
+                                <span title="Ya está en el presupuesto: no se agrega salvo que la tildes. Si la tildás, se agrega como otro ítem y el que ya está no cambia." className="text-[10px] px-1.5 py-0.5 border rounded bg-amber-50 text-amber-700 border-amber-200">
                                   Ya incluida
                                 </span>
                               )}
@@ -361,6 +363,9 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                               <FichaThumb task={{ name: row.task.name, category: row.rubro }} size="md" />
                             </div>
                             {row.task.note && <p className="text-[11px] text-slate-400 mt-0.5">{row.task.note}</p>}
+                            {row.already && row.included && (
+                              <p className="text-[11px] text-amber-700 mt-0.5">Se agrega como otro ítem; el que ya está en el presupuesto no cambia. Para corregir su cantidad, editala en el presupuesto.</p>
+                            )}
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             <input type="number" step="any" min={0} value={row.quantity} aria-label={`Cantidad de ${row.task.name}`}

@@ -72,7 +72,8 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
     const t0 = serie.length ? Math.min(serie[0].t, start) : start;
     const t1 = serie.length ? Math.max(serie[serie.length - 1].t, end) : end;
     const daysToStart = Math.round((start - now) / DAY);
-    return { estimado: !planEnd && !(project.dependencies?.length),  start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, serie, daysToStart, t0, t1, planToday, physical, financial, todayFrac: elapsed / totalDays, now: parseCivil(hoyCivil).getTime() };
+    const overdue = Math.max(0, Math.round((now - end) / DAY));
+    return { estimado: !planEnd && !(project.dependencies?.length), overdue, start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, serie, daysToStart, t0, t1, planToday, physical, financial, todayFrac: elapsed / totalDays, now: parseCivil(hoyCivil).getTime() };
   }, [project.startDate, cpmItems, evm, criticalPathStats, curve, hoyCivil, planEnd, project.dependencies]);
 
   if (!data) return null;
@@ -108,13 +109,17 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
                 <span><strong className="text-pink-700">{pct(data.todayFrac)} del plazo</strong> · {data.elapsed} días transcurridos</span>
               )
             )}
-            <span>{data.daysToStart > 0 ? `${data.totalDays} días de obra` : `${data.totalDays - data.elapsed} días restantes`}</span>
+            <span>{data.estimado ? `${data.totalDays} días estimados` : data.daysToStart > 0 ? `${data.totalDays} días de obra` : `${data.totalDays - data.elapsed} días restantes`}</span>
           </div>
           <div className="h-2 rounded-full bg-slate-200 relative">
             <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-orange-500 to-pink-600" style={{ width: `${data.todayFrac * 100}%` }} />
           </div>
           <div className="text-xs text-center text-slate-500">
-            {data.daysToStart > 0
+            {data.estimado
+              ? <>Estimado con las duraciones del presupuesto · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>
+              : data.overdue > 0
+              ? <><strong className="text-slate-800">HOY · plazo vencido hace {data.overdue} {data.overdue === 1 ? 'día' : 'días'}</strong> · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} de obra</>
+              : data.daysToStart > 0
               ? <><strong className="text-slate-800">HOY · antes del inicio</strong> · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>
               : <><strong className="text-slate-800">HOY · semana {data.week}</strong> · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>}
           </div>
@@ -163,7 +168,7 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
         </div>
         <div className="space-y-4">
           <Ring value={data.physical} color="#ea580c" label={pct(data.physical)} title="Avance físico"
-            sub={`Plan a hoy: ${pct(data.planToday)}`} delta={deltaPts < 0 ? `${deltaPts} pts vs plan` : undefined} />
+            sub={data.estimado ? 'Sin plan de trabajos todavía' : `Plan a hoy: ${pct(data.planToday)}`} delta={!data.estimado && deltaPts < 0 ? `${deltaPts} pts vs plan` : undefined} />
           <Ring value={data.financial} color="#0d9488" label={pct(data.financial)} title="Costo real" sub="Mano de obra del avance cargado más los materiales recibidos en Remitos" />
         </div>
       </div>

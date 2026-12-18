@@ -411,13 +411,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
         type: 'ol',
         items: [
           'En **Ítems y presupuesto**, tocá **Actualizar presupuesto** (en pantallas chicas es el botón $).',
-          'Elegí **Actualizar por índice (CAC, ICC, inflación, dólar)**.',
           'Elegí el índice: CAC, ICC INDEC, inflación (IPC), variación del dólar, o por componente (materiales y mano de obra con su índice; equipos con el dólar oficial).',
-          'Revisá el coeficiente y el resultado antes de aplicarlo.',
+          'Revisá el coeficiente y el resultado, y guardalo como versión.',
         ],
       },
       { type: 'p', text: 'Inflación y dólar se toman de ArgentinaDatos. CAC e ICC INDEC salen de las planillas públicas de IERIC. Si un índice no tiene valores, probá **Buscar actualización ahora** o cargalos en **Configuración → Índices**.' },
-      { type: 'p', text: 'Con la otra opción, **Comparar precios de la base entre dos fechas**, ves cuánto cambiaron los precios sin modificar el presupuesto.' },
+      { type: 'p', text: 'Guardar una versión no cambia el presupuesto de la obra: queda guardada para mostrarle al cliente, imprimirla y compararla con las anteriores. Los ítems, el total y lo que se aprueba siguen con los precios actuales.' },
     ],
   },
   {
@@ -499,7 +498,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         type: 'ol',
         items: [
           'Entrá a **Planificación → Tareas**. Si la obra todavía no tiene plan, se arma solo: una tarea por ítem, con las mismas fechas de la tabla. Tocá **Guardar plan**.',
-          'Tocá una tarea y **Desdoblar**: la plantilla de hormigón armado la parte en encofrado, armadura, hormigonado, curado (7 días corridos) y desencofrado; también hay instalación en dos etapas, mampostería por etapas (replanteo, elevación hasta el nivel de andamio y sobre andamio), revoque grueso y fino con 7 días de oreado, y por sectores. El costo del ítem se reparte entre las partes, sin duplicarse.',
+          'Tocá una tarea y **Desdoblar**: la plantilla de hormigón armado la parte en encofrado, armadura, hormigonado, curado (7 días corridos) y desencofrado; la de losa de viguetas, en apuntalamiento con viguetas y ladrillos, y armadura e instalaciones (el hormigón es la capa de compresión, así que el curado va después de ella); también hay instalación en dos etapas, mampostería por etapas (replanteo, elevación hasta el nivel de andamio y sobre andamio), revoque grueso y fino con 7 días de oreado, y por sectores. El costo del ítem se reparte entre las partes, sin duplicarse.',
           'Con **Juntar** unís varias tareas que hace la misma cuadrilla. Con **+ Espera** y **+ Hito** agregás tiempos sin trabajo y momentos clave entre dos tareas.',
           'Los ítems que tienen costo pero no tiempo propio (gastos generales, seguros, honorarios) se sacan con **Sacar del plan**. Si los dejás en el plan sin vínculos, al guardar se estiran a todo el plazo de obra. Los ítems nuevos del presupuesto aparecen en **Pendientes**.',
           'En **Gantt** ves el plan con la ruta crítica en rojo: las tareas que, si se atrasan, atrasan el fin de obra.',
@@ -810,6 +809,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-18-detalles-obra-4',
+    date: '2026-12-18',
+    tag: 'corrección',
+    title: 'Gantt de seguimiento con el plan de tareas, explosión de insumos igual al presupuesto y otros detalles',
+    body: 'El Gantt de seguimiento muestra cada ítem con las fechas del plan de tareas guardado, esperas incluidas, y vuelve a dibujar debajo la línea base fijada. La explosión de insumos de la obra abierta usa sus propios APU: la mano de obra va con cargas sociales y seguro, y los totales coinciden con el presupuesto. La plantilla de ampliación tiene la opción planta alta, sin excavación ni fundaciones y con contrapiso sobre losa, y el rubro de estructura ajusta losa, vigas, columnas y ventanas a la superficie de la obra. El plan automático pone el relleno después de las fundaciones, la capa aisladora antes de los muros y la aislación bajo contrapiso antes del contrapiso, y los ítems agregados después quedan con su rubro. Hay plantilla para desdoblar losas de viguetas. Al actualizar por índice queda claro que se guarda una versión y el presupuesto de la obra no cambia; la comparación de precios entre fechas se sacó hasta tener historial de precios. El Cuadro Empresario muestra el mismo precio de venta que la lista, Inicio usa los gastos generales del Cuadro y, sin plan de trabajos, no marca atraso.',
+    articleId: 'plan-de-trabajos',
+  },
   {
     id: '2026-12-18-detalles-obra-3',
     date: '2026-12-18',

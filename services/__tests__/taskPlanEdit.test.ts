@@ -306,3 +306,14 @@ describe('plantillas', () => {
     SPLIT_TEMPLATES.forEach(t => expect(splitProblems(t.build({ name: 'X', durationDays: 3, sectors: 4 }), true)).toEqual([]));
   });
 });
+
+describe('plantilla de desdoble para losa de viguetas', () => {
+  it('se sugiere primero y no tiene hormigonado ni curado: el hormigón es la capa de compresión', () => {
+    const [first] = suggestTemplates('Losa de viguetas pretensadas y ladrillo');
+    expect(first.key).toBe('viguetas');
+    const parts = first.build({ name: 'Losa', durationDays: 7 });
+    expect(parts.reduce((s, p) => s + p.costShare, 0)).toBe(100);
+    expect(parts.some(p => /hormigonado|curado/.test(p.name))).toBe(false);
+    expect(suggestTemplates('Losa maciza de H°A°')[0].key).toBe('hormigon');
+  });
+});

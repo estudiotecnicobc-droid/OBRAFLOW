@@ -350,3 +350,17 @@ describe('stretchOverheadTasks', () => {
     expect(stretchOverheadTasks(once, '2026-09-21', WORKING, [])).toBe(once);
   });
 });
+
+describe('planFromBudget agrupa por rubro', () => {
+  it('un ítem agregado después va con los de su rubro', () => {
+    let n = 0;
+    const plan = planFromBudget([
+      { id: 'a', name: 'Protección', rubro: '02 TRABAJOS PRELIMINARES', quantity: 1 },
+      { id: 'b', name: 'Columnas', rubro: '05 ESTRUCTURAS RESISTENTES', quantity: 1 },
+      { id: 'c', name: 'Pintura', rubro: '34 PINTURA', quantity: 1 },
+      { id: 'd', name: 'Losa', rubro: '05 ESTRUCTURAS RESISTENTES', quantity: 1 },
+    ], [], () => `t${++n}`);
+    expect(plan.tasks.map(t => t.name)).toEqual(['Protección', 'Columnas', 'Losa', 'Pintura']);
+    expect(plan.tasks.map(t => t.sortOrder)).toEqual([1, 2, 3, 4]);
+  });
+});
