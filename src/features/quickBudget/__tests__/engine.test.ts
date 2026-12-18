@@ -28,7 +28,10 @@ describe('Presupuesto rápido · plantillas', () => {
 
   QUICK_TEMPLATES.forEach((t, i) => {
     it(`${t.name}: cantidades e inclusión iguales a la planilla Excel`, () => {
-      const rows = buildRows(t, defaultValues(t));
+      // La planilla supone una vivienda con exterior; la app arranca sin exterior (QA obra 5: oficina).
+      const v = defaultValues(t);
+      if (t.id === 'pintura') v.ext = 1;
+      const rows = buildRows(t, v);
       const exp = (expected as [string, number, boolean][][])[i];
       expect(rows.map(r => r.task.name)).toEqual(exp.map(e => e[0]));
       rows.forEach((r, k) => {
@@ -105,5 +108,25 @@ describe('rubro de estructura con techo ya presupuestado', () => {
 
   it('sin techo en el presupuesto propone la losa como siempre', () => {
     expect(initialValues(est, { existingNames: ['Muro de ladrillo'] }).los).toBe(1);
+  });
+});
+
+describe('Pintura de vivienda · obra 5 (oficina de 120 m²)', () => {
+  const t = QUICK_TEMPLATES.find(x => x.id === 'pintura')!;
+  const qty = (v: Record<string, number>, name: string) => buildRows(t, v).find(r => r.task.name === name)!;
+
+  it('toma la superficie de la obra y arranca sin exterior', () => {
+    const v = defaultValues(t, { surface: 120 });
+    expect(v.sup).toBe(120);
+    expect(v.ext).toBe(0);
+    expect(qty(v, 'Hidrolavado de fachada').included).toBe(false);
+    expect(qty(v, 'Andamio tubular').included).toBe(false);
+    expect(qty(v, 'Látex para cielorrasos').quantity).toBe(120);
+  });
+
+  it('las paredes medidas reemplazan a las estimadas', () => {
+    const v = { ...defaultValues(t, { surface: 120 }), parm: 350 };
+    expect(qty(v, 'Látex interior en paredes').quantity).toBe(350);
+    expect(qty(v, 'Fijador sellador').quantity).toBe(470);
   });
 });

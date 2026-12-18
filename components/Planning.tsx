@@ -8,7 +8,8 @@ import {
   ChevronsRight, Users, Check, Layout, List, PenTool,
   ZoomIn, ZoomOut, MoveRight, Download, Printer, FileText, ChevronLeft, ChevronRight, DollarSign, TrendingUp, Crosshair,
   ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Flag, GitBranch, Activity, CalendarDays, Sparkles,
-  Maximize2, Minimize2, SlidersHorizontal, ListTree, Pencil
+  Maximize2, Minimize2, SlidersHorizontal, ListTree, Pencil,
+  Columns3,
 } from 'lucide-react';
 import { LinkType, ProjectDependency } from '../types';
 import { toLocalDate, diffDays } from '../services/calculationService';
@@ -36,6 +37,24 @@ interface PlanningProps {
   mode?: 'plan' | 'control';
   onNavigate?: (tab: string) => void;
 }
+
+/** Columnas de la tabla de planificación que se pueden ocultar (Actividad queda siempre). */
+const PLAN_COLUMNS: { key: string; label: string }[] = [
+  { key: 'id', label: 'ID' },
+  { key: 'avance', label: 'Avance %' },
+  { key: 'estado', label: 'Estado' },
+  { key: 'computo', label: 'Cómputo' },
+  { key: 'frentes', label: 'Frentes (cuadrillas)' },
+  { key: 'rend', label: 'Rendimiento base' },
+  { key: 'prod', label: 'Producción total' },
+  { key: 'duracion', label: 'Duración' },
+  { key: 'prec', label: 'Precedencia' },
+  { key: 'inicio', label: 'Fecha de inicio' },
+  { key: 'fin', label: 'Fecha de fin' },
+  { key: 'costo', label: 'Costo total' },
+];
+/** «Compacta»: lo que se calcula solo y se puede ver en otra parte. */
+const COMPACT_HIDDEN = ['id', 'estado', 'rend', 'prod', 'costo'];
 
 export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate }) => {
   const {
@@ -70,12 +89,26 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   const isControlMode = mode === 'control';
   // En Planificación el avance no se carga: se va a Avance y control (si no hay navegación, se abre el diálogo).
   const irACargarAvance = onNavigate && useDb ? () => { abrirAvanceYControlEn('cargar'); onNavigate('management'); } : null;
-  const [showGanttPanel, setShowGanttPanel] = useState(true);
+  // En el celular la tabla y el Gantt no entran lado a lado: arranca en la tabla y el botón Gantt cambia de vista.
+  const [showGanttPanel, setShowGanttPanel] = useState(
+      () => !(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches));
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(null);
   // Modo lectura por defecto: nadie cambia cantidad/avance/precedencia sin querer. "Editar"
   // habilita los inputs de la tabla (no afecta el panel de ajuste de rendimiento del APU).
   const [editMode, setEditMode] = useState(false);
+  // Columnas de la tabla que el usuario ocultó (se recuerdan en este navegador).
+  const [hiddenCols, setHiddenCols] = useState<Set<string>>(() => {
+      try { return new Set(JSON.parse(localStorage.getItem('obraflow_plan_hidden_cols') || '[]')); }
+      catch { return new Set(); }
+  });
+  const toggleCol = (k: string) => setHiddenCols(prev => {
+      const next = new Set(prev);
+      if (next.has(k)) next.delete(k); else next.add(k);
+      try { localStorage.setItem('obraflow_plan_hidden_cols', JSON.stringify([...next])); } catch { /* sin almacenamiento local */ }
+      return next;
+  });
+  const [colsMenu, setColsMenu] = useState(false);
   const [showAutoPlan, setShowAutoPlan] = useState(false);
   // Color de barra del Gantt a elección: por estado automático (default), por partida, o
   // el binario crítica/normal de antes de la Etapa B.
@@ -87,12 +120,15 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   const [showDependencies, setShowDependencies] = useState(true);
   const [showBaseline, setShowBaseline] = useState(true);
   // Vista compacta: las opciones del Gantt se despliegan a pedido (se recuerda) y hay pantalla completa.
+  // En el celular se recuerda aparte y arranca cerrada: abierta ocupa media pantalla (QA obra 5).
+  const optionsKey = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches
+      ? 'obraflow_planning_options_open_m' : 'obraflow_planning_options_open';
   const [showOptions, setShowOptionsState] = useState<boolean>(() => {
-      try { return localStorage.getItem('obraflow_planning_options_open') === '1'; } catch { return false; }
+      try { return localStorage.getItem(optionsKey) === '1'; } catch { return false; }
   });
   const setShowOptions = (fn: (v: boolean) => boolean) => setShowOptionsState(v => {
       const next = fn(v);
-      try { localStorage.setItem('obraflow_planning_options_open', next ? '1' : '0'); } catch { /* sin almacenamiento */ }
+      try { localStorage.setItem(optionsKey, next ? '1' : '0'); } catch { /* sin almacenamiento */ }
       return next;
   });
   const [fullscreen, setFullscreen] = useState(false);
@@ -164,6 +200,8 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
       [savedPlan, project.startDate, workingDays, project.nonWorkingDates],
   );
   const savedPlanEnd = savedPlanSchedule ? planFinish(savedPlanSchedule) : null;
+  // Con un plan de tareas guardado, las fechas de los ítems salen de las tareas: la duración se edita ahí.
+  const durationFromPlan = isControlMode && !!savedPlan;
 
   // En el Gantt de seguimiento, con plan de tareas guardado, cada ítem va de su primera a su última
   // tarea (esperas incluidas), como en la línea base fijada desde ese plan.
@@ -690,22 +728,27 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   // porque el Gantt tampoco lo es: con los dos usando scroll "plano" alcanza con sincronizar
   // el scrollTop para que queden alineados.
   const renderBudgetTable = () => (
-      <table className="w-full text-left border-collapse">
+      <>
+      {(hiddenCols.size > 0 || (isMobile && showGanttPanel)) && (
+          // En el celular, al lado del Gantt la tabla muestra solo la actividad.
+          <style>{(isMobile && showGanttPanel ? PLAN_COLUMNS.map(c => c.key) : [...hiddenCols]).map(k => `.plan-table [data-col="${k}"]{display:none}`).join('')}</style>
+      )}
+      <table className="plan-table w-full text-left border-collapse">
           <thead className={`bg-slate-100 text-slate-500 uppercase text-[10px] font-bold ${showGanttPanel ? '' : 'sticky top-0 z-10'}`}>
               <tr style={showGanttPanel ? { height: HEADER_HEIGHT, whiteSpace: 'nowrap' } : undefined}>
-                  <th className="hidden md:table-cell p-3 border-r border-slate-200 w-12 text-center">ID</th>
+                  <th data-col="id" className="hidden md:table-cell p-3 border-r border-slate-200 w-12 text-center">ID</th>
                   <th className={`p-3 border-r border-slate-200 ${showGanttPanel ? 'w-[220px] min-w-[150px] max-w-[220px]' : 'min-w-[200px]'}`}>Actividad</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center bg-emerald-50/50">Avance %</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center">Estado</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center bg-blue-50/50">Cómputo</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center bg-orange-50/50">Frentes (Cuadrillas)</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center">Rend. Base (u/día)</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center">Prod. Total</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center font-black text-slate-700">Duración (Días)</th>
-                  <th className="p-3 border-r border-slate-200 w-40 text-center">Precedencia</th>
-                  <th className="p-3 border-r border-slate-200 w-28 text-center">Fecha Inicio</th>
-                  <th className="p-3 border-r border-slate-200 w-28 text-center">Fecha Fin</th>
-                  <th className="p-3 w-32 text-right bg-emerald-50/50 font-bold text-emerald-700">Costo Total</th>
+                  <th data-col="avance" className="p-3 border-r border-slate-200 w-24 text-center bg-emerald-50/50">Avance %</th>
+                  <th data-col="estado" className="p-3 border-r border-slate-200 w-24 text-center">Estado</th>
+                  <th data-col="computo" className="p-3 border-r border-slate-200 w-24 text-center bg-blue-50/50">Cómputo</th>
+                  <th data-col="frentes" className="p-3 border-r border-slate-200 w-24 text-center bg-orange-50/50">Frentes (Cuadrillas)</th>
+                  <th data-col="rend" className="p-3 border-r border-slate-200 w-24 text-center">Rend. Base (u/día)</th>
+                  <th data-col="prod" className="p-3 border-r border-slate-200 w-24 text-center">Prod. Total</th>
+                  <th data-col="duracion" className="p-3 border-r border-slate-200 w-24 text-center font-black text-slate-700">Duración (Días)</th>
+                  <th data-col="prec" className="p-3 border-r border-slate-200 w-40 text-center">Precedencia</th>
+                  <th data-col="inicio" className="p-3 border-r border-slate-200 w-28 text-center">Fecha Inicio</th>
+                  <th data-col="fin" className="p-3 border-r border-slate-200 w-28 text-center">Fecha Fin</th>
+                  <th data-col="costo" className="p-3 w-32 text-right bg-emerald-50/50 font-bold text-emerald-700">Costo Total</th>
               </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-xs">
@@ -714,7 +757,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                   if (item.type === 'summary') {
                       return (
                           <tr key={item.id} style={rowStyle} className="bg-slate-100 font-bold text-slate-700">
-                              <td className="hidden md:table-cell p-2 text-center text-slate-400"></td>
+                              <td data-col="id" className="hidden md:table-cell p-2 text-center text-slate-400"></td>
                               <td className={`p-2 truncate ${showGanttPanel ? 'max-w-[220px]' : ''}`}>
                                   <button
                                       onClick={() => toggleSummary(item.id)}
@@ -726,14 +769,17 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                                       {item.taskName}
                                   </button>
                               </td>
-                              <td className="p-2 text-center text-[11px] text-slate-500">{item.progress}%</td>
-                              <td className="p-2"></td>
-                              <td className="p-2" colSpan={4}></td>
-                              <td className="p-2 text-center">{item.duration}</td>
-                              <td className="p-2"></td>
-                              <td className="p-2 text-center">{toLocalDate(item.start).toLocaleDateString()}</td>
-                              <td className="p-2 text-center">{toLocalDate(item.end).toLocaleDateString()}</td>
-                              <td className="p-2 text-right font-mono text-emerald-700">
+                              <td data-col="avance" className="p-2 text-center text-[11px] text-slate-500">{item.progress}%</td>
+                              <td data-col="estado" className="p-2"></td>
+                              <td data-col="computo" className="p-2"></td>
+                              <td data-col="frentes" className="p-2"></td>
+                              <td data-col="rend" className="p-2"></td>
+                              <td data-col="prod" className="p-2"></td>
+                              <td data-col="duracion" className="p-2 text-center">{item.duration}</td>
+                              <td data-col="prec" className="p-2"></td>
+                              <td data-col="inicio" className="p-2 text-center">{toLocalDate(item.start).toLocaleDateString()}</td>
+                              <td data-col="fin" className="p-2 text-center">{toLocalDate(item.end).toLocaleDateString()}</td>
+                              <td data-col="costo" className="p-2 text-right font-mono text-emerald-700">
                                   ${(item.totalCost || 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                               </td>
                           </tr>
@@ -747,7 +793,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
 
                   return (
                   <tr key={item.id} style={rowStyle} className={`hover:bg-slate-50 transition-colors group ${item.isCritical ? 'bg-red-50/30' : ''}`}>
-                      <td className="hidden md:table-cell p-2 text-center text-slate-400 font-mono">{item.index}</td>
+                      <td data-col="id" className="hidden md:table-cell p-2 text-center text-slate-400 font-mono">{item.index}</td>
                       <td className={`p-2 font-medium text-slate-700 ${showGanttPanel ? 'max-w-[220px]' : ''}`}>
                           <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
@@ -776,7 +822,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       </td>
 
                       {/* INPUT: Progress */}
-                      <td className="p-2 text-center bg-emerald-50/30">
+                      <td data-col="avance" className="p-2 text-center bg-emerald-50/30">
                           <div
                             className={`flex items-center justify-center gap-1 ${showGanttPanel ? '' : 'flex-col'}`}
                             title={medPercent != null ? `Según Planilla de Mediciones: ${medPercent}%` : undefined}
@@ -820,7 +866,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       </td>
 
                       {/* CALC: Estado automático */}
-                      <td className="p-2 text-center">
+                      <td data-col="estado" className="p-2 text-center">
                           {(() => {
                               const status = getItemStatus(item);
                               return (
@@ -835,7 +881,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       </td>
 
                       {/* INPUT: Quantity */}
-                      <td className="p-2 text-center bg-blue-50/30">
+                      <td data-col="computo" className="p-2 text-center bg-blue-50/30">
                           {editMode ? (
                               <input
                                 type="number"
@@ -849,7 +895,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       </td>
 
                       {/* INPUT: Crew Size */}
-                      <td className="p-2 text-center bg-orange-50/30">
+                      <td data-col="frentes" className="p-2 text-center bg-orange-50/30">
                           <div className="flex justify-center items-center gap-1">
                               <Users size={12} className="text-orange-400" />
                               {editMode ? (
@@ -867,18 +913,44 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       </td>
 
                       {/* READ ONLY: Yield (Base) */}
-                      <td className="p-2 text-center text-slate-500">
+                      <td data-col="rend" className="p-2 text-center text-slate-500">
                           {(item.dailyCapacity / item.crewSize).toFixed(2)}
                       </td>
 
                       {/* CALC: Daily Capacity */}
-                      <td className="p-2 text-center text-slate-500 font-mono">
+                      <td data-col="prod" className="p-2 text-center text-slate-500 font-mono">
                           {item.dailyCapacity.toFixed(2)}
                       </td>
 
                       {/* CALC: Duration */}
-                      <td className="p-2 text-center font-black bg-slate-50 text-sm border-l border-r border-slate-100">
-                          {item.hasYield ? (
+                      <td data-col="duracion" className="p-2 text-center font-black bg-slate-50 text-sm border-l border-r border-slate-100">
+                          {editMode && durationFromPlan ? (
+                              <span className="text-blue-600" title="Con un plan de tareas guardado, la duración se cambia en la vista Tareas.">{item.duration}</span>
+                          ) : editMode ? (
+                              <div className="flex flex-col items-center gap-0.5">
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    aria-label={`Duración en días de ${item.taskName}`}
+                                    title="Días de trabajo. Si la cambiás queda a mano y no se recalcula con el cómputo ni los frentes."
+                                    className={`w-14 p-1 text-center border rounded font-bold outline-none focus:border-blue-500 ${item.manualDuration ? 'border-blue-400 text-blue-700' : 'border-slate-300 text-slate-700'}`}
+                                    value={item.duration}
+                                    onChange={(e) => {
+                                        const v = Math.round(Number(e.target.value));
+                                        if (v >= 1) handleUpdate(item.id, 'manualDuration', v);
+                                    }}
+                                  />
+                                  {item.manualDuration ? (
+                                      <button type="button" onClick={() => handleUpdate(item.id, 'manualDuration', 0)}
+                                        className="text-[9px] font-semibold text-blue-600 hover:underline" title="Volver a calcularla con cómputo ÷ (rendimiento × frentes)">
+                                          a mano · calcular
+                                      </button>
+                                  ) : null}
+                              </div>
+                          ) : item.manualDuration ? (
+                              <span className="text-blue-600" title="Duración cargada a mano">{item.duration}<span className="text-[9px] font-semibold align-top ml-0.5">m</span></span>
+                          ) : item.hasYield ? (
                               <span className="text-blue-600">{item.duration}</span>
                           ) : (
                               <span className="text-amber-600 font-bold" title="Sin rendimiento cargado en la tarea maestra: no se puede estimar la duración real.">
@@ -888,7 +960,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       </td>
 
                       {/* INPUT: Predecessor */}
-                      <td className="p-2 text-center">
+                      <td data-col="prec" className="p-2 text-center">
                           {editMode ? (
                               <select
                                 className="w-full p-1 border border-slate-200 rounded text-[10px] text-slate-600 truncate"
@@ -914,15 +986,15 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       </td>
 
                       {/* CALC: Dates */}
-                      <td className="p-2 text-center text-slate-600">
+                      <td data-col="inicio" className="p-2 text-center text-slate-600">
                           {toLocalDate(item.start).toLocaleDateString()}
                       </td>
-                      <td className="p-2 text-center font-bold text-slate-700">
+                      <td data-col="fin" className="p-2 text-center font-bold text-slate-700">
                           {toLocalDate(item.end).toLocaleDateString()}
                       </td>
 
                       {/* CALC: Total Cost */}
-                      <td className="p-2 text-right font-mono text-emerald-600 bg-emerald-50/30 font-medium">
+                      <td data-col="costo" className="p-2 text-right font-mono text-emerald-600 bg-emerald-50/30 font-medium">
                           ${(item.totalCost || 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                       </td>
                   </tr>
@@ -930,6 +1002,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
               })}
           </tbody>
       </table>
+      </>
   );
 
   // --- GRÁFICO DE GANTT (SVG) ---
@@ -1233,8 +1306,9 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   const planVsRealChip = planVsReal
       ? {
           tone: planVsReal.status === 'ok' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : planVsReal.status === 'warning' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-red-50 border-red-200 text-red-800',
-          label: planVsReal.projectDelayDays > 0 ? `Atrasado ${planVsReal.projectDelayDays} d` : planVsReal.projectDelayDays < 0 ? `Adelantado ${-planVsReal.projectDelayDays} d` : 'En tiempo',
-          detail: `Fin de obra contra el plan base. ${planVsReal.late} atrasadas · ${planVsReal.early} adelantadas · ${planVsReal.onTime} en tiempo` +
+          // Compara la fecha de fin, no el avance: «La obra va N puntos adelantada» está en Avance y control.
+          label: planVsReal.projectDelayDays > 0 ? `Fin ${planVsReal.projectDelayDays} d tarde` : planVsReal.projectDelayDays < 0 ? `Fin ${-planVsReal.projectDelayDays} d antes` : 'Fin en fecha',
+          detail: `Fecha de fin de obra contra el plan base (el avance se compara en Avance y control). ${planVsReal.late} atrasadas · ${planVsReal.early} adelantadas · ${planVsReal.onTime} en tiempo` +
               (planVsReal.maxDelay ? ` · Mayor desfase: ${planVsReal.maxDelay.name} +${planVsReal.maxDelay.days} días` : ''),
         }
       : {
@@ -1461,6 +1535,31 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                           </button>
                       </>
                   )}
+                  {viewMode === 'table' && !isMobile && (
+                      <div className="relative">
+                          <button onClick={() => setColsMenu(v => !v)} className={chip(hiddenCols.size > 0)} aria-expanded={colsMenu}
+                            title="Elegir qué columnas ver en la tabla">
+                              <Columns3 size={14} /> Columnas{hiddenCols.size > 0 ? ` (${PLAN_COLUMNS.length - hiddenCols.size}/${PLAN_COLUMNS.length})` : ''}
+                          </button>
+                          {colsMenu && (
+                              <div className="absolute left-0 top-full mt-1 z-30 w-56 bg-white border border-slate-200 rounded-lg shadow-lg p-2 space-y-0.5">
+                                  {PLAN_COLUMNS.map(c => (
+                                      <label key={c.key} className="flex items-center gap-2 px-1.5 py-1 text-xs text-slate-700 rounded hover:bg-slate-50 cursor-pointer">
+                                          <input type="checkbox" checked={!hiddenCols.has(c.key)} onChange={() => toggleCol(c.key)} className="accent-blue-600" />
+                                          {c.label}
+                                      </label>
+                                  ))}
+                                  <div className="flex gap-2 pt-1 border-t border-slate-100 mt-1">
+                                      <button onClick={() => { PLAN_COLUMNS.forEach(c => { if (COMPACT_HIDDEN.includes(c.key) !== hiddenCols.has(c.key)) toggleCol(c.key); }); }}
+                                        className="text-[11px] font-semibold text-blue-600 hover:underline">Compacta</button>
+                                      <button onClick={() => { hiddenCols.forEach(k => toggleCol(k)); }}
+                                        className="text-[11px] font-semibold text-blue-600 hover:underline">Todas</button>
+                                      <button onClick={() => setColsMenu(false)} className="ml-auto text-[11px] text-slate-500 hover:underline">Cerrar</button>
+                                  </div>
+                              </div>
+                          )}
+                      </div>
+                  )}
                   {showsGantt && <>
                   {isMobile && (
                       <div className="flex items-center bg-white rounded-lg p-0.5 border border-slate-200">
@@ -1602,7 +1701,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
               <div className="flex-1 flex overflow-hidden">
                   <ResizableSplitPane
                       storageKey={isMobile ? 'planning-table-gantt-m' : 'planning-table-gantt-v2'}
-                      initialLeftWidth={isMobile ? 150 : 480}
+                      initialLeftWidth={isMobile ? 170 : 480}
                       minLeftWidth={isMobile ? 110 : 200}
                       splitterWidth={isMobile ? 12 : 4}
                       left={

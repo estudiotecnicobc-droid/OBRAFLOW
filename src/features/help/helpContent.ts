@@ -214,6 +214,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'p', text: 'Cada tarea llega con su análisis de precio. Después las podés editar como cualquier otro ítem.' },
+      { type: 'p', text: 'Si el presupuesto ya tiene una tarea que hace el mismo trabajo, la propuesta llega destildada con la etiqueta **Ya incluida** y dice cuál es: por ejemplo, la limpieza final de otra plantilla, o el látex de paredes cuando ya está la «Pintura látex» de Durlock, que trae fijador y látex. Si cargás dos plantillas juntas, la segunda no repite lo que ya trae la primera (**Repetida en esta carga**).' },
+      { type: 'p', text: 'En Durlock, si pedís lana de vidrio y el sistema de tabique elegido ya la trae, te lo avisa y no la agrega aparte. Los refuerzos para colgar se cargan por cantidad de muebles o TV: cada uno se computa como 1,2 ml. La plantilla de pintura toma la superficie de la obra, arranca sin exterior y acepta los m² de paredes medidos en lugar del cálculo estimado.' },
       { type: 'tip', text: 'También podés sumar tareas del Catálogo ObraFlow o del Presupuesto rápido desde cada rubro, con **Agregar Nueva Tarea**.' },
     ],
   },
@@ -374,6 +376,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
           '**Ítem en planta más grande que la obra:** una losa, capa de compresión, contrapiso, carpeta, piso o cielorraso de más de 1,5 veces la superficie de la obra (2 veces para cubiertas, por aleros y pendiente). Es un error: corregí la cantidad o la superficie de la obra.',
           '**Precio unitario muy distinto de ítems similares:** más de 5 veces mayor o menor que los del mismo rubro y la misma unidad.',
           '**Tarea repetida:** si es a propósito (por sector), cambiale el nombre a cada una.',
+          '**Ítems que hacen el mismo trabajo:** dos tareas distintas que cobran lo mismo, como dos limpiezas finales o la pintura látex de Durlock junto con el látex de paredes de la plantilla de pintura. Dejá una sola, o ignoralo si son sectores distintos.',
           '**Sin mano de obra:** la tarea lleva varios materiales pero ninguna cuadrilla.',
         ],
       },
@@ -417,6 +420,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'p', text: 'Inflación y dólar se toman de ArgentinaDatos. CAC e ICC INDEC salen de las planillas públicas de IERIC. Si un índice no tiene valores, probá **Buscar actualización ahora** o cargalos en **Configuración → Índices**.' },
+      { type: 'p', text: 'El mes base es el de la fecha de inicio de la obra (si no tiene, el de creación). Se puede cambiar en la lista **Mes base**.' },
       { type: 'p', text: 'Guardar una versión no cambia el presupuesto de la obra: queda guardada para mostrarle al cliente, imprimirla y compararla con las anteriores. Los ítems, el total y lo que se aprueba siguen con los precios actuales.' },
     ],
   },
@@ -477,6 +481,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
           'Ajustá fechas y dependencias desde la **Tabla**, y miralo en el **Gantt**.',
         ],
       },
+      { type: 'p', text: 'En los rubros que se hacen por sectores (mampostería y tabiques, revoques, contrapisos, carpetas, pisos, cielorrasos, revestimientos y pintura) el plan solapa las tareas: la siguiente arranca cuando la anterior avanzó un tercio y termina después que ella. La instalación eléctrica y sanitaria gruesa arranca con la primera cara de los tabiques. Si preferís todo en serie, destildá **Solapar las tareas que se hacen por sectores**; la ventana muestra cuántos días se ganan.' },
+      { type: 'p', text: 'Las tareas largas de esos rubros y de instalaciones aparecen en **Tareas largas que pueden ir con más frentes**, con los días que bajan (hasta 3 frentes, para quedar cerca de una semana). Tildá las que vas a poder cubrir con más gente: más frentes bajan la duración, no el costo.' },
+      { type: 'p', text: 'Con **Editar**, la duración de cada ítem se puede escribir a mano, también después de fijar el plan: queda marcada «a mano» y con **calcular** vuelve a salir del cómputo, el rendimiento y los frentes. El plan fijado no cambia, y Cómo va la obra sigue comparando contra él. Si la obra tiene plan de tareas guardado, la duración se cambia en **Tareas**.' },
+      { type: 'p', text: 'Con **Columnas** elegís qué columnas ver en la tabla; **Compacta** deja lo necesario para trabajar con el Gantt abierto. El indicador de la barra (por ejemplo, **Fin en fecha**) compara la fecha de fin contra el plan base; el avance se compara en Avance y control.' },
       { type: 'p', text: 'Durante la obra, cargá el avance real para compararlo con lo planificado.' },
       { type: 'p', text: 'Si en **Ajustes de la obra** el sistema constructivo es de mampostería portante, el plan levanta los muros antes de la losa y deja los revoques para después de la losa.' },
       { type: 'p', text: 'El orden sigue la secuencia de obra: en una remodelación, primero las protecciones y los cortes de gas, agua y luz, después la demolición, y la limpieza final al final de todo.' },
@@ -500,6 +508,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         items: [
           'Entrá a **Planificación → Tareas**. Si la obra todavía no tiene plan, se arma solo: una tarea por ítem, con las mismas fechas de la tabla. Tocá **Guardar plan**.',
           'Tocá una tarea y **Desdoblar**: la plantilla de hormigón armado la parte en encofrado, armadura, hormigonado, curado (7 días corridos) y desencofrado; la de losa de viguetas, en apuntalamiento con viguetas y ladrillos, y armadura e instalaciones (el hormigón es la capa de compresión, así que el curado va después de ella); también hay instalación en dos etapas, mampostería por etapas (replanteo, elevación hasta el nivel de andamio y sobre andamio), revoque grueso y fino con 7 días de oreado, y por sectores. El costo del ítem se reparte entre las partes, sin duplicarse.',
+          'Para cambiar cuánto dura una tarea, abrila y escribí la **Duración**: queda a mano. Con **calcular** vuelve a salir del rendimiento.',
           'Con **Juntar** unís varias tareas que hace la misma cuadrilla. Con **+ Espera** y **+ Hito** agregás tiempos sin trabajo y momentos clave entre dos tareas.',
           'Los ítems que tienen costo pero no tiempo propio (gastos generales, seguros, honorarios) se sacan con **Sacar del plan**. Si los dejás en el plan sin vínculos, al guardar se estiran a todo el plazo de obra. Los ítems nuevos del presupuesto aparecen en **Pendientes**.',
           'En **Gantt** ves el plan con la ruta crítica en rojo: las tareas que, si se atrasan, atrasan el fin de obra.',
@@ -627,7 +636,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
         items: [
           'Arriba tenés una barra con **☰** (menú), el nombre de la obra y **Guardar**. Tocá ☰ para ir a otra sección; tocá afuera para cerrarlo.',
           'Las tablas anchas se deslizan de costado con el dedo.',
-          'En **Planificación**, **Gantt** muestra el diagrama.',
+          'En **Planificación** se ve la tabla; el botón **Gantt** cambia al diagrama, con los nombres de las tareas a la izquierda. Las opciones del Gantt están detrás del ícono de controles.',
+          'Al **Registrar** avance, la carga arranca en porcentaje.',
         ],
       },
       { type: 'warn', text: 'El presupuesto todavía no está adaptado al celular: para armarlo, conviene una computadora o una tablet.' },
@@ -810,6 +820,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-18-detalles-obra-5',
+    date: '2026-12-18',
+    tag: 'mejora',
+    title: 'Plan más corto con solapes y frentes, duración a mano y tareas que no se repiten',
+    body: 'Generar plan de trabajos solapa las tareas de los rubros que se hacen por sectores y sugiere más frentes para las tareas largas, con un tilde para cada una y los días que se ganan. La duración de un ítem se puede escribir a mano en la tabla (y en Tareas), también después de fijar el plan, y la tabla tiene un menú para elegir columnas. El presupuesto rápido reconoce tareas que hacen el mismo trabajo (dos limpiezas finales, la pintura de Durlock y la de la plantilla de pintura) y Salud del presupuesto las marca. En Durlock avisa cuando el sistema ya trae lana de vidrio y los refuerzos se cargan por cantidad; la plantilla de pintura toma la superficie de la obra y arranca sin exterior. El mes base de la actualización por índice es el del inicio de la obra. En el celular, Planificación muestra la tabla o el Gantt de a uno, las opciones arrancan cerradas, el Pareto y el simulador entran en la pantalla y el avance se carga en porcentaje.',
+    articleId: 'plan-de-trabajos',
+  },
   {
     id: '2026-12-18-losa-superficie',
     date: '2026-12-18',

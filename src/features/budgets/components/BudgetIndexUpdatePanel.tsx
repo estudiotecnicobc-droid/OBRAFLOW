@@ -122,7 +122,10 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
 
   const componentSeries = seriesFor(mode, usd);
   const codes = useMemo(() => componentSeries ? [...new Set(Object.values(componentSeries))] : [], [mode, usd]);
-  const createdMonth = monthOf(project.createdAt ?? project.startDate ?? new Date());
+  // El mes base es siempre el del inicio de la obra (si no tiene, el de creación): antes tomaba la
+  // creación y, al recargar, una obra empezada en noviembre quedaba con base diciembre (QA obra 4).
+  const baseFromStart = !!project.startDate;
+  const createdMonth = monthOf(project.startDate ?? project.createdAt ?? new Date());
 
   useEffect(() => {
     budgetVersionsService.list(project.id).then(setVersions).catch(err => setMessage({ ok: false, text: `No se pudieron leer las versiones: ${err.message}` }));
@@ -294,7 +297,7 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900">Actualizar presupuesto por índice</h2>
-          <p className="text-sm text-slate-500">Mes base: {formatPeriod(createdMonth)} ({project.createdAt ? 'creación de la obra' : 'inicio de la obra'}){monthsSince > 0 ? ` · pasaron ${monthsSince} ${monthsSince === 1 ? 'mes' : 'meses'}` : ''}</p>
+          <p className="text-sm text-slate-500">Mes base: {formatPeriod(createdMonth)} ({baseFromStart ? 'inicio de la obra' : 'creación de la obra'}){monthsSince > 0 ? ` · pasaron ${monthsSince} ${monthsSince === 1 ? 'mes' : 'meses'}` : ''}</p>
         </div>
       </div>
 
@@ -358,7 +361,7 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
           {commonPeriods.length > 0 && (
             <div className="flex flex-wrap gap-4">
               <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
-                {project.createdAt ? 'Mes base (publicado al crear la obra)' : 'Mes base (del inicio de la obra)'}
+                {baseFromStart ? 'Mes base (del inicio de la obra)' : 'Mes base (publicado al crear la obra)'}
                 <select value={basePeriod} onChange={e => setBasePeriod(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-sm font-normal text-slate-800">
                   {commonPeriods.slice().reverse().map(p => <option key={p} value={p}>{formatPeriod(p)}</option>)}
                 </select>

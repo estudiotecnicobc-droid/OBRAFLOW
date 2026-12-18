@@ -368,15 +368,22 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
                         </select>
                         {multiplePreds && <span className="text-slate-400" title={`También: ${plan.dependencies.filter(d => d.successorId === task.id).slice(1).map(d => taskName(d.predecessorId)).join(', ')}`}>+{(derived.incoming.get(task.id) ?? 1) - 1}</span>}
                       </label>
-                      {task.kind !== 'milestone' && task.durationMode === 'manual' && (
-                        <label className="flex items-center gap-1 text-[11px] text-slate-500">
+                      {task.kind !== 'milestone' && (
+                        <label className="flex items-center gap-1 text-[11px] text-slate-500" title={task.durationMode === 'manual' ? 'Duración cargada a mano' : 'Duración calculada con el rendimiento y los frentes; si la cambiás queda a mano'}>
+                          Duración
                           <input
-                            type="number" min={1} step={1} inputMode="numeric"
-                            value={task.durationDays ?? 1}
-                            onChange={e => { const v = Math.max(1, Math.round(Number(e.target.value) || 1)); run(p => updateTask(p, task.id, { durationDays: v })); }}
+                            type="number" min={1} step={1} inputMode="numeric" aria-label={`Duración de ${task.name}`}
+                            value={task.durationMode === 'manual' ? task.durationDays ?? 1 : derived.schedule.get(task.id)?.duration ?? task.durationDays ?? 1}
+                            onChange={e => { const v = Math.max(1, Math.round(Number(e.target.value) || 1)); run(p => updateTask(p, task.id, { durationMode: 'manual', durationDays: v })); }}
                             className="w-14 px-1.5 py-1 border border-slate-200 rounded-md"
                           />
                           días
+                          {task.durationMode === 'manual' && (task.dailyYield ?? 0) > 0 && (
+                            <button type="button" onClick={() => run(p => updateTask(p, task.id, { durationMode: 'yield' }))}
+                              className="ml-1 text-[10px] text-blue-600 hover:underline" title="Volver a calcularla con el rendimiento y los frentes">
+                              calcular
+                            </button>
+                          )}
                         </label>
                       )}
                       <div className="flex flex-wrap gap-1.5 md:ml-auto">

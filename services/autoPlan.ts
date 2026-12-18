@@ -19,6 +19,8 @@ export interface AutoPlanItem {
   /** Rubro oficial, por ejemplo "23 INSTALACIÓN SANITARIA". */
   rubro: string;
   name: string;
+  /** Días hábiles de trabajo (con los frentes elegidos). Sin dato, la tarea no se solapa. */
+  days?: number;
 }
 
 type Pred = string | [string, LinkType, number];
@@ -95,7 +97,38 @@ const LOAD_BEARING_PREDECESSORS: Record<string, Pred[]> = {
 export interface AutoPlanOptions {
   /** Mampostería portante: los muros se levantan antes de la losa. */
   loadBearing?: boolean;
+  /**
+   * Solapar tareas que se hacen por sectores (por defecto, sí): dentro de esos rubros la tarea
+   * siguiente arranca cuando la anterior avanzó un tercio y no termina antes que ella, y la
+   * instalación gruesa arranca con la primera cara de los tabiques.
+   */
+  overlap?: boolean;
 }
+
+/**
+ * Rubros que se trabajan por sectores: mampostería y tabiques, revoques, contrapisos, carpetas,
+ * pisos, cielorrasos, revestimientos y pintura.
+ */
+export const OVERLAP_NODES = new Set(['06', '08', '09', '10', '11', '13', '14', '34']);
+
+/**
+ * Rubros que admiten más de un frente (cuadrilla) a la vez: los que se hacen por sectores y las
+ * instalaciones. La estructura, las fundaciones y las demoliciones no.
+ */
+export const CREW_NODES = new Set([...OVERLAP_NODES, '12', '15', '07', ...INST.flatMap(r => [r + 'a', r + 'b'])]);
+
+/**
+ * Días corridos que espera la tarea siguiente desde que empieza la anterior: un tercio de su
+ * duración en días hábiles. Con menos de 3 días no conviene solapar (null: va en serie).
+ */
+export function overlapLag(days?: number): number | null {
+  if (!days || days < 3) return null;
+  return Math.max(1, Math.round((days / 3) * 7 / 5));
+}
+
+/** Arranque con la tarea anterior: la instalación gruesa con la primera cara de los tabiques. */
+const AUTO_LAG = -1;
+const OVERLAP_PREDECESSORS: Record<string, Pred[]> = Object.fromEntries(INST_A.map(r => [r, [['06', LinkType.SS, AUTO_LAG]]]));
 
 /** Sistema constructivo o tipo de estructura de muros portantes. */
 export const isLoadBearing = (project: { constructionSystem?: string; structureType?: string }): boolean =>
@@ -138,7 +171,12 @@ export function planOrderFor(options: AutoPlanOptions = {}): string[] {
 }
 
 export function buildAutoPlan(items: AutoPlanItem[], newId: () => string, options: AutoPlanOptions = {}): ProjectDependency[] {
-  const predecessors = options.loadBearing ? { ...PREDECESSORS, ...LOAD_BEARING_PREDECESSORS } : PREDECESSORS;
+  const overlap = options.overlap !== false;
+  const predecessors = {
+    ...PREDECESSORS,
+    ...(options.loadBearing ? LOAD_BEARING_PREDECESSORS : {}),
+    ...(overlap ? OVERLAP_PREDECESSORS : {}),
+  };
   const groups = new Map<string, AutoPlanItem[]>();
   for (const it of items) {
     const n = planNode(it);
@@ -152,9 +190,16 @@ export function buildAutoPlan(items: AutoPlanItem[], newId: () => string, option
 
   groups.delete(OVERHEAD_NODE);
 
-  // 1. Dentro de cada rubro, en serie.
-  groups.forEach(list => {
-    for (let i = 1; i < list.length; i++) link(list[i - 1].id, list[i].id);
+  // 1. Dentro de cada rubro, en serie; en los que se hacen por sectores, solapadas.
+  groups.forEach((list, node) => {
+    for (let i = 1; i < list.length; i++) {
+      const a = list[i - 1], b = list[i];
+      const lag = overlap && OVERLAP_NODES.has(node) ? overlapLag(a.days) : null;
+      if (lag === null) { link(a.id, b.id); continue; }
+      link(a.id, b.id, LinkType.SS, lag);
+      // Y no termina antes que la anterior: no se pinta el látex de un sector sin fijador.
+      link(a.id, b.id, LinkType.FF, 1);
+    }
   });
 
   // 2. Entre rubros. Si un rubro predecesor no está en el presupuesto, se usan sus propios predecesores.
@@ -174,6 +219,13 @@ export function buildAutoPlan(items: AutoPlanItem[], newId: () => string, option
         if (p === node || done.has(p)) continue;
         done.add(p);
         const plist = groups.get(p)!;
+        if (lag === AUTO_LAG) {
+          // Arranca cuando la primera tarea del rubro anterior avanzó un tercio; si es corta, al terminar el rubro.
+          const auto = overlapLag(plist[0].days);
+          if (auto === null) link(plist[plist.length - 1].id, first.id);
+          else link(plist[0].id, first.id, LinkType.SS, auto);
+          continue;
+        }
         const from = type === LinkType.SS ? plist[0] : plist[plist.length - 1];
         link(from.id, first.id, type, lag);
       }
@@ -185,4 +237,43 @@ export function buildAutoPlan(items: AutoPlanItem[], newId: () => string, option
   if (fin) groups.forEach((list, node) => { if (node !== FINAL_NODE) link(list[list.length - 1].id, fin[0].id); });
 
   return deps;
+}
+
+export interface CrewSuggestion {
+  id: string;
+  name: string;
+  node: string;
+  crews: number;
+  days: number;
+  suggestedCrews: number;
+  suggestedDays: number;
+}
+
+/** Días hábiles con los que una tarea conviene partirse en más frentes. */
+export const CREW_TARGET_DAYS = 5;
+/** Máximo de frentes que se sugiere para una tarea. */
+export const MAX_SUGGESTED_CREWS = 3;
+
+/**
+ * Tareas largas de rubros que admiten varios frentes: cuántos frentes harían falta para bajar a
+ * `CREW_TARGET_DAYS` días, con un tope de `MAX_SUGGESTED_CREWS`. Las tareas con duración a mano
+ * no se tocan.
+ */
+export function suggestCrews(
+  items: { id: string; rubro: string; name: string; quantity: number; dailyYield?: number; crews?: number; manualDuration?: number }[],
+): CrewSuggestion[] {
+  const out: CrewSuggestion[] = [];
+  for (const it of items) {
+    if (it.manualDuration || !(it.dailyYield && it.dailyYield > 0) || !(it.quantity > 0)) continue;
+    const node = planNode(it);
+    if (!CREW_NODES.has(node)) continue;
+    const crews = Math.max(1, it.crews || 1);
+    const days = Math.ceil(it.quantity / (it.dailyYield * crews));
+    if (days <= CREW_TARGET_DAYS) continue;
+    const perCrew = Math.ceil(it.quantity / it.dailyYield);
+    const suggestedCrews = Math.min(MAX_SUGGESTED_CREWS, Math.ceil(perCrew / CREW_TARGET_DAYS));
+    if (suggestedCrews <= crews) continue;
+    out.push({ id: it.id, name: it.name, node, crews, days, suggestedCrews, suggestedDays: Math.ceil(it.quantity / (it.dailyYield * suggestedCrews)) });
+  }
+  return out;
 }
