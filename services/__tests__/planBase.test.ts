@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLAN_BASE_NAME, planBaseRefresh } from '../planBase';
+import { PLAN_BASE_NAME, planBaseRefresh, lineasBaseParaElegir } from '../planBase';
 import type { Baseline, Certificate } from '../planningHistoryService';
 
 const base = (number: number, name: string): Baseline => ({
@@ -29,5 +29,19 @@ describe('planBaseRefresh', () => {
   it('con adicionales en el presupuesto queda congelado (no se meten en el contrato)', () => {
     expect(planBaseRefresh([base(1, PLAN_BASE_NAME)], [], 1)).toBeNull();
     expect(planBaseRefresh([base(1, PLAN_BASE_NAME)], [], 0)).toEqual({ name: PLAN_BASE_NAME });
+  });
+});
+
+describe('lineasBaseParaElegir', () => {
+  const b = (id: string, name: string) => ({ id, name });
+  const lista = [b('6', 'Contrato'), b('5', 'Contrato'), b('4', 'Plan Base'), b('3', 'Plan Base'), b('2', 'Plan Base'), b('1', 'Línea base inicial')];
+  it('deja la más nueva de cada nombre', () => {
+    expect(lineasBaseParaElegir(lista).map(x => x.id)).toEqual(['6', '4', '1']);
+  });
+  it('la elegida aparece aunque sea una versión vieja', () => {
+    expect(lineasBaseParaElegir(lista, '3').map(x => x.id)).toEqual(['6', '4', '3', '1']);
+  });
+  it('sin nombre cuenta como Plan Base y no distingue mayúsculas', () => {
+    expect(lineasBaseParaElegir([b('2', ''), b('1', 'plan base')]).map(x => x.id)).toEqual(['2']);
   });
 });

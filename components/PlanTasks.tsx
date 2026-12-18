@@ -189,7 +189,7 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
       {planState.conflict && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-red-800 bg-red-50 border border-red-100 rounded-xl p-3">
           <AlertTriangle size={15} className="shrink-0" />
-          <p className="flex-1">Otra persona guardó el plan mientras lo editabas. Volvé a cargarlo para ver su versión (tus cambios sin guardar se pierden).</p>
+          <p className="flex-1">El plan se guardó en otra pestaña o lo guardó otra persona mientras lo editabas. Volvé a cargarlo para ver esa versión (tus cambios sin guardar se pierden).</p>
           <button onClick={planState.reload} className={smallBtn}>Volver a cargar</button>
         </div>
       )}

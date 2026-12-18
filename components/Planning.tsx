@@ -26,11 +26,12 @@ import { useFixBaseline } from '../hooks/useFixBaseline';
 import { planningHistoryService, BaselineItem } from '../services/planningHistoryService';
 import { ProgressDialog } from './planning/ProgressDialog';
 import { useIsMobile } from '../hooks/useMediaQuery';
+import { useDragToPan } from '../hooks/useDragToPan';
 import { abrirAvanceYControlEn } from '../services/controlNavigation';
 import { useProjectTaskPlan } from '../hooks/useProjectTaskPlan';
 import { PlanTasks } from './PlanTasks';
 import { AskDialog } from './AskDialog';
-import { PLAN_BASE_NAME, planBaseRefresh } from '../services/planBase';
+import { PLAN_BASE_NAME, planBaseRefresh, lineasBaseParaElegir } from '../services/planBase';
 
 interface PlanningProps {
   /** 'plan': armar y fijar el plan. 'control': solo el seguimiento (dentro de Avance y control). */
@@ -150,6 +151,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   // nunca se montan los dos a la vez). tableScrollRef: tabla de Planificación cuando el panel
   // de Gantt está abierto. sidebarRef: lista simplificada del Gantt en Seguimiento y Control.
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const { arrastrando: panning, panProps } = useDragToPan(scrollContainerRef);
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLDivElement>(null);
 
@@ -216,9 +218,17 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
           return { ...i, start: d.start, end: d.end, duration: Math.round((earlyFinish - earlyStart) / 86400000) + 1, earlyStart, earlyFinish };
       });
   }, [isControlMode, savedPlan, savedPlanSchedule, cpmItemsBudget]);
+  // Fin del encabezado: con cambios sin guardar en la vista Tareas, el del plan que se está editando,
+  // así coincide con lo que se ve ahí (antes caía al cronograma por ítem y mostraba otro fin).
+  const editingPlan = planState.status === 'ready' && planState.plan && planState.plan.revision !== null && planState.dirty ? planState.plan : null;
+  const editingPlanEnd = useMemo(
+      () => (editingPlan ? planFinish(schedulePlan(editingPlan, project.startDate, workingDays, project.nonWorkingDates || [])) : null),
+      [editingPlan, project.startDate, workingDays, project.nonWorkingDates],
+  );
+  const planEndShown = editingPlanEnd ?? savedPlanEnd;
   const finishDate = useMemo(
-      () => (savedPlanEnd ? toLocalDate(savedPlanEnd) : criticalPathStats.finishDate),
-      [savedPlanEnd, criticalPathStats],
+      () => (planEndShown ? toLocalDate(planEndShown) : criticalPathStats.finishDate),
+      [planEndShown, criticalPathStats],
   );
 
   // --- ESTADO AUTOMÁTICO POR TAREA (Etapa B) ---
@@ -301,14 +311,14 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   // Duración corrida (de calendario). criticalPathStats.totalDays también es corrido: los
   // días hábiles se cuentan aparte con el calendario del proyecto (workingDays + feriados).
   const naturalDays = useMemo(() => {
-      if (criticalPathStats.totalDays === 0 && !savedPlanEnd) return 0;
+      if (criticalPathStats.totalDays === 0 && !planEndShown) return 0;
       const f = finishDate;
       const finishStr = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
       return diffDays(project.startDate, finishStr);
-  }, [criticalPathStats, savedPlanEnd, finishDate, project.startDate]);
+  }, [criticalPathStats, planEndShown, finishDate, project.startDate]);
 
   const workingDaysCount = useMemo(() => {
-      if (criticalPathStats.totalDays === 0 && !savedPlanEnd) return 0;
+      if (criticalPathStats.totalDays === 0 && !planEndShown) return 0;
       const holidays = new Set((project.nonWorkingDates || []).map(h => h.date));
       const d = toLocalDate(project.startDate);
       const end = finishDate;
@@ -319,7 +329,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
           d.setDate(d.getDate() + 1);
       }
       return count;
-  }, [criticalPathStats, savedPlanEnd, finishDate, project.startDate, project.nonWorkingDates, workingDays]);
+  }, [criticalPathStats, planEndShown, finishDate, project.startDate, project.nonWorkingDates, workingDays]);
 
   const goToToday = () => {
       if (scrollContainerRef.current && todayLineX != null) {
@@ -418,7 +428,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   }, [useDb, history.activeBaseline, history.activeItems, history.baselines, selectedSnapshotId, dbBaselineItems]);
 
   const baselineOptions = useDb
-      ? history.baselines.map(b => ({ id: b.id, label: `${b.number}. ${b.name} · ${new Date(b.createdAt).toLocaleDateString()}` }))
+      ? lineasBaseParaElegir(history.baselines, selectedSnapshotId).map(b => ({ id: b.id, label: `${b.name} · ${new Date(b.createdAt).toLocaleDateString('es-AR')}` }))
       : snapshots.map(s => ({ id: s.id, label: `${s.name} · ${new Date(s.date).toLocaleDateString()}` }));
 
   const baselineQtyOf = (itemId: string, taskId: string): number => {
@@ -1331,7 +1341,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                   <Calendar size={18} className="text-blue-600" /> Planificación de Obra
               </h2>
               <span className="text-xs text-slate-500 flex items-center gap-1"><CalendarDays size={13} className="text-emerald-600" /> Inicio <b className="text-slate-800">{fmtShortDate(toLocalDate(project.startDate))}</b></span>
-              <span className="text-xs text-slate-500 flex items-center gap-1"><Clock size={13} className="text-blue-600" /> Fin <b className="text-slate-800">{hasSchedule || savedPlanEnd ? fmtShortDate(finishDate) : '—'}</b></span>
+              <span className="text-xs text-slate-500 flex items-center gap-1"><Clock size={13} className="text-blue-600" /> Fin <b className="text-slate-800">{hasSchedule || planEndShown ? fmtShortDate(finishDate) : '—'}</b>{editingPlanEnd && <span className="text-amber-600" title="Fin del plan con los cambios sin guardar de la vista Tareas">· sin guardar</span>}</span>
               <span className="hidden sm:inline text-xs text-slate-500" title={`${workingDaysCount} días hábiles · ${naturalDays} corridos`}>Duración <b className="text-slate-800">{Math.ceil(naturalDays / 7)} sem</b> <span className="text-slate-400">({workingDaysCount} háb.)</span></span>
               <span className="text-xs text-slate-500 flex items-center gap-1.5">Avance
                   <span className="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden inline-block"><span className="block h-full bg-orange-500" style={{ width: `${physicalProgress}%` }} /></span>
@@ -1372,7 +1382,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
               title="Fijar una nueva línea base"
               message="Se guarda una foto del cronograma y de los costos de hoy. Pasa a ser la línea base vigente contra la que se mide el avance."
               inputLabel="Nombre"
-              defaultValue={useDb ? `Línea base ${history.baselines.length + 1}` : `Línea base ${snapshots.length + 1}`}
+              defaultValue={useDb ? `Línea base ${lineasBaseParaElegir(history.baselines).length + 1}` : `Línea base ${snapshots.length + 1}`}
               confirmLabel="Fijar"
               onConfirm={confirmSnapshot}
               onClose={() => setAskBaseline(null)}
@@ -1703,14 +1713,18 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       storageKey={isMobile ? 'planning-table-gantt-m' : 'planning-table-gantt-v2'}
                       initialLeftWidth={isMobile ? 170 : 480}
                       minLeftWidth={isMobile ? 110 : 200}
-                      splitterWidth={isMobile ? 12 : 4}
+                      minRightWidth={isMobile ? 60 : 160}
+                      splitterWidth={isMobile ? 14 : 12}
+                      showControls
+                      leftLabel="la tabla"
+                      rightLabel="el Gantt"
                       left={
                           <div className="h-full overflow-auto" ref={tableScrollRef} onScroll={handleTableScroll}>
                               {renderBudgetTable()}
                           </div>
                       }
                       right={
-                          <div className="h-full overflow-auto bg-slate-50" ref={scrollContainerRef} onScroll={handleChartScroll}>
+                          <div className={`h-full overflow-auto bg-slate-50 select-none ${panning ? 'cursor-grabbing' : 'cursor-grab'}`} ref={scrollContainerRef} onScroll={handleChartScroll} {...panProps} title="Arrastrá con el mouse para mover el Gantt">
                               {renderGanttChart()}
                           </div>
                       }
@@ -1726,7 +1740,11 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                           storageKey={isMobile ? 'planning-gantt-sidebar-m' : 'planning-gantt-sidebar'}
                           initialLeftWidth={isMobile ? 150 : 450}
                           minLeftWidth={isMobile ? 110 : 200}
-                          splitterWidth={isMobile ? 12 : 4}
+                          minRightWidth={isMobile ? 60 : 160}
+                          splitterWidth={isMobile ? 14 : 12}
+                          showControls
+                          leftLabel="la lista"
+                          rightLabel="el Gantt"
                           left={
                               <div className="h-full bg-white overflow-y-auto flex flex-col print:hidden" ref={sidebarRef} onScroll={handleSidebarScroll}>
                           <div style={{ height: HEADER_HEIGHT }} className="shrink-0 bg-slate-100 border-b border-slate-200 flex items-center px-4 text-[11px] font-bold text-slate-600 uppercase sticky top-0 z-10 tracking-wide">
@@ -1765,7 +1783,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                               </div>
                           }
                           right={
-                              <div className="h-full overflow-auto bg-slate-50" ref={scrollContainerRef} onScroll={handleChartScroll}>
+                              <div className={`h-full overflow-auto bg-slate-50 select-none ${panning ? 'cursor-grabbing' : 'cursor-grab'}`} ref={scrollContainerRef} onScroll={handleChartScroll} {...panProps} title="Arrastrá con el mouse para mover el Gantt">
                                   {renderGanttChart()}
                               </div>
                           }

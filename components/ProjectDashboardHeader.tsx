@@ -152,12 +152,14 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
               <div className="text-xs text-slate-500">Avance acumulado en costo · obra completa</div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
-              <span className="px-2 py-1 border border-slate-200 rounded"><span className="text-blue-600">- - -</span> Planeado hoy {pct(data.planToday)}</span>
+              {data.estimado
+                ? <span className="px-2 py-1 border border-dashed border-slate-300 rounded text-slate-500">Sin plan todavía</span>
+                : <span className="px-2 py-1 border border-slate-200 rounded"><span className="text-blue-600">- - -</span> Planeado hoy {pct(data.planToday)}</span>}
               <span className="px-2 py-1 border border-slate-200 rounded"><span className="text-orange-600">●</span> Real físico {pct(data.physical)}</span>
               <span className="px-2 py-1 border border-slate-200 rounded"><span className="text-teal-600">●</span> Costo real {pct(data.financial)}</span>
             </div>
           </div>
-          <svg role="img" aria-label={`Curva S: planeado hoy ${pct(data.planToday)}, real físico ${pct(data.physical)}`} viewBox={`0 0 ${W} ${H + 20}`} className="w-full h-auto">
+          <svg role="img" aria-label={data.estimado ? `Curva S: sin plan de trabajos, real físico ${pct(data.physical)}` : `Curva S: planeado hoy ${pct(data.planToday)}, real físico ${pct(data.physical)}`} viewBox={`0 0 ${W} ${H + 20}`} className="w-full h-auto">
             {[0, 0.25, 0.5, 0.75, 1].map(v => (
               <g key={v}>
                 <line x1={L} x2={W - 10} y1={y(v)} y2={y(v)} stroke="#e2e8f0" />
@@ -167,7 +169,8 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
             {ticks.map(t => (
               <text key={t} x={xt(t)} y={B + 18} textAnchor="middle" fontSize="10" fill="#64748b">{tickLabel(t)}</text>
             ))}
-            <polyline points={planPts} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="7 5" />
+            {/* Sin plan, el cronograma por ítem no es un plan: no se dibuja la línea planeada. */}
+            {!data.estimado && <polyline points={planPts} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="7 5" />}
             {realPts && <polyline points={realPts} fill="none" stroke="#ea580c" strokeWidth="3" strokeLinejoin="round" />}
             <line x1={todayX} x2={todayX} y1={T} y2={B} stroke="#ea580c" strokeDasharray="4 4" />
             <text x={todayX} y={T - 3} textAnchor="middle" fontSize="10" fontWeight="700" fill="#ea580c">HOY</text>
@@ -175,6 +178,7 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
             <circle cx={todayX} cy={y(data.financial)} r="5" fill="#0d9488" />
           </svg>
           <p className="text-xs text-slate-500">
+            {data.estimado && <>La línea planeada aparece cuando generes el plan de trabajos en Planificación. </>}
             La línea naranja se arma con el avance cargado con fecha.
             {sinFecha.length > 0 && ` ${sinFecha.length === 1 ? 'Una tarea tiene' : `${sinFecha.length} tareas tienen`} avance sin fecha y por ahora cuenta${sinFecha.length === 1 ? '' : 'n'} como medida${sinFecha.length === 1 ? '' : 's'} hoy.`}
             {onNavigate && <> <button onClick={() => { abrirAvanceYControlEn(sinFecha.length > 0 ? 'cargar' : 'resumen'); onNavigate('management'); }} className="font-bold text-blue-700 hover:underline">Ver en Avance y control</button></>}

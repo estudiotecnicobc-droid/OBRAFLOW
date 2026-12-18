@@ -1,3 +1,4 @@
+import { medicionesReemplazadas } from '../../services/avanceRows';
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, History, Pencil } from 'lucide-react';
 import { ProgressEntry, planningHistoryService } from '../../services/planningHistoryService';
@@ -54,7 +55,7 @@ export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRe
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const superseded = useMemo(() => new Set(entries.map(e => e.supersedesEntryId).filter(Boolean)), [entries]);
+  const superseded = useMemo(() => medicionesReemplazadas(entries), [entries]);
   const history = useMemo(
     () => [...entries].sort((a, b) => (b.measuredOn + b.recordedAt).localeCompare(a.measuredOn + a.recordedAt)),
     [entries],
@@ -180,7 +181,7 @@ export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRe
                       {e.method === 'quantity' && e.quantityDone != null && `${fmtNum(e.quantityDone)} ${item.unit}. `}
                       {e.correctionReason && `Corrección: ${e.correctionReason}. `}
                       {e.note}
-                      {isSuperseded && ' (corregida)'}
+                      {isSuperseded && (superseded.get(e.id) === 'corregida' ? ' (corregida)' : ' (reemplazada por otra del mismo día)')}
                     </span>
                     {canEdit && !isSuperseded && (
                       <button onClick={() => startCorrection(e)} className="text-xs text-blue-600 hover:underline flex items-center gap-1 shrink-0"><Pencil size={12} /> Corregir</button>
