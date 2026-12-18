@@ -5,7 +5,7 @@ import { CHANGELOG, FAQ_CATEGORIES, FAQ_ITEMS, HELP_ARTICLES, HELP_SECTIONS, LAT
 const VALID_TABS = new Set([
   'dashboard', 'management', 'subcontractors', 'budget', 'grid', 'measurements', 'computo', 'apu', 'planning',
   'reception', 'tools', 'admin', 'chandias', 'reports', 'admin_resources', 'admin_catalog', 'admin_apu',
-  'company_labor', 'settings', 'project_labor', 'reports_view', 'admin_indices', 'admin_system', 'documents', 'quality',
+  'company_labor', 'company_labor_uocra', 'settings', 'project_labor', 'reports_view', 'admin_indices', 'admin_system', 'documents', 'quality',
 ]);
 
 const unique = (ids: string[]) => new Set(ids).size === ids.length;

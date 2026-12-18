@@ -778,9 +778,9 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
       <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-            <Database className="text-blue-600" /> {scope === 'labor' ? 'Personal y cuadrillas' : scope === 'catalog' ? 'Catálogo maestro' : scope === 'system' ? 'Sistema' : 'Base de Datos Maestra'}
+            <Database className="text-blue-600" /> {scope === 'labor' ? 'Oficios y cuadrillas' : scope === 'catalog' ? 'Catálogo maestro' : scope === 'system' ? 'Sistema' : 'Base de Datos Maestra'}
           </h2>
-          <p className="text-sm text-slate-500">{scope === 'labor' ? 'Oficios, jornales y cuadrillas de la empresa. Todas las obras toman la mano de obra de acá.' : scope === 'catalog' ? 'Análisis de precios, insumos, equipos, materiales y plantillas que alimentan sus presupuestos.' : scope === 'system' ? 'Respaldos, importación y datos del sistema.' : 'Gestione los insumos, tareas, equipos y cuadrillas que alimentan sus presupuestos.'}</p>
+          <p className="text-sm text-slate-500">{scope === 'labor' ? 'Cada oficio con su jornal y su % de cargas, y las cuadrillas que arman los análisis de precios.' : scope === 'catalog' ? 'Análisis de precios, insumos, equipos, materiales y plantillas que alimentan sus presupuestos.' : scope === 'system' ? 'Respaldos, importación y datos del sistema.' : 'Gestione los insumos, tareas, equipos y cuadrillas que alimentan sus presupuestos.'}</p>
         </div>
         <div className="flex gap-2 items-center">
           {/* Global Save Button */}
@@ -1217,7 +1217,7 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
               onClick={() => { cancelEdit(); setActiveSubTab('labor'); }}
               className={`flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-t-lg border-b-2 transition-all ${activeSubTab === 'labor' ? 'border-blue-500 text-blue-600 bg-white' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
             >
-              <Users size={13} /> Categorías
+              <Users size={13} /> Oficios
             </button>
             <button
               onClick={() => { cancelEdit(); setActiveSubTab('crews'); }}

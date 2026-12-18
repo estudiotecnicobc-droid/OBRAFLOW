@@ -1,19 +1,18 @@
 import React from 'react';
-import { Calculator, Table, Shapes, HardHat } from 'lucide-react';
+import { Calculator, Table, Shapes } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BudgetEditor } from './BudgetEditor';
 import { BudgetGrid } from './BudgetGrid';
 import { ParametricCalculator } from '../src/features/parametric-calculator/ParametricCalculator';
-import { LaborCostView } from '../src/features/labor-cost/LaborCostView';
+import { LaborSourceNote } from '../src/features/labor-cost/LaborSourceNote';
 
 // 'measurements' se conserva como alias de 'budget': la planilla de medición ahora vive en cada ítem.
-export const BUDGET_MODULE_TABS = ['computo', 'budget', 'grid', 'measurements', 'labor_cost'] as const;
+export const BUDGET_MODULE_TABS = ['computo', 'budget', 'grid', 'measurements'] as const;
 
 const TABS: { id: string; step?: number; label: string; icon: typeof Shapes; hint: string }[] = [
   { id: 'computo', step: 1, label: 'Cómputo', icon: Shapes, hint: 'Medí por dimensiones y mandá los ítems al presupuesto' },
   { id: 'budget', step: 2, label: 'Ítems y presupuesto', icon: Calculator, hint: 'Ítems, cantidades (con su origen) y precios' },
   { id: 'grid', step: 3, label: 'Análisis de costos', icon: Table, hint: 'Desglose del APU de cada ítem' },
-  { id: 'labor_cost', label: 'Mano de obra', icon: HardHat, hint: 'Costo por hora según la escala UOCRA, con o sin cargas sociales' },
 ];
 
 export const BudgetModule: React.FC<{ activeTab: string; onNavigate: (tab: string) => void }> = ({ activeTab, onNavigate }) => {
@@ -47,9 +46,8 @@ export const BudgetModule: React.FC<{ activeTab: string; onNavigate: (tab: strin
       })}
     </div>
     {tab === 'budget' && <BudgetEditor onNavigate={onNavigate} />}
-    {tab === 'grid' && <BudgetGrid />}
+    {tab === 'grid' && <><LaborSourceNote onNavigate={onNavigate} /><BudgetGrid /></>}
     {tab === 'computo' && organizationId && <ParametricCalculator organizationId={organizationId} onNavigate={onNavigate} />}
-    {tab === 'labor_cost' && <LaborCostView />}
   </div>
   );
 };
