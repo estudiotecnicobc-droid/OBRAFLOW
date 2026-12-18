@@ -81,6 +81,11 @@ export function filasDesdePlan(
   itemEntries: (MedicionBase & { budgetItemId: string })[],
 ): FilaAvance[] {
   const ultima = ultimaMedicionPor(taskEntries, e => e.taskId);
+  // Mediciones por ítem cargadas antes de guardar el plan de tareas: si la tarea es el ítem
+  // entero (una tarea, un ítem), su avance es el del ítem hasta que se mida la tarea.
+  const ultimaItem = ultimaMedicionPor(itemEntries, e => e.budgetItemId);
+  const tareasPorItem = new Map<string, number>();
+  plan.allocations.forEach(a => tareasPorItem.set(a.budgetItemId, (tareasPorItem.get(a.budgetItemId) ?? 0) + 1));
   const itemsPorId = new Map(items.map(i => [i.id, i]));
   const porTarea = new Map<string, string[]>();
   plan.allocations.forEach(a => porTarea.set(a.taskId, [...(porTarea.get(a.taskId) ?? []), a.budgetItemId]));
@@ -91,7 +96,8 @@ export function filasDesdePlan(
     .map(t => {
       const ids = porTarea.get(t.id) ?? [];
       const primerItem = ids.length ? itemsPorId.get(ids[0]) : undefined;
-      const u = ultima.get(t.id);
+      const u = ultima.get(t.id)
+        ?? (ids.length === 1 && tareasPorItem.get(ids[0]) === 1 ? ultimaItem.get(ids[0]) : undefined);
       return {
         tipo: 'tarea' as const,
         id: t.id,

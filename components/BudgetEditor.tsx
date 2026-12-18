@@ -471,9 +471,9 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
       
       const totalMatEq = unitMatEq * item.quantity;
       const totalLab = unitLab * item.quantity;
-      // Al centavo, como en la línea base y el certificado: así el costo directo del presupuesto
-      // es la suma de los importes que se ven y coincide con el contrato.
-      const totalItem = Math.round(Math.round((unitMatEq + unitLab) * 1e4) / 1e4 * Math.round(item.quantity * 1e4) / 1e4 * 100) / 100;
+      // P.U. al centavo (totalUnitCost) por la cantidad a 4 decimales: la misma cuenta que la
+      // línea base (useProjectSchedule → baselineBuilder), así el costo directo coincide con el contrato.
+      const totalItem = Math.round(analysis.totalUnitCost * (Math.round(item.quantity * 1e4) / 1e4) * 100) / 100;
 
       if (categoryTotals[category]) {
           categoryTotals[category].mat += totalMatEq;

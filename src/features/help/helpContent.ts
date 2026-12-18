@@ -811,6 +811,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-avance-por-item-con-plan-de-tareas',
+    date: '2026-12-18',
+    tag: 'corrección',
+    title: 'El avance cargado por ítem se sigue viendo al guardar el plan de tareas',
+    body: 'Si medías por ítem y después guardaste el plan de tareas, Cargar avance mostraba esas tareas sin mediciones. Ahora, cuando la tarea es el ítem entero, muestra lo que ya estaba medido hasta que registres la tarea.',
+    articleId: 'avance-y-certificados',
+  },
+  {
     id: '2026-12-18-detalles-obra-2',
     date: '2026-12-18',
     tag: 'corrección',
