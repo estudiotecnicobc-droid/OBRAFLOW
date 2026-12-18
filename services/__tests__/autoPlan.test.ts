@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildAutoPlan, planNode, planOrderFor, isLoadBearing, PREVIOS_NODE, FINAL_NODE } from '../autoPlan';
+import { buildAutoPlan, suggestCrews, planNode, planOrderFor, isLoadBearing, PREVIOS_NODE, FINAL_NODE } from '../autoPlan';
 import { computeSchedule, topologicalOrder } from '../scheduleEngine';
 import { LinkType } from '../../types';
 
@@ -176,5 +176,67 @@ describe('autoPlan con mampostería portante', () => {
     expect(s('muro').start > s('capa').end).toBe(true);
     expect(s('film').start > s('rel').end).toBe(true);
     expect(s('cpi').start > s('film').end).toBe(true);
+  });
+});
+
+describe('autoPlan · solapes y frentes (QA obra 5)', () => {
+  let n = 0;
+  const id = () => `d${n++}`;
+  const P = '34 PINTURA';
+  const pintura = [
+    { id: 'lija', rubro: P, name: 'Lijado y limpieza de paredes', days: 5 },
+    { id: 'fis', rubro: P, name: 'Tratamiento de fisuras', days: 1 },
+    { id: 'fij', rubro: P, name: 'Fijador sellador', days: 6 },
+    { id: 'lat', rubro: P, name: 'Látex interior en paredes', days: 14 },
+  ];
+
+  it('dentro de pintura, la siguiente arranca con la anterior avanzada y termina después', () => {
+    const deps = buildAutoPlan(pintura, id);
+    const between = (a: string, b: string) => deps.filter(d => d.fromTaskId === a && d.toTaskId === b);
+    expect(between('lija', 'fis').map(d => [d.type, d.lag])).toEqual([[LinkType.SS, 2], [LinkType.FF, 1]]);
+    // Una tarea de 1 día no se solapa: la siguiente espera a que termine.
+    expect(between('fis', 'fij').map(d => d.type)).toEqual([LinkType.FS]);
+    expect(between('fij', 'lat').map(d => [d.type, d.lag])).toEqual([[LinkType.SS, 3], [LinkType.FF, 1]]);
+  });
+
+  it('sin solape, todo en serie como antes', () => {
+    const deps = buildAutoPlan(pintura, id, { overlap: false });
+    expect(deps.every(d => d.type === LinkType.FS)).toBe(true);
+  });
+
+  it('las bocas eléctricas arrancan con la primera cara del tabique', () => {
+    const deps = buildAutoPlan([
+      { id: 'pared', rubro: '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS', name: 'Pared divisoria Estándar (Durlock)', days: 15 },
+      { id: 'ref', rubro: '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS', name: 'Refuerzos para colgar', days: 1 },
+      { id: 'bocas', rubro: '26 INSTALACIÓN ELÉCTRICA', name: 'Bocas eléctricas en tabique', days: 3 },
+    ], id);
+    const toBocas = deps.filter(d => d.toTaskId === 'bocas');
+    expect(toBocas).toHaveLength(1);
+    expect(toBocas[0]).toMatchObject({ fromTaskId: 'pared', type: LinkType.SS, lag: 7 });
+  });
+
+  it('el solape acorta la pintura de QA · 5', () => {
+    const items = pintura.map(p => ({ id: p.id, quantity: p.days, manualDuration: p.days, dailyYield: 1, crewSize: 1 }));
+    const end = (deps: ReturnType<typeof buildAutoPlan>) => {
+      const s = computeSchedule(items, deps, '2027-01-20', [1, 2, 3, 4, 5], []);
+      return [...s.values()].reduce((m, r) => (r.end > m ? r.end : m), '');
+    };
+    const solapado = end(buildAutoPlan(pintura, id));
+    const serie = end(buildAutoPlan(pintura, id, { overlap: false }));
+    expect(solapado < serie, `${solapado} contra ${serie}`).toBe(true);
+  });
+
+  it('sugiere más frentes en tareas largas de rubros por sectores, con tope de 3', () => {
+    const s = suggestCrews([
+      { id: 'lat', rubro: P, name: 'Pintura látex', quantity: 334.8, dailyYield: 20 },
+      { id: 'cie', rubro: '13 CIELORRASOS', name: 'Tradicional Estándar 9,5 mm (Durlock)', quantity: 120, dailyYield: 10.6 },
+      { id: 'fis', rubro: P, name: 'Tratamiento de fisuras', quantity: 10, dailyYield: 25 },
+      { id: 'hor', rubro: '05 ESTRUCTURAS RESISTENTES', name: 'Losa maciza', quantity: 100, dailyYield: 5 },
+      { id: 'man', rubro: P, name: 'Látex', quantity: 350, dailyYield: 25, manualDuration: 4 },
+    ]);
+    expect(s.map(x => [x.id, x.days, x.suggestedCrews, x.suggestedDays])).toEqual([
+      ['lat', 17, 3, 6],
+      ['cie', 12, 3, 4],
+    ]);
   });
 });

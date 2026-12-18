@@ -1,3 +1,4 @@
+import { useIsMobile } from '../hooks/useMediaQuery';
 import React, { useMemo, useState, useRef } from 'react';
 import { todayInBuenosAires } from '../services/evmCurve';
 import { printDocument } from '../utils/printDocument';
@@ -71,6 +72,7 @@ import {
 
 export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> = ({ onNavigate }) => {
   const [vista, setVista] = useState<VistaControl>(vistaControlInicial);
+  const isNarrow = useIsMobile();
   const {
     project, tasks, materials, yields, tools, toolYields, snapshots, receptions,
     yieldsIndex, materialsMap, toolYieldsIndex, toolsMap,
@@ -590,11 +592,11 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
 
       {/* --- ABC CURVE ANALYSIS (NEW) --- */}
       <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
-          <div className="flex justify-between items-center mb-6">
+          <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3 mb-6">
               <h3 className="font-bold text-slate-700 flex items-center gap-2">
-                  <Layers size={20} className="text-purple-600" /> Análisis de Pareto (Curva ABC)
+                  <Layers size={20} className="text-purple-600 shrink-0" /> Análisis de Pareto (Curva ABC)
               </h3>
-              <div className="flex gap-4">
+              <div className="flex flex-wrap gap-2 md:gap-4">
                   <div className="bg-red-50 border border-red-100 px-3 py-1 rounded text-xs text-red-700 font-bold">
                       A: 80% Costo ({abcAnalysis.stats.A.count} ítems)
                   </div>
@@ -613,11 +615,13 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
                   <ResponsiveContainer width="100%" height="100%">
                       <ComposedChart data={abcAnalysis.chartData} margin={{ top: 0, right: 0, left: 20, bottom: 0 }}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                          <XAxis 
-                              dataKey="name" 
-                              fontSize={10} 
-                              tickFormatter={(val) => val.length > 10 ? `${val.substring(0, 10)}...` : val} 
-                              interval={0}
+                          {/* En el celular no entran los nombres: el ítem se ve al tocar la barra. */}
+                          <XAxis
+                              dataKey="name"
+                              fontSize={10}
+                              tick={!isNarrow}
+                              tickFormatter={(val) => val.length > 10 ? `${val.substring(0, 10)}...` : val}
+                              interval={isNarrow ? 'preserveEnd' : 0}
                           />
                           <YAxis yAxisId="left" fontSize={10} tickFormatter={(v) => `$${v/1000}k`} />
                           <YAxis yAxisId="right" orientation="right" fontSize={10} unit="%" domain={[0, 100]} />
@@ -648,7 +652,7 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
                           <tbody className="divide-y divide-slate-100">
                               {abcAnalysis.items.filter(i => i.abcCategory === 'A').map((item: any) => (
                                   <tr key={item.id} className="hover:bg-slate-50">
-                                      <td className="p-2 truncate max-w-[120px]" title={item.name}>{item.name}</td>
+                                      <td className="p-2 max-w-[160px] md:truncate md:max-w-[120px] leading-snug" title={item.name}>{item.name}</td>
                                       <td className="p-2 text-right font-mono">${item.cost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
                                       <td className="p-2 text-right font-bold text-purple-600">{item.percentage.toFixed(1)}%</td>
                                   </tr>
@@ -669,9 +673,9 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
                   </h3>
                   <p className="text-slate-400 text-sm mt-1">Análisis de impacto financiero al reducir la duración de una tarea (Crashing).</p>
               </div>
-              <div className="flex items-center gap-2 bg-slate-800 p-1 rounded-lg border border-slate-700">
+              <div className="flex items-center gap-2 bg-slate-800 p-1 rounded-lg border border-slate-700 w-full md:w-auto min-w-0">
                   <select 
-                      className="bg-transparent text-white text-sm p-2 outline-none font-bold min-w-[200px]"
+                      className="bg-transparent text-white text-sm p-2 outline-none font-bold w-full md:w-auto md:min-w-[200px] min-w-0"
                       value={selectedTaskIdForCrash}
                       onChange={(e) => setSelectedTaskIdForCrash(e.target.value)}
                   >

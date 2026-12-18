@@ -10,12 +10,15 @@ import { FichaThumb } from '../src/features/catalog-media/TaskTechnicalDetail';
 import { fichaImage, rubroFicha } from '../src/features/catalog-media/catalogMedia';
 
 import { makeSourceResolver, type QuickSource } from '../src/features/quickBudget/resolveSource';
+import { findSameWork, type FamilyTask } from '../src/features/quickBudget/taskFamilies';
 export type { QuickSource };
 
 export interface QuickSelection extends QuickRow {
   source: QuickSource;
   /** La tarea ya está en el presupuesto. */
   already?: boolean;
+  /** Ítem del presupuesto (o de esta misma carga) que ya hace este trabajo, y por qué. */
+  alreadyAs?: { name: string; reason: string; inThisLoad?: boolean };
 }
 
 interface Props {
@@ -28,7 +31,7 @@ interface Props {
   /** Superficie de la obra: ajusta los valores por defecto de los rubros pensados para 70 m². */
   surface?: number;
   /** Códigos y nombres de las tareas que ya están en el presupuesto. */
-  existing?: { codes: string[]; names: string[] };
+  existing?: { codes: string[]; names: string[]; items?: FamilyTask[] };
 }
 
 const norm = (s?: string) => (s ?? '').trim().toLowerCase();
@@ -90,11 +93,11 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const isAlready = useMemo(() => {
-    const codes = new Set((existingAtOpen?.codes ?? []).map(norm));
-    const names = new Set((existingAtOpen?.names ?? []).map(norm));
-    return (name: string, code?: string) => (!!code && codes.has(norm(code))) || names.has(norm(name));
-  }, [existingAtOpen]);
+  // Lo que ya hace el presupuesto: mismo código, mismo nombre (sin lo que va entre paréntesis) o
+  // una tarea equivalente («Limpieza final de obra (global)» y «Limpieza final de obra» por m²).
+  const existingItems = useMemo((): FamilyTask[] => existingAtOpen?.items
+    ?? [...(existingAtOpen?.codes ?? []).map(code => ({ name: '', code })), ...(existingAtOpen?.names ?? []).map(name => ({ name }))],
+  [existingAtOpen]);
 
   const roofAlready = useMemo(() => existingRoof(existingAtOpen?.names ?? []), [existingAtOpen]);
 
@@ -133,19 +136,27 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
     () => picked.flatMap(t => buildRows(t, inputsBy[t.id] ?? defaultValues(t, { surface }))),
     [picked, inputsBy, surface],
   );
-  const rows: QuickSelection[] = useMemo(
-    () => baseRows.map((r, i) => {
-      const already = isAlready(r.task.name, r.task.code);
+  const rows: QuickSelection[] = useMemo(() => {
+    // Las tareas que ya entran en esta carga cuentan como existentes para las siguientes: dos
+    // plantillas juntas (Durlock y pintura) no tienen que traer dos veces la limpieza final.
+    const loaded: (FamilyTask & { inThisLoad: true })[] = [];
+    return baseRows.map((r, i) => {
+      const prev = findSameWork(r.task, existingItems);
+      const inLoad = prev ? undefined : findSameWork(r.task, loaded);
+      const hit = prev ?? inLoad;
+      const included = overrides[i]?.included ?? (r.included && !hit);
+      const quantity = overrides[i]?.quantity ?? r.quantity;
+      if (included && quantity > 0) loaded.push({ name: r.task.name, code: r.task.code, inThisLoad: true });
       return {
         ...r,
-        included: overrides[i]?.included ?? (r.included && !already),
-        quantity: overrides[i]?.quantity ?? r.quantity,
+        included,
+        quantity,
         source: resolve(r.task.name, r.task.code, r.task.unit),
-        already,
+        already: !!hit,
+        alreadyAs: hit ? { name: hit.match.name, reason: hit.reason, inThisLoad: !prev } : undefined,
       };
-    }),
-    [baseRows, overrides, resolve, isAlready],
-  );
+    });
+  }, [baseRows, overrides, resolve, existingItems]);
   const selected = rows.filter(r => r.included && r.quantity > 0);
   const counts = selected.reduce((a, r) => ({ ...a, [r.source.kind]: (a[r.source.kind] ?? 0) + 1 }), {} as Record<string, number>);
 
@@ -303,6 +314,9 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                               </div>
                             )}
                             {inp.note && inp.kind !== 'option' && <p className="text-[11px] text-slate-400">{inp.note}</p>}
+                            {inp.hint?.(ev?.values ?? vals) && (
+                              <p role="status" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">{inp.hint(ev?.values ?? vals)}</p>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -361,8 +375,8 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                                 {SOURCE_BADGE[row.source.kind].label}
                               </span>
                               {row.already && (
-                                <span title="Ya está en el presupuesto: no se agrega salvo que la tildes. Si la tildás, se agrega como otro ítem y el que ya está no cambia." className="text-[10px] px-1.5 py-0.5 border rounded bg-amber-50 text-amber-700 border-amber-200">
-                                  Ya incluida
+                                <span title="Ya está: no se agrega salvo que la tildes. Si la tildás, se agrega como otro ítem y el que ya está no cambia." className="text-[10px] px-1.5 py-0.5 border rounded bg-amber-50 text-amber-700 border-amber-200">
+                                  {row.alreadyAs?.inThisLoad ? 'Repetida en esta carga' : 'Ya incluida'}
                                 </span>
                               )}
                             </div>
@@ -371,6 +385,11 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                               <FichaThumb task={{ name: row.task.name, category: row.rubro }} size="md" />
                             </div>
                             {row.task.note && <p className="text-[11px] text-slate-400 mt-0.5">{row.task.note}</p>}
+                            {row.already && row.alreadyAs?.name && (
+                              <p className="text-[11px] text-amber-700 mt-0.5">
+                                {row.alreadyAs.inThisLoad ? 'Ya la trae otra tarea de esta carga' : 'Ya está en el presupuesto'}: «{row.alreadyAs.name}»{row.alreadyAs.reason !== 'misma tarea' ? ` (${row.alreadyAs.reason})` : ''}.
+                              </p>
+                            )}
                             {row.already && row.included && (
                               <p className="text-[11px] text-amber-700 mt-0.5">Se agrega como otro ítem; el que ya está en el presupuesto no cambia. Para corregir su cantidad, editala en el presupuesto.</p>
                             )}

@@ -13,6 +13,8 @@ export interface QuickInput {
    * obra, se ajusta: 'area' en proporción, 'perimeter' con la raíz, 'count' en proporción y redondeado.
    */
   scale?: 'area' | 'perimeter' | 'count';
+  /** Aviso que depende de lo cargado (por ejemplo, que el sistema elegido ya trae lo que se pide). */
+  hint?: (v: V) => string | undefined;
 }
 
 export interface QuickCalc {

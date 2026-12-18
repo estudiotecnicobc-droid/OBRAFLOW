@@ -1,5 +1,20 @@
 -- Oficios por defecto al crear una empresa (migración 20261218100200).
+-- Una empresa con oficios y otra sin oficios, creadas antes de la migración.
+INSERT INTO public.organizations (id, name) VALUES ('0a000000-0000-4000-8000-000000000001', 'Existente sin oficios');
+INSERT INTO public.organizations (id, name) VALUES ('0a000000-0000-4000-8000-000000000002', 'Existente con oficios');
+DELETE FROM public.labor_categories WHERE organization_id IN ('0a000000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-000000000002');
+INSERT INTO public.labor_categories (id, organization_id, role) VALUES (gen_random_uuid()::text, '0a000000-0000-4000-8000-000000000002', 'Capataz');
+
 \ir ../../migrations/20261218100200_oficios_por_defecto.sql
+
+DO $$
+DECLARE v_n integer;
+BEGIN
+  SELECT count(*) INTO v_n FROM public.labor_categories WHERE organization_id = '0a000000-0000-4000-8000-000000000001';
+  IF v_n <> 17 THEN RAISE EXCEPTION 'oficios por defecto: la empresa existente sin oficios tiene %, se esperaban 17', v_n; END IF;
+  SELECT count(*) INTO v_n FROM public.labor_categories WHERE organization_id = '0a000000-0000-4000-8000-000000000002';
+  IF v_n <> 1 THEN RAISE EXCEPTION 'oficios por defecto: tocó una empresa que ya tenía oficios (% oficios)', v_n; END IF;
+END $$;
 
 DO $$
 DECLARE

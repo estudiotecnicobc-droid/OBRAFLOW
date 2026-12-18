@@ -46,7 +46,7 @@ export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRe
   const obraStart = project.id === projectId && project.startDate ? project.startDate.slice(0, 10) : null;
   const canUseQuantity = item.quantity > 0 && !binary;
   const [measuredOn, setMeasuredOn] = useState(today);
-  const [method, setMethod] = useState<'percent' | 'quantity'>(canUseQuantity && ultimoMetodo !== 'percent' ? 'quantity' : 'percent');
+  const [method, setMethod] = useState<'percent' | 'quantity'>(canUseQuantity && ultimoMetodo === 'quantity' ? 'quantity' : 'percent');
   const [value, setValue] = useState('');
   const [note, setNote] = useState('');
   const [correcting, setCorrecting] = useState<HistoryEntry | null>(null);
@@ -129,7 +129,7 @@ export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRe
               <label className="text-xs font-bold text-slate-600">Medido por
                 <select value={method} onChange={e => setMethod(e.target.value as 'percent' | 'quantity')}
                   className="mt-1 w-full p-2 border border-slate-300 rounded-lg text-sm font-normal">
-                  {canUseQuantity && <option value="quantity">Cantidad ejecutada ({item.unit})</option>}
+                  {canUseQuantity && <option value="quantity">Cantidad ({item.unit})</option>}
                   <option value="percent">Porcentaje</option>
                 </select>
               </label>

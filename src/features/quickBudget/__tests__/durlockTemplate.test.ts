@@ -75,3 +75,27 @@ describe('Presupuesto rápido · sistemas Durlock', () => {
     expect(find(conLana, 'Aislación de lana de vidrio')?.included).toBe(!lana4);
   });
 });
+
+describe('Durlock · obra 5', () => {
+  const ais = DURLOCK_TEMPLATE.inputs.find(i => i.key === 'ais')!;
+
+  it('avisa que el sistema elegido ya trae la lana y no la agrega aparte', () => {
+    const v = { ...defaultValues(DURLOCK_TEMPLATE), ais: 1 };
+    expect(ais.hint?.(v)).toMatch(/ya trae lana/);
+    expect(find(rowsWith({ ais: 1 }), 'Aislación de lana de vidrio')?.included).toBe(false);
+  });
+
+  it('sin el aviso cuando el sistema no trae lana', () => {
+    const sinLana = DURLOCK_SYSTEMS.find(s => s.group === 'pared' && !s.lana);
+    const v = { ...defaultValues(DURLOCK_TEMPLATE), ais: 1, ...(sinLana ? { sist_t: sinLana.ref } : {}) };
+    if (sinLana) expect(ais.hint?.(v)).toBeUndefined();
+    expect(ais.hint?.({ ...v, ais: 0 })).toBeUndefined();
+  });
+
+  it('los refuerzos se cargan por unidad y se computan en metros', () => {
+    const r = find(rowsWith({ ref: 4 }), 'Refuerzos para colgar');
+    expect(r?.included).toBe(true);
+    expect(r?.quantity).toBeCloseTo(4.8, 2);
+    expect(r?.task.unit).toBe('ml');
+  });
+});

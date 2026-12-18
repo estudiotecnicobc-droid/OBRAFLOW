@@ -536,6 +536,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
         out.push({
           itemId: row.item.id,
           taskId: row.task.id,
+          code: (row.task.masterTaskId ? masterTasks.find(m => m.id === row.task.masterTaskId)?.code : undefined) ?? row.task.code,
           rubro,
           name: row.item.name || row.task.name,
           unit: row.task.unit || '',
@@ -551,7 +552,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
       }
     }
     return out;
-  }, [budgetData, yieldsIndex, materialsMap, taskLaborYieldsIndex, laborCategoriesMap, toolYieldsIndex, toolsMap, measurementSheets]);
+  }, [budgetData, yieldsIndex, materialsMap, taskLaborYieldsIndex, laborCategoriesMap, toolYieldsIndex, toolsMap, measurementSheets, masterTasks]);
 
   // Avisos descartados por el usuario («no es un error»), por obra y en este navegador.
   const ignoredKey = `obraflow_health_ignored_${project.id}`;
@@ -835,14 +836,16 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   const budgetExisting = useMemo(() => {
     const codes: string[] = [];
     const names: string[] = [];
+    const items: { name: string; code?: string }[] = [];
     for (const it of project.items) {
       const t = tasks.find(x => x.id === it.taskId);
       if (!t) continue;
       names.push(t.name);
-      const code = t.masterTaskId ? masterTasks.find(m => m.id === t.masterTaskId)?.code : undefined;
+      const code = (t.masterTaskId ? masterTasks.find(m => m.id === t.masterTaskId)?.code : undefined) ?? t.code;
       if (code) codes.push(code);
+      items.push({ name: it.name || t.name, code });
     }
-    return { codes, names };
+    return { codes, names, items };
   }, [project.items, tasks, masterTasks]);
 
   const GLOBAL_PREFIX = 'global:';

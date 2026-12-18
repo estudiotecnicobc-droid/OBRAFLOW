@@ -3,6 +3,7 @@
 -- sociales según la planilla de incidencia (src/features/labor-cost/laborCost.ts), más los gremios que usa el
 -- Catálogo ObraFlow, con el mismo nombre que sus análisis de precio (la importación de APU busca el oficio por
 -- nombre) y la tarifa de gremio sin cargas del catálogo.
+-- También carga los oficios a las empresas existentes que todavía no tienen ninguno.
 -- Idempotente: no repite un oficio que la empresa ya tenga por código o por nombre.
 
 CREATE OR REPLACE FUNCTION public.seed_default_labor_categories(p_org_id text)
@@ -70,3 +71,19 @@ DROP TRIGGER IF EXISTS trg_new_org_labor ON public.organizations;
 CREATE TRIGGER trg_new_org_labor
 AFTER INSERT ON public.organizations
 FOR EACH ROW EXECUTE FUNCTION public.trg_fn_new_org_labor();
+
+-- Empresas existentes sin ningún oficio.
+DO $$
+DECLARE
+  v_orgs integer := 0;
+  r record;
+BEGIN
+  FOR r IN
+    SELECT o.id::text AS org_id FROM public.organizations o
+    WHERE NOT EXISTS (SELECT 1 FROM public.labor_categories lc WHERE lc.organization_id = o.id::text)
+  LOOP
+    PERFORM public.seed_default_labor_categories(r.org_id);
+    v_orgs := v_orgs + 1;
+  END LOOP;
+  RAISE NOTICE '[oficios por defecto] cargados en % empresas sin oficios', v_orgs;
+END $$;
