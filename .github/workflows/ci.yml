@@ -57,6 +57,8 @@ jobs:
         run: supabase/tests/planificacion/run.sh
       - name: Funciones privilegiadas contra otra empresa (C-002)
         run: supabase/tests/funciones/run.sh
+      - name: Permisos por obra (y planificación encima)
+        run: supabase/tests/permisos_obra/run.sh
 
   precios:
     name: Migraciones motor de precios
