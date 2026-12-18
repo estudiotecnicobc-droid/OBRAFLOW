@@ -165,7 +165,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
           '**Presupuesto:** cómputo, ítems y análisis de costos. Es donde vas a pasar la mayor parte del tiempo.',
           '**Obra:** planificación, avance y control, personal de la obra, reportes y ajustes. Planificación y avance se habilitan al aprobar el presupuesto.',
           '**Más herramientas:** subcontratistas, recepción de remitos, equipos, control de calidad y documentación.',
-          '**Empresa:** lo que vale para todas tus obras: **Personal y cuadrillas**, **Catálogo maestro** y **Configuración**.',
+          '**Empresa:** lo que vale para todas tus obras: **Mano de obra**, **Catálogo maestro** y **Configuración**.',
         ],
       },
       { type: 'p', text: 'Arriba de la barra está la obra abierta: tocala para cambiar de obra. Abajo están **Guardar** y **Cerrar sesión**.' },
@@ -244,7 +244,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
           '**Equipos y otros costos:** horas de equipo por unidad y montos fijos.',
         ],
       },
-      { type: 'warn', text: 'Si algo aparece en ámbar («Sin precio», «Oficio no encontrado»), a ese recurso le falta el precio y el costo de la tarea queda por debajo del real. Cargalo en **Personal y cuadrillas** (oficios) o en el **Catálogo maestro** (materiales y equipos).' },
+      { type: 'warn', text: 'Si algo aparece en ámbar («Sin precio», «Oficio no encontrado»), a ese recurso le falta el precio y el costo de la tarea queda por debajo del real. Cargalo en **Mano de obra → Oficios y cuadrillas** (oficios) o en el **Catálogo maestro** (materiales y equipos).' },
     ],
   },
   {
@@ -613,13 +613,23 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: 'personal-cuadrillas',
     section: 'catalogo',
-    title: 'Personal y cuadrillas',
-    summary: 'Oficios y su costo, la base de la mano de obra de cada tarea.',
-    tab: 'company_labor',
-    keywords: ['personal', 'cuadrillas', 'oficios', 'mano de obra', 'jornal'],
+    title: 'Mano de obra: valores UOCRA, oficios y cuadrillas',
+    summary: 'Cuánto cuesta cada oficio, con o sin cargas sociales, y de dónde lo toman los análisis de precio.',
+    tab: 'company_labor_uocra',
+    keywords: ['personal', 'cuadrillas', 'oficios', 'mano de obra', 'jornal', 'uocra', 'cargas sociales', 'convenio'],
     blocks: [
-      { type: 'p', text: 'En **Personal y cuadrillas** (sección Empresa) cargás los oficios de tu empresa con su costo. Los análisis de precio usan esos valores para calcular la mano de obra.' },
-      { type: 'warn', text: 'Si un análisis muestra «Oficio no encontrado», ese oficio no está en tu lista: agregalo acá con su costo para que la tarea no quede subvaluada.' },
+      { type: 'p', text: 'En **Mano de obra** (sección Empresa) se define cuánto cuesta cada oficio. Vale para todas tus obras. Tiene dos pestañas:' },
+      {
+        type: 'ul',
+        items: [
+          '**Valores UOCRA y cargas:** el costo por hora de cada categoría según la escala del mes y la zona. Elegís **Con cargas sociales**, **Sin cargas sociales** (solo el salario) o **Elegir cuáles**.',
+          '**Oficios y cuadrillas:** tus oficios, cada uno con su jornal y su % de cargas, y las cuadrillas. Los análisis de precio usan estos valores.',
+        ],
+      },
+      { type: 'p', text: 'Para que los análisis tomen la escala UOCRA, tocá **Usar estos valores en mis oficios**: elegís a qué categoría corresponde cada oficio, ves el valor de antes y el nuevo, y confirmás. Si no tenés oficios, crea los cuatro de la UOCRA.' },
+      { type: 'p', text: 'Las empresas nuevas empiezan con las cuatro categorías de la UOCRA, el ayudante de hormigón y los gremios más usados (con tarifa de gremio, sin cargas). Tienen los mismos nombres que usa el Catálogo ObraFlow, así los análisis que copies los encuentran.' },
+      { type: 'p', text: 'Quiénes trabajan en cada obra se carga aparte, en **Personal de la obra**.' },
+      { type: 'warn', text: 'Si un análisis muestra «Oficio no encontrado», ese oficio no está en tu lista: agregalo en **Oficios y cuadrillas** con su costo para que la tarea no quede subvaluada.' },
     ],
   },
 
@@ -820,6 +830,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-18-mano-de-obra-en-empresa',
+    date: '2026-12-18',
+    tag: 'nuevo',
+    title: 'Mano de obra: valores UOCRA, con o sin cargas sociales, en un solo lugar',
+    body: 'En Empresa, «Personal y cuadrillas» pasa a llamarse Mano de obra. Su primera pestaña, Valores UOCRA y cargas, muestra el costo por hora de cada categoría según la escala del mes y la zona, con cargas sociales, sin cargas o eligiendo cuáles, y con Usar estos valores en mis oficios los pasás a tus oficios para que los tomen los análisis de precio. La segunda pestaña son tus oficios y cuadrillas, como antes. Personal de la obra queda solo con quiénes trabajan en esa obra, y Ajustes de la obra deja de repetirlo. En Análisis de costos se ve de dónde sale la mano de obra. Las empresas nuevas empiezan con las cuatro categorías de la UOCRA, el ayudante de hormigón y los gremios más usados (pintor, gasista y electricista matriculados, durlero, plomero sanitarista y otros), con los mismos nombres que usa el Catálogo ObraFlow. Importar desde Excel, la plantilla JSON y la auditoría quedan en el menú Más.',
+    articleId: 'personal-cuadrillas',
+  },
   {
     id: '2026-12-18-detalles-obra-5',
     date: '2026-12-18',
