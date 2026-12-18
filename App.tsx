@@ -186,6 +186,7 @@ const AppContent = () => {
       case 'grid':
       case 'measurements':
       case 'computo':
+      case 'labor_cost':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><BudgetModule activeTab={activeTab} onNavigate={setActiveTab} /></ProtectedRoute>;
       case 'apu':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><APUBuilder /></ProtectedRoute>;
