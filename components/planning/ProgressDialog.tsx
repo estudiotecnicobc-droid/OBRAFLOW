@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X, History, Pencil } from 'lucide-react';
 import { ProgressEntry, planningHistoryService } from '../../services/planningHistoryService';
 import { todayInBuenosAires } from '../../services/evmCurve';
@@ -36,6 +36,11 @@ let ultimoMetodo: 'percent' | 'quantity' | null = null;
 const fmtNum = (v: number) => v.toLocaleString('es-AR', { maximumFractionDigits: 2 });
 
 export const ProgressDialog: React.FC<Props> = ({ projectId, item, entries, onRecord, title, hint, binary, canEdit, onClose, onSaved }) => {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   const today = todayInBuenosAires();
   const { project } = useERP();
   const obraStart = project.id === projectId && project.startDate ? project.startDate.slice(0, 10) : null;

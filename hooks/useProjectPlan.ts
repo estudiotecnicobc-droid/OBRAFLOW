@@ -28,7 +28,8 @@ export interface UseProjectPlan {
   notice: string | null;
   /** Aplica una edición; devuelve el mensaje de error si la operación no se pudo hacer. */
   apply: (op: (plan: ProjectPlan) => ProjectPlan) => string | null;
-  save: () => Promise<boolean>;
+  /** Guarda el plan; `prepare` ajusta el plan justo antes (por ejemplo, estirar los gastos generales). */
+  save: (prepare?: (plan: ProjectPlan) => ProjectPlan) => Promise<boolean>;
   /** Rearma el borrador 1:1 desde el presupuesto y su orden actual (pierde desdoblados, esperas e hitos). */
   rebuildFromBudget: () => void;
   discard: () => void;
@@ -156,9 +157,10 @@ export function useProjectPlan(
     }
   }, [plan]);
 
-  const save = useCallback(async (): Promise<boolean> => {
+  const save = useCallback(async (prepare?: (plan: ProjectPlan) => ProjectPlan): Promise<boolean> => {
     if (!projectId || !plan) return false;
-    const issues = validatePlan(plan, latest.current.itemIds);
+    const toSave = prepare ? prepare(plan) : plan;
+    const issues = validatePlan(toSave, latest.current.itemIds);
     if (issues.length > 0) {
       setError(issues[0].message);
       return false;
@@ -166,8 +168,8 @@ export function useProjectPlan(
     setSaving(true);
     setError(null);
     try {
-      const revision = await projectPlanService.save(projectId, plan);
-      const next = { ...plan, revision };
+      const revision = await projectPlanService.save(projectId, toSave);
+      const next = { ...toSave, revision };
       setPlan(next);
       setSaved(next);
       setNotice(null);

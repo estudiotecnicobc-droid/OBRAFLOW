@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { todayInBuenosAires } from '../services/evmCurve';
 import { X, Sparkles, Check, AlertCircle, Loader2 } from 'lucide-react';
 import { useERP } from '../context/ERPContext';
 import { buildAutoPlan, planNode, planOrderFor, isLoadBearing, OVERHEAD_NODE, PREVIOS_NODE, FINAL_NODE, AutoPlanItem } from '../services/autoPlan';
@@ -28,7 +29,7 @@ const nodeLabel = (node: string) => {
 
 export const AutoPlanModal: React.FC<Props> = ({ onClose, onApplied }) => {
   const { project, tasks, updateProjectSettings, updateBudgetItem } = useERP();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInBuenosAires();
   const [startDate, setStartDate] = useState(project.startDate || today);
   const [saving, setSaving] = useState(false);
   const workingDays = project.workingDays || [1, 2, 3, 4, 5];

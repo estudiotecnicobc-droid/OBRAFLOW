@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { todayInBuenosAires } from '../../../services/evmCurve';
 import { X, RefreshCw, AlertCircle, Info } from 'lucide-react';
 import { getAPUTechnicalReport } from '../../../services/apuReportService';
 import type { APUReportLine, APUTechnicalReport } from '../../../types';
@@ -59,7 +60,7 @@ function fmt(n: number, dec = 2): string {
 }
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInBuenosAires();
 }
 
 export function APUTechnicalReportDrawer({

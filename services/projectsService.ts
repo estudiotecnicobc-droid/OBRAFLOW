@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import { todayInBuenosAires } from './evmCurve';
 import { BusinessConfig, Project } from '../types';
 
 // ─── Mappers ──────────────────────────────────────────────────────────────────
@@ -21,7 +22,7 @@ function projectFromRow(row: Record<string, any>): Project {
     name: row.name,
     client: row.client ?? '',
     currency: row.currency ?? 'ARS',
-    startDate: row.start_date ?? new Date().toISOString().split('T')[0],
+    startDate: row.start_date ?? todayInBuenosAires(),
     endDate: row.end_date ?? undefined,
     status: row.status ?? 'planning',
     createdAt: row.created_at ?? undefined,

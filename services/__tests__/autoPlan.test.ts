@@ -136,4 +136,22 @@ describe('autoPlan con mampostería portante', () => {
     expect(has('mesa', 'sell')).toBe(true);
     expect(has('sell', 'limp')).toBe(true);
   });
+
+  it('frente: relevamiento, aviso de obra y medio de acceso van antes del picado', () => {
+    const frente = [
+      { id: 'aviso', rubro: '02 TRABAJOS PRELIMINARES', name: 'Aviso de obra y permiso de andamio' },
+      { id: 'rel', rubro: '02 TRABAJOS PRELIMINARES', name: 'Relevamiento e informe técnico' },
+      { id: 'prot', rubro: '02 TRABAJOS PRELIMINARES', name: 'Protección peatonal y bandeja' },
+      { id: 'sill', rubro: '02 TRABAJOS PRELIMINARES', name: 'Trabajos con silleta y anclajes' },
+      { id: 'pic', rubro: '01 DEMOLICIONES', name: 'Picado de revoque flojo' },
+      { id: 'obr', rubro: '02 TRABAJOS PRELIMINARES', name: 'Obrador y cartel de obra' },
+    ];
+    for (const k of [0, 1, 2, 3]) expect(planNode(frente[k])).toBe(PREVIOS_NODE);
+    expect(planNode(frente[5])).not.toBe(PREVIOS_NODE);
+    const deps = buildAutoPlan(frente, id);
+    const sched = computeSchedule(
+      frente.map(c => ({ id: c.id, quantity: 1, dailyYield: 1, crewSize: 1 })), deps, '2026-12-31', [1, 2, 3, 4, 5], [],
+    );
+    for (const k of ['aviso', 'rel', 'prot', 'sill']) expect(sched.get('pic')!.start > sched.get(k)!.end).toBe(true);
+  });
 });

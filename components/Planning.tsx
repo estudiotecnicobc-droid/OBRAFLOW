@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { LinkType, ProjectDependency } from '../types';
 import { toLocalDate, diffDays } from '../services/calculationService';
+import { schedulePlan, planFinish, itemDatesFromTasks, stretchOverheadTasks } from '../services/taskPlan';
 import { computeSchedule, resolveDependencies } from '../services/scheduleEngine';
 import { comparePlanVsReal } from '../services/planVsReal';
 import { APUBuilder } from './APUBuilder';
@@ -155,6 +156,19 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   // Para colorear días no hábiles en el Gantt
   const workingDays = project.workingDays || [1, 2, 3, 4, 5];
 
+  // Plan de tareas guardado (vista Tareas): si existe, manda en el fin de obra y en Plan vs Real,
+  // igual que la línea base fijada desde ese plan.
+  const savedPlan = planState.status === 'ready' && planState.plan && planState.plan.revision !== null && !planState.dirty ? planState.plan : null;
+  const savedPlanSchedule = useMemo(
+      () => (savedPlan ? schedulePlan(savedPlan, project.startDate, workingDays, project.nonWorkingDates || []) : null),
+      [savedPlan, project.startDate, workingDays, project.nonWorkingDates],
+  );
+  const savedPlanEnd = savedPlanSchedule ? planFinish(savedPlanSchedule) : null;
+  const finishDate = useMemo(
+      () => (savedPlanEnd ? toLocalDate(savedPlanEnd) : criticalPathStats.finishDate),
+      [savedPlanEnd, criticalPathStats],
+  );
+
   // --- ESTADO AUTOMÁTICO POR TAREA (Etapa B) ---
   // Calculado solo a partir de fechas/avance, sin tocar nada que el usuario cargó.
   const todayMidnight = useMemo(() => {
@@ -235,17 +249,17 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   // Duración corrida (de calendario). criticalPathStats.totalDays también es corrido: los
   // días hábiles se cuentan aparte con el calendario del proyecto (workingDays + feriados).
   const naturalDays = useMemo(() => {
-      if (criticalPathStats.totalDays === 0) return 0;
-      const f = criticalPathStats.finishDate;
+      if (criticalPathStats.totalDays === 0 && !savedPlanEnd) return 0;
+      const f = finishDate;
       const finishStr = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
       return diffDays(project.startDate, finishStr);
-  }, [criticalPathStats, project.startDate]);
+  }, [criticalPathStats, savedPlanEnd, finishDate, project.startDate]);
 
   const workingDaysCount = useMemo(() => {
-      if (criticalPathStats.totalDays === 0) return 0;
+      if (criticalPathStats.totalDays === 0 && !savedPlanEnd) return 0;
       const holidays = new Set((project.nonWorkingDates || []).map(h => h.date));
       const d = toLocalDate(project.startDate);
-      const end = criticalPathStats.finishDate;
+      const end = finishDate;
       let count = 0;
       while (d <= end) {
           const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -253,7 +267,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
           d.setDate(d.getDate() + 1);
       }
       return count;
-  }, [criticalPathStats, project.startDate, project.nonWorkingDates, workingDays]);
+  }, [criticalPathStats, savedPlanEnd, finishDate, project.startDate, project.nonWorkingDates, workingDays]);
 
   const goToToday = () => {
       if (scrollContainerRef.current && todayLineX != null) {
@@ -329,11 +343,11 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   const planStateWithBase = useMemo(() => ({
       ...planState,
       save: async () => {
-          const ok = await planState.save();
+          const ok = await planState.save(p => stretchOverheadTasks(p, project.startDate, workingDays, project.nonWorkingDates || []));
           if (ok) await refreshPlanBase();
           return ok;
       },
-  }), [planState, refreshPlanBase]);
+  }), [planState, refreshPlanBase, project.startDate, workingDays, project.nonWorkingDates]);
 
   // Línea base de Supabase: por defecto la vigente; los ítems de otras se cargan al elegirlas.
   useEffect(() => {
@@ -415,12 +429,16 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   // Banda "Plan vs Real": contra la línea base si hay una elegida; si no, conteo por estado.
   const planVsReal = useMemo(() => {
       if (!baselineSchedule) return null;
-      const current = cpmItems.map(i => ({ id: i.id, name: i.taskName, end: i.end }));
+      // Con plan de tareas guardado, cada ítem va de su primera a su última tarea (como la línea base).
+      const planDates = savedPlan && savedPlanSchedule ? itemDatesFromTasks(savedPlan, savedPlanSchedule) : null;
+      const current = cpmItems
+          .filter(i => !planDates || planDates.has(i.id))
+          .map(i => ({ id: i.id, name: i.taskName, end: planDates?.get(i.id)?.end ?? i.end }));
       const baseline = cpmItems
           .filter(i => baselineSchedule.has(i.id))
           .map(i => ({ id: i.id, name: i.taskName, end: baselineSchedule.get(i.id)!.end }));
       return comparePlanVsReal(current, baseline);
-  }, [baselineSchedule, cpmItems]);
+  }, [baselineSchedule, cpmItems, savedPlan, savedPlanSchedule]);
 
   const statusCounts = useMemo(() => {
       const counts: Record<string, number> = { atrasada: 0, en_curso: 0, completada: 0, no_iniciada: 0 };
@@ -1223,7 +1241,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                   <Calendar size={18} className="text-blue-600" /> Planificación de Obra
               </h2>
               <span className="text-xs text-slate-500 flex items-center gap-1"><CalendarDays size={13} className="text-emerald-600" /> Inicio <b className="text-slate-800">{fmtShortDate(toLocalDate(project.startDate))}</b></span>
-              <span className="text-xs text-slate-500 flex items-center gap-1"><Clock size={13} className="text-blue-600" /> Fin <b className="text-slate-800">{hasSchedule ? fmtShortDate(criticalPathStats.finishDate) : '—'}</b></span>
+              <span className="text-xs text-slate-500 flex items-center gap-1"><Clock size={13} className="text-blue-600" /> Fin <b className="text-slate-800">{hasSchedule || savedPlanEnd ? fmtShortDate(finishDate) : '—'}</b></span>
               <span className="hidden sm:inline text-xs text-slate-500" title={`${workingDaysCount} días hábiles · ${naturalDays} corridos`}>Duración <b className="text-slate-800">{Math.ceil(naturalDays / 7)} sem</b> <span className="text-slate-400">({workingDaysCount} háb.)</span></span>
               <span className="text-xs text-slate-500 flex items-center gap-1.5">Avance
                   <span className="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden inline-block"><span className="block h-full bg-orange-500" style={{ width: `${physicalProgress}%` }} /></span>

@@ -46,7 +46,7 @@ export const DemoSeeder: React.FC<{ onDone: (tab: string) => void }> = ({ onDone
       ]);
       const resolve = makeSourceResolver(masterTasks, globalTasks);
       const rows: QuickSelection[] = buildDemoRows(RUBRO_TEMPLATES)
-        .map(r => ({ ...r, source: resolve(r.task.name, r.task.code) }));
+        .map(r => ({ ...r, source: resolve(r.task.name, r.task.code, r.task.unit) }));
 
       const { created } = await apply(rows, DEMO_NAME, (done, total, p) => {
         demoProgress.set({ phase: p, done, total });

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { todayInBuenosAires } from '../services/evmCurve';
 import { useERP } from '../context/ERPContext';
 import { useAuth } from '../context/AuthContext';
 import { FolderPlus, HardHat, ArrowRight, MapPin, Calendar, User, CheckCircle2, FolderOpen, LogOut } from 'lucide-react';
@@ -13,7 +14,7 @@ export const ProjectSelector: React.FC = () => {
       name: '',
       client: '',
       address: '',
-      startDate: new Date().toISOString().split('T')[0]
+      startDate: todayInBuenosAires()
   });
 
   const canCreate = hasPermission(['admin', 'project_manager']);

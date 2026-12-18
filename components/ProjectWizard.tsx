@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { todayInBuenosAires } from '../services/evmCurve';
 import { useERP } from '../context/ERPContext';
 import { 
   Briefcase, ArrowRight, Building, Calendar, FileText, 
@@ -23,7 +24,7 @@ export const ProjectWizard: React.FC<ProjectWizardProps> = ({ onComplete, initia
       name: '',
       client: '',
       address: '',
-      startDate: new Date().toISOString().split('T')[0],
+      startDate: todayInBuenosAires(),
       surface: 0,
       constructionSystem: '',
       items: []
