@@ -34,6 +34,7 @@ export type HealthIssueId =
   | 'medido_distinto'
   | 'concentracion'
   | 'desproporcion'
+  | 'superficie_planta'
   | 'pu_atipico'
   | 'repetida'
   | 'sin_mano_obra';
@@ -61,6 +62,20 @@ export const PU_OUTLIER_MIN_GROUP = 4;
 /** Mínimo de materiales para exigir mano de obra (con menos, es provisión o subcontrato). */
 export const MIN_MATERIALS_FOR_LABOR = 2;
 export const MAX_QTY_PER_SURFACE: Record<'m2' | 'm3' | 'ml', number> = { m2: 12, m3: 3, ml: 25 };
+/**
+ * Trabajos que se miden en planta (losas, contrapisos, carpetas, pisos, cielorrasos): no pueden
+ * superar mucho la superficie de la obra. Las cubiertas tienen más margen por aleros y pendiente.
+ */
+const PLAN_AREA = /\blosa|capa de compresi|contrapiso|carpeta|\bpisos?\b|porcelanato|cielorraso|entrepiso/i;
+const ROOF_AREA = /cubierta|\bchapa|\bteja|membrana|azotea|\btecho/i;
+export const MAX_PLAN_AREA_FACTOR = 1.5;
+export const MAX_ROOF_AREA_FACTOR = 2;
+/** Superficie en planta máxima razonable para un ítem en m², o null si no es un trabajo en planta. */
+export function maxPlanArea(name: string, surface: number): number | null {
+  if (ROOF_AREA.test(name)) return surface * MAX_ROOF_AREA_FACTOR;
+  if (PLAN_AREA.test(name)) return surface * MAX_PLAN_AREA_FACTOR;
+  return null;
+}
 
 /** «m²», «M2», «m2.» → «m2»; «m», «ml», «m.l.» → «ml». */
 export function normalizeUnit(unit: string): 'm2' | 'm3' | 'ml' | null {
@@ -231,6 +246,17 @@ export function analyzeBudgetHealth(
       }),
       title: n => `${plural(n, 'cantidad parece', 'cantidades parecen')} excesiva${n === 1 ? '' : 's'} para una obra de ${surface.toLocaleString('es-AR')} m²`,
       hint: 'Revisá la cantidad y la unidad del ítem.',
+    });
+    const oversized = rows.filter(r => {
+      if (normalizeUnit(r.unit) !== 'm2') return false;
+      const max = maxPlanArea(r.name, surface);
+      return max !== null && r.quantity > max + EPS && !opts.ignored?.has(ignoreKey('superficie_planta', r.itemId));
+    });
+    push({
+      id: 'superficie_planta', level: 'error',
+      itemIds: oversized.map(r => r.itemId),
+      title: n => `${plural(n, 'ítem en planta supera', 'ítems en planta superan')} la superficie de la obra (${surface.toLocaleString('es-AR')} m²): ${oversized.slice(0, 3).map(r => `${r.name} ${r.quantity.toLocaleString('es-AR')} m²`).join(', ')}${oversized.length > 3 ? '…' : ''}`,
+      hint: 'Una losa, un contrapiso o un piso no pueden medir mucho más que la obra: corregí la cantidad o la superficie de la obra.',
     });
   }
 

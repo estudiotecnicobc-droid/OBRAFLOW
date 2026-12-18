@@ -4,7 +4,7 @@ import { MasterTask } from '../types';
 import { masterTasksService } from '../services/masterTasksSupabaseService';
 import { QUICK_TEMPLATES } from '../src/features/quickBudget/templates';
 import { DURLOCK_TEMPLATE } from '../src/features/quickBudget/durlockTemplate';
-import { buildRows, defaultValues, evaluate } from '../src/features/quickBudget/engine';
+import { buildRows, defaultValues, evaluate, existingRoof, initialValues } from '../src/features/quickBudget/engine';
 import type { QuickRow, QuickTemplate, V } from '../src/features/quickBudget/types';
 import { FichaThumb } from '../src/features/catalog-media/TaskTechnicalDetail';
 import { fichaImage, rubroFicha } from '../src/features/catalog-media/catalogMedia';
@@ -96,11 +96,13 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
     return (name: string, code?: string) => (!!code && codes.has(norm(code))) || names.has(norm(name));
   }, [existingAtOpen]);
 
+  const roofAlready = useMemo(() => existingRoof(existingAtOpen?.names ?? []), [existingAtOpen]);
+
   const resolve = useMemo(() => makeSourceResolver(orgTasks, globalTasks), [orgTasks, globalTasks]);
 
   const pick = (ts: QuickTemplate[]) => {
     setPicked(ts);
-    setInputsBy(prev => Object.fromEntries(ts.map(t => [t.id, prev[t.id] ?? defaultValues(t, { surface })])));
+    setInputsBy(prev => Object.fromEntries(ts.map(t => [t.id, prev[t.id] ?? initialValues(t, { surface, existingNames: existingAtOpen?.names })])));
     setOverrides({});
     setStep(2);
   };
@@ -253,6 +255,12 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
 
           {step === 2 && picked.length > 0 && (
             <div className="space-y-4">
+              {roofAlready && picked.some(t => t.id === 'rubro-05_estructuras_resistentes') && (
+                <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                  El presupuesto ya tiene techo («{roofAlready}»), así que la losa arranca en «Sin losa».
+                  Elegí una losa solo si es un entrepiso o un techo distinto, y con la superficie de esa losa.
+                </p>
+              )}
               {picked.map(t => {
                 const ev = evaluatedBy[t.id];
                 const vals = inputsBy[t.id] ?? {};

@@ -52,3 +52,22 @@ export function buildRows(t: QuickTemplate, inputs: V): QuickRow[] {
     }),
   );
 }
+
+/** Tareas que ya son el techo de la obra (cubierta liviana, losa de techo o azotea). */
+const ROOF = /chapa|teja|cubierta|membrana|azotea|losa de vigueta|losa maciza|capa de compresi|steel frame|perfiles galvanizados/i;
+
+/** El primer ítem del presupuesto que ya resuelve el techo, si hay alguno. */
+export function existingRoof(names: readonly string[]): string | undefined {
+  return names.find(n => ROOF.test(n));
+}
+
+/**
+ * Valores iniciales de un rubro con lo que ya tiene el presupuesto: si la obra ya tiene techo,
+ * el rubro de estructura arranca «Sin losa» (una losa más sería otro techo, salvo un entrepiso).
+ */
+export function initialValues(t: QuickTemplate, ctx: { surface?: number; existingNames?: readonly string[] } = {}): V {
+  const v = defaultValues(t, ctx);
+  if (t.id === 'rubro-05_estructuras_resistentes' && existingRoof(ctx.existingNames ?? [])) v.los = 3;
+  return v;
+}
+

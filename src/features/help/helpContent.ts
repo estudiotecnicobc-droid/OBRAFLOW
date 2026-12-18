@@ -371,6 +371,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
           '**Cantidad que no coincide con su planilla:** abrí la planilla y tocá **Usar la planilla**.',
           '**Un ítem concentra más de la mitad del costo:** puede estar bien, pero conviene revisarlo.',
           '**Cantidad excesiva para la superficie de la obra:** aparece si cargaste la superficie en los datos de la obra.',
+          '**Ítem en planta más grande que la obra:** una losa, capa de compresión, contrapiso, carpeta, piso o cielorraso de más de 1,5 veces la superficie de la obra (2 veces para cubiertas, por aleros y pendiente). Es un error: corregí la cantidad o la superficie de la obra.',
           '**Precio unitario muy distinto de ítems similares:** más de 5 veces mayor o menor que los del mismo rubro y la misma unidad.',
           '**Tarea repetida:** si es a propósito (por sector), cambiale el nombre a cada una.',
           '**Sin mano de obra:** la tarea lleva varios materiales pero ninguna cuadrilla.',
@@ -809,6 +810,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-18-losa-superficie',
+    date: '2026-12-18',
+    tag: 'corrección',
+    title: 'Aviso de losas y pisos más grandes que la obra',
+    body: 'Salud del presupuesto marca como error una losa, capa de compresión, contrapiso, carpeta, piso o cielorraso que mida más de 1,5 veces la superficie de la obra (las cubiertas, más de 2 veces), y dice cuál es. En el presupuesto rápido, si la obra ya tiene techo, el rubro de estructura arranca sin losa y lo avisa: una losa más solo va si es un entrepiso o un techo distinto.',
+    articleId: 'salud-presupuesto',
+  },
   {
     id: '2026-12-18-detalles-obra-4',
     date: '2026-12-18',
