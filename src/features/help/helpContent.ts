@@ -825,6 +825,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-invitaciones-email',
+    date: '2026-12-18',
+    tag: 'mejora',
+    title: 'Invitaciones solo para el email invitado',
+    body: 'Para invitar a alguien a tu empresa ahora hay que poner su email, y solo una cuenta con ese email puede aceptar la invitación. Si el link llega a otra persona, no puede usarlo. Si abrís el link con otra cuenta, ObraFlow te avisa y te ofrece cerrar sesión para entrar con la correcta.',
+  },
+  {
     id: '2026-12-18-detalles-obra-6',
     date: '2026-12-18',
     tag: 'corrección',
