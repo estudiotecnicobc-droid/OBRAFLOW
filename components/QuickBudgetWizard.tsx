@@ -4,29 +4,35 @@ import { MasterTask } from '../types';
 import { masterTasksService } from '../services/masterTasksSupabaseService';
 import { QUICK_TEMPLATES } from '../src/features/quickBudget/templates';
 import { DURLOCK_TEMPLATE } from '../src/features/quickBudget/durlockTemplate';
-import { buildRows, defaultValues, evaluate } from '../src/features/quickBudget/engine';
+import { buildRows, defaultValues, evaluate, existingRoof, initialValues } from '../src/features/quickBudget/engine';
 import type { QuickRow, QuickTemplate, V } from '../src/features/quickBudget/types';
+import { DecimalInput } from './DecimalInput';
 import { FichaThumb } from '../src/features/catalog-media/TaskTechnicalDetail';
 import { fichaImage, rubroFicha } from '../src/features/catalog-media/catalogMedia';
 
 import { makeSourceResolver, type QuickSource } from '../src/features/quickBudget/resolveSource';
+import { findSameWork, type FamilyTask } from '../src/features/quickBudget/taskFamilies';
 export type { QuickSource };
 
 export interface QuickSelection extends QuickRow {
   source: QuickSource;
   /** La tarea ya está en el presupuesto. */
   already?: boolean;
+  /** Ítem del presupuesto (o de esta misma carga) que ya hace este trabajo, y por qué. */
+  alreadyAs?: { name: string; reason: string; inThisLoad?: boolean };
 }
 
 interface Props {
   orgTasks: MasterTask[];
   onClose: () => void;
   /** Devuelve un resumen para mostrar al terminar. */
-  onApply: (rows: QuickSelection[], template: QuickTemplate) => Promise<string>;
+  onApply: (rows: QuickSelection[], template: QuickTemplate, onProgress?: (done: number, total: number, phase: 'catalog' | 'items') => void) => Promise<string>;
   /** Abre el asistente directo en las tareas de este rubro (por ejemplo, "34 PINTURA"). */
   initialRubro?: string;
+  /** Superficie de la obra: ajusta los valores por defecto de los rubros pensados para 70 m². */
+  surface?: number;
   /** Códigos y nombres de las tareas que ya están en el presupuesto. */
-  existing?: { codes: string[]; names: string[] };
+  existing?: { codes: string[]; names: string[]; items?: FamilyTask[] };
 }
 
 const norm = (s?: string) => (s ?? '').trim().toLowerCase();
@@ -52,7 +58,7 @@ const stepImage = (t: QuickTemplate) => {
 
 const TEMPLATES = QUICK_TEMPLATES.map(t => (t.id === DURLOCK_TEMPLATE.id ? DURLOCK_TEMPLATE : t));
 
-export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply, initialRubro, existing }) => {
+export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply, initialRubro, existing, surface }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [picked, setPicked] = useState<QuickTemplate[]>([]);
   const [inputsBy, setInputsBy] = useState<Record<string, V>>({});
@@ -62,6 +68,10 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
   const [overrides, setOverrides] = useState<Record<number, { included?: boolean; quantity?: number }>>({});
   const [globalTasks, setGlobalTasks] = useState<MasterTask[]>([]);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number; phase: 'catalog' | 'items' } | null>(null);
+  // Lo que ya estaba en el presupuesto al abrir: mientras se agregan las tareas, el presupuesto
+  // cambia y la lista no tiene que volver a marcarlas como «ya está».
+  const [existingAtOpen] = useState(existing);
   const [result, setResult] = useState('');
   const [error, setError] = useState('');
 
@@ -84,17 +94,19 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const isAlready = useMemo(() => {
-    const codes = new Set((existing?.codes ?? []).map(norm));
-    const names = new Set((existing?.names ?? []).map(norm));
-    return (name: string, code?: string) => (!!code && codes.has(norm(code))) || names.has(norm(name));
-  }, [existing]);
+  // Lo que ya hace el presupuesto: mismo código, mismo nombre (sin lo que va entre paréntesis) o
+  // una tarea equivalente («Limpieza final de obra (global)» y «Limpieza final de obra» por m²).
+  const existingItems = useMemo((): FamilyTask[] => existingAtOpen?.items
+    ?? [...(existingAtOpen?.codes ?? []).map(code => ({ name: '', code })), ...(existingAtOpen?.names ?? []).map(name => ({ name }))],
+  [existingAtOpen]);
+
+  const roofAlready = useMemo(() => existingRoof(existingAtOpen?.names ?? []), [existingAtOpen]);
 
   const resolve = useMemo(() => makeSourceResolver(orgTasks, globalTasks), [orgTasks, globalTasks]);
 
   const pick = (ts: QuickTemplate[]) => {
     setPicked(ts);
-    setInputsBy(prev => Object.fromEntries(ts.map(t => [t.id, prev[t.id] ?? defaultValues(t)])));
+    setInputsBy(prev => Object.fromEntries(ts.map(t => [t.id, prev[t.id] ?? initialValues(t, { surface, existingNames: existingAtOpen?.names })])));
     setOverrides({});
     setStep(2);
   };
@@ -118,26 +130,34 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
     setInputsBy(p => ({ ...p, [tid]: { ...p[tid], [key]: val } }));
 
   const evaluatedBy = useMemo(
-    () => Object.fromEntries(picked.map(t => [t.id, evaluate(t, inputsBy[t.id] ?? defaultValues(t))])),
-    [picked, inputsBy],
+    () => Object.fromEntries(picked.map(t => [t.id, evaluate(t, inputsBy[t.id] ?? defaultValues(t, { surface }))])),
+    [picked, inputsBy, surface],
   );
   const baseRows = useMemo(
-    () => picked.flatMap(t => buildRows(t, inputsBy[t.id] ?? defaultValues(t))),
-    [picked, inputsBy],
+    () => picked.flatMap(t => buildRows(t, inputsBy[t.id] ?? defaultValues(t, { surface }))),
+    [picked, inputsBy, surface],
   );
-  const rows: QuickSelection[] = useMemo(
-    () => baseRows.map((r, i) => {
-      const already = isAlready(r.task.name, r.task.code);
+  const rows: QuickSelection[] = useMemo(() => {
+    // Las tareas que ya entran en esta carga cuentan como existentes para las siguientes: dos
+    // plantillas juntas (Durlock y pintura) no tienen que traer dos veces la limpieza final.
+    const loaded: (FamilyTask & { inThisLoad: true })[] = [];
+    return baseRows.map((r, i) => {
+      const prev = findSameWork(r.task, existingItems);
+      const inLoad = prev ? undefined : findSameWork(r.task, loaded);
+      const hit = prev ?? inLoad;
+      const included = overrides[i]?.included ?? (r.included && !hit);
+      const quantity = overrides[i]?.quantity ?? r.quantity;
+      if (included && quantity > 0) loaded.push({ name: r.task.name, code: r.task.code, inThisLoad: true });
       return {
         ...r,
-        included: overrides[i]?.included ?? (r.included && !already),
-        quantity: overrides[i]?.quantity ?? r.quantity,
-        source: resolve(r.task.name, r.task.code),
-        already,
+        included,
+        quantity,
+        source: resolve(r.task.name, r.task.code, r.task.unit),
+        already: !!hit,
+        alreadyAs: hit ? { name: hit.match.name, reason: hit.reason, inThisLoad: !prev } : undefined,
       };
-    }),
-    [baseRows, overrides, resolve, isAlready],
-  );
+    });
+  }, [baseRows, overrides, resolve, existingItems]);
   const selected = rows.filter(r => r.included && r.quantity > 0);
   const counts = selected.reduce((a, r) => ({ ...a, [r.source.kind]: (a[r.source.kind] ?? 0) + 1 }), {} as Record<string, number>);
 
@@ -156,14 +176,15 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
 
   const apply = async () => {
     if (!tpl) return;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setProgress({ done: 0, total: selected.length, phase: 'items' });
     try {
-      setResult(await onApply(selected, tpl));
+      setResult(await onApply(selected, tpl, (done, total, phase) => setProgress({ done, total, phase })));
       setStep(4);
     } catch (e: any) {
       setError(e?.message ?? 'No se pudo cargar el presupuesto.');
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
 
@@ -246,6 +267,12 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
 
           {step === 2 && picked.length > 0 && (
             <div className="space-y-4">
+              {roofAlready && picked.some(t => t.id === 'rubro-05_estructuras_resistentes') && (
+                <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                  El presupuesto ya tiene techo («{roofAlready}»), así que la losa arranca en «Sin losa».
+                  Elegí una losa solo si es un entrepiso o un techo distinto, y con la superficie de esa losa.
+                </p>
+              )}
               {picked.map(t => {
                 const ev = evaluatedBy[t.id];
                 const vals = inputsBy[t.id] ?? {};
@@ -281,13 +308,19 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                               </div>
                             ) : (
                               <div className="flex items-center gap-2">
-                                <input id={`qb-${t.id}-${inp.key}`} type="number" step="any" min={0} value={vals[inp.key] ?? 0}
-                                  onChange={e => setInput(t.id, inp.key, Number(e.target.value))}
-                                  className="w-28 px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                                {/* Acepta coma o punto decimal: con type="number", «8.66» quedaba en «066» (QA obra 6). */}
+                                <span className="w-28 block">
+                                  <DecimalInput id={`qb-${t.id}-${inp.key}`} value={vals[inp.key] ?? 0} step={inp.unit === 'u' ? 1 : 0.1}
+                                    onValue={n => setInput(t.id, inp.key, n)}
+                                    className="px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                                </span>
                                 <span className="text-xs text-slate-500">{inp.unit}</span>
                               </div>
                             )}
                             {inp.note && inp.kind !== 'option' && <p className="text-[11px] text-slate-400">{inp.note}</p>}
+                            {inp.hint?.(ev?.values ?? vals) && (
+                              <p role="status" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">{inp.hint(ev?.values ?? vals)}</p>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -332,7 +365,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                 return (
                   <details key={g.rubro} open={anyIncluded} className="border border-slate-200 rounded-xl overflow-hidden">
                     <summary className="px-4 py-2 bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer">
-                      {g.rubro} <span className="font-normal text-slate-400">· {g.items.filter(i => i.row.included).length} de {g.items.length}{!anyIncluded ? ' · no corresponde con lo elegido' : ''}</span>
+                      {g.rubro} <span className="font-normal text-slate-400">· {g.items.filter(i => i.row.included).length} de {g.items.length}{!anyIncluded ? (g.items.every(({ row }) => row.already) ? ' · ya está en el presupuesto' : ' · no corresponde con lo elegido') : ''}</span>
                     </summary>
                     <ul className="divide-y divide-slate-100">
                       {g.items.map(({ row, idx }) => (
@@ -346,8 +379,8 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                                 {SOURCE_BADGE[row.source.kind].label}
                               </span>
                               {row.already && (
-                                <span title="Ya está en el presupuesto: no se agrega salvo que la tildes." className="text-[10px] px-1.5 py-0.5 border rounded bg-amber-50 text-amber-700 border-amber-200">
-                                  Ya incluida
+                                <span title="Ya está: no se agrega salvo que la tildes. Si la tildás, se agrega como otro ítem y el que ya está no cambia." className="text-[10px] px-1.5 py-0.5 border rounded bg-amber-50 text-amber-700 border-amber-200">
+                                  {row.alreadyAs?.inThisLoad ? 'Repetida en esta carga' : 'Ya incluida'}
                                 </span>
                               )}
                             </div>
@@ -356,11 +389,21 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                               <FichaThumb task={{ name: row.task.name, category: row.rubro }} size="md" />
                             </div>
                             {row.task.note && <p className="text-[11px] text-slate-400 mt-0.5">{row.task.note}</p>}
+                            {row.already && row.alreadyAs?.name && (
+                              <p className="text-[11px] text-amber-700 mt-0.5">
+                                {row.alreadyAs.inThisLoad ? 'Ya la trae otra tarea de esta carga' : 'Ya está en el presupuesto'}: «{row.alreadyAs.name}»{row.alreadyAs.reason !== 'misma tarea' ? ` (${row.alreadyAs.reason})` : ''}.
+                              </p>
+                            )}
+                            {row.already && row.included && (
+                              <p className="text-[11px] text-amber-700 mt-0.5">Se agrega como otro ítem; el que ya está en el presupuesto no cambia. Para corregir su cantidad, editala en el presupuesto.</p>
+                            )}
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
-                            <input type="number" step="any" min={0} value={row.quantity} aria-label={`Cantidad de ${row.task.name}`}
-                              onChange={e => setOv(idx, { quantity: Number(e.target.value) })}
-                              className="w-20 px-2 py-1 text-sm text-right border border-slate-200 rounded-lg" />
+                            <span className="w-20 block">
+                              <DecimalInput value={row.quantity} aria-label={`Cantidad de ${row.task.name}`} step={0.1}
+                                onValue={n => setOv(idx, { quantity: n })}
+                                className="px-2 py-1 text-sm text-right border border-slate-200 rounded-lg" />
+                            </span>
                             <span className="text-xs text-slate-500 w-7">{row.task.unit}</span>
                           </div>
                         </li>
@@ -410,7 +453,12 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
           {step === 3 && (
             <button onClick={apply} disabled={busy || selected.length === 0}
               className="px-4 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-lg flex items-center gap-1 disabled:opacity-40">
-              {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Agregar {selected.length} tareas al presupuesto
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+              {busy && progress
+                ? progress.phase === 'catalog'
+                  ? `Copiando análisis de precio ${progress.done} de ${progress.total}…`
+                  : `Agregando ${Math.min(progress.done + 1, progress.total)} de ${progress.total}…`
+                : `Agregar ${selected.length} tareas al presupuesto`}
             </button>
           )}
           {step === 4 && (

@@ -5,8 +5,8 @@ set client_min_messages = warning;
 
 -- Empresas X e Y y sus miembros vienen de 10_planificacion.sql (c1 dueño, e1 editor, f1 lector en X; c2 dueño en Y).
 insert into public.projects (id, organization_id, name, start_date) values
-  ('00000000-0000-0000-0000-0000000002a2', '00000000-0000-0000-0000-00000000000a', 'Casa X', current_date - 60),
-  ('00000000-0000-0000-0000-0000000002b2', '00000000-0000-0000-0000-00000000000b', 'Casa Y', current_date - 60);
+  ('00000000-0000-0000-0000-0000000002a2', '00000000-0000-0000-0000-00000000000a', 'Casa X', public.obra_hoy() - 60),
+  ('00000000-0000-0000-0000-0000000002b2', '00000000-0000-0000-0000-00000000000b', 'Casa Y', public.obra_hoy() - 60);
 -- Ítems de X: losa 10 m³, revoque 300 m², seguro 1 gl. Ítem de Y: 5 m².
 insert into public.budget_items (id, project_id, organization_id, task_id, quantity) values
   ('00000000-0000-0000-0000-0000000009a1', '00000000-0000-0000-0000-0000000002a2', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000007a1', 10),
@@ -83,7 +83,7 @@ create function pg_temp.plan_split_deps() returns jsonb language sql as $$
 $$;
 -- Fechas que calcularía el motor para el plan desdoblado.
 create function pg_temp.split_dates() returns jsonb language sql as $$
-  select jsonb_agg(jsonb_build_object('task_id', pg_temp.u(t), 'start_date', current_date - s, 'end_date', current_date - e, 'duration_days', d))
+  select jsonb_agg(jsonb_build_object('task_id', pg_temp.u(t), 'start_date', public.obra_hoy() - s, 'end_date', public.obra_hoy() - e, 'duration_days', d))
   from (values ('00000000aa11', 50, 47, 4), ('00000000aa12', 46, 43, 4), ('00000000aa13', 42, 42, 1),
                ('00000000aa14', 41, 35, 7), ('00000000aa15', 34, 33, 2), ('00000000aa16', 32, 32, 0),
                ('00000000aa21', 31, 25, 6), ('00000000aa22', 28, 20, 9)) v(t, s, e, d)
@@ -159,7 +159,7 @@ select pg_temp.check((select revision = 1 from public.project_plans where projec
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e1';
 select pg_temp.expect_error($$select public.create_project_baseline('00000000-0000-0000-0000-0000000002a2', 'LB', 'v1', '{}', '[]',
-  (select jsonb_agg(i || jsonb_build_object('start_date', current_date - 10, 'end_date', current_date, 'duration_days', 8)) from jsonb_array_elements(pg_temp.items()) i))$$,
+  (select jsonb_agg(i || jsonb_build_object('start_date', public.obra_hoy() - 10, 'end_date', public.obra_hoy(), 'duration_days', 8)) from jsonb_array_elements(pg_temp.items()) i))$$,
   'línea base por ítem en obra con plan', '22023');
 select pg_temp.expect_error($$select public.create_project_baseline_from_plan('00000000-0000-0000-0000-0000000002a2', 'LB', 'v2', 2, '{}', pg_temp.items(), pg_temp.split_dates())$$, 'línea base con un ítem sin planificar', '22023');
 select pg_temp.check(public.save_project_plan('00000000-0000-0000-0000-0000000002a2', 2, pg_temp.plan_split_tasks(), pg_temp.plan_split_alloc(), pg_temp.plan_split_deps(), pg_temp.excl_seguro()) = 3, 'seguro fuera del plan (revisión 3)');
@@ -171,13 +171,13 @@ select pg_temp.expect_error($$select public.create_project_baseline_from_plan('0
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e1';
 select public.create_project_baseline_from_plan('00000000-0000-0000-0000-0000000002a2', 'Contrato', 'scheduleEngine@2', 3,
   '{"workingDays":[1,2,3,4,5]}', pg_temp.items(), pg_temp.split_dates()) as lb \gset
-select pg_temp.check((select number = 1 and plan_revision = 3 and total_cost = 1180000 and schedule_start = current_date - 50 and schedule_end = current_date - 20
+select pg_temp.check((select number = 1 and plan_revision = 3 and total_cost = 1180000 and schedule_start = public.obra_hoy() - 50 and schedule_end = public.obra_hoy() - 20
                         and jsonb_array_length(dependencies_snapshot) = 7
                       from public.project_baselines where id = :'lb'), 'encabezado: total con el seguro, fechas de las tareas, vínculos');
 select pg_temp.check((select count(*) = 8 from public.project_baseline_tasks where baseline_id = :'lb'), 'ocho tareas en la foto');
 select pg_temp.check((select bool_and(abs(w - 100) < 0.0001) from (select sum(cost_weight) w from public.project_baseline_allocations
                       where baseline_id = :'lb' group by source_budget_item_id) x), 'costo de cada ítem repartido una sola vez');
-select pg_temp.check((select start_date = current_date - 50 and end_date = current_date - 33 and schedule_status = 'planned'
+select pg_temp.check((select start_date = public.obra_hoy() - 50 and end_date = public.obra_hoy() - 33 and schedule_status = 'planned'
                       from public.project_baseline_items where baseline_id = :'lb' and source_budget_item_id = '00000000-0000-0000-0000-0000000009a1'),
                      'fechas de la losa = de encofrado a desencofrado');
 select pg_temp.check((select start_date is null and schedule_status = 'excluded' and total_cost = 80000
@@ -193,38 +193,38 @@ select pg_temp.expect_error($$delete from public.project_baseline_allocations wh
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e1';
 -- Encofrado 100 % y armadura 100 %: la losa queda en 25 + 25 = 50 %.
-select public.record_task_progress('00000000-0000-0000-0000-00000000aa11', current_date - 47, 'percent', 100) ->> 'entry_id' as enc \gset
-select public.record_task_progress('00000000-0000-0000-0000-00000000aa12', current_date - 43, 'percent', 100);
+select public.record_task_progress('00000000-0000-0000-0000-00000000aa11', public.obra_hoy() - 47, 'percent', 100) ->> 'entry_id' as enc \gset
+select public.record_task_progress('00000000-0000-0000-0000-00000000aa12', public.obra_hoy() - 43, 'percent', 100);
 select pg_temp.check((select progress = 50 from public.budget_items where id = '00000000-0000-0000-0000-0000000009a1'), 'losa al 50 % por sus tareas');
 -- Hormigonado por cantidad: 5 de 10 m³ = 50 % → 50 + 45 × 0,5 = 72,5 %.
-select pg_temp.check((public.record_task_progress('00000000-0000-0000-0000-00000000aa13', current_date - 42, 'quantity', 5) ->> 'cumulative_percent')::numeric = 50, 'hormigonado 50 % por cantidad');
+select pg_temp.check((public.record_task_progress('00000000-0000-0000-0000-00000000aa13', public.obra_hoy() - 42, 'quantity', 5) ->> 'cumulative_percent')::numeric = 50, 'hormigonado 50 % por cantidad');
 select pg_temp.check((select progress = 72.5 from public.budget_items where id = '00000000-0000-0000-0000-0000000009a1'), 'losa al 72,5 %');
 select pg_temp.check((select count(*) = 3 from public.progress_entries where budget_item_id = '00000000-0000-0000-0000-0000000009a1'), 'tres mediciones derivadas de la losa');
 -- Revoque PB 50 % (40 % del ítem) → revoque al 20 %.
-select public.record_task_progress('00000000-0000-0000-0000-00000000aa21', current_date - 25, 'quantity', 60);
+select public.record_task_progress('00000000-0000-0000-0000-00000000aa21', public.obra_hoy() - 25, 'quantity', 60);
 select pg_temp.check((select progress = 20 from public.budget_items where id = '00000000-0000-0000-0000-0000000009a2'), 'revoque al 20 % por la PB');
 
-select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa16', current_date - 32, 'percent', 50)$$, 'hito a medias', '22023');
-select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa14', current_date - 30, 'quantity', 3)$$, 'espera por cantidad', '22023');
-select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa11', current_date + 1, 'percent', 10)$$, 'fecha futura', '22023');
-select public.record_task_progress('00000000-0000-0000-0000-00000000aa16', current_date - 32, 'percent', 100);
+select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa16', public.obra_hoy() - 32, 'percent', 50)$$, 'hito a medias', '22023');
+select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa14', public.obra_hoy() - 30, 'quantity', 3)$$, 'espera por cantidad', '22023');
+select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa11', public.obra_hoy() + 1, 'percent', 10)$$, 'fecha futura', '22023');
+select public.record_task_progress('00000000-0000-0000-0000-00000000aa16', public.obra_hoy() - 32, 'percent', 100);
 
 -- Corrección retroactiva: el encofrado estaba al 80 %. La losa se recalcula en esa fecha y en las posteriores.
-select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa11', current_date - 47, 'percent', 80, null, '$$ || :'enc' || $$', '')$$, 'corrección sin motivo', '22023');
-select public.record_task_progress('00000000-0000-0000-0000-00000000aa11', current_date - 47, 'percent', 80, null, :'enc', 'Medición mal tomada');
+select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa11', public.obra_hoy() - 47, 'percent', 80, null, '$$ || :'enc' || $$', '')$$, 'corrección sin motivo', '22023');
+select public.record_task_progress('00000000-0000-0000-0000-00000000aa11', public.obra_hoy() - 47, 'percent', 80, null, :'enc', 'Medición mal tomada');
 select pg_temp.check((select progress = 67.5 from public.budget_items where id = '00000000-0000-0000-0000-0000000009a1'), 'losa recalculada a 67,5 % tras la corrección');
-select pg_temp.check((select cumulative_percent = 45 from public.progress_at('00000000-0000-0000-0000-0000000002a2', current_date - 43)
+select pg_temp.check((select cumulative_percent = 45 from public.progress_at('00000000-0000-0000-0000-0000000002a2', public.obra_hoy() - 43)
                       where budget_item_id = '00000000-0000-0000-0000-0000000009a1'), 'historia intermedia corregida (20 + 25 = 45 %)');
 
 -- Sin sincronizar: la tarea avanza y el ítem queda como estaba (medición contractual aparte).
-select public.record_task_progress('00000000-0000-0000-0000-00000000aa22', current_date - 20, 'percent', 10, null, null, null, false);
+select public.record_task_progress('00000000-0000-0000-0000-00000000aa22', public.obra_hoy() - 20, 'percent', 10, null, null, null, false);
 select pg_temp.check((select progress = 20 from public.budget_items where id = '00000000-0000-0000-0000-0000000009a2'), 'sin sincronizar, el ítem no cambia');
 
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c2';
-select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa21', current_date - 1, 'percent', 90)$$, 'avance en tarea ajena', '42501');
+select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa21', public.obra_hoy() - 1, 'percent', 90)$$, 'avance en tarea ajena', '42501');
 select pg_temp.check((select count(*) = 0 from public.task_progress_entries), 'Y no ve el avance por tarea de X');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000f1';
-select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa21', current_date - 1, 'percent', 90)$$, 'avance con rol lector', '42501');
+select pg_temp.expect_error($$select public.record_task_progress('00000000-0000-0000-0000-00000000aa21', public.obra_hoy() - 1, 'percent', 90)$$, 'avance con rol lector', '42501');
 reset role;
 select pg_temp.expect_error($$update public.task_progress_entries set cumulative_percent = 1$$, 'modificar avance por tarea', '42501');
 

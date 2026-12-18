@@ -8,37 +8,108 @@ import {
   ChevronsRight, Users, Check, Layout, List, PenTool,
   ZoomIn, ZoomOut, MoveRight, Download, Printer, FileText, ChevronLeft, ChevronRight, DollarSign, TrendingUp, Crosshair,
   ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Flag, GitBranch, Activity, CalendarDays, Sparkles,
-  Maximize2, Minimize2, SlidersHorizontal
+  Maximize2, Minimize2, SlidersHorizontal, ListTree, Pencil,
+  Columns3,
 } from 'lucide-react';
 import { LinkType, ProjectDependency } from '../types';
 import { toLocalDate, diffDays } from '../services/calculationService';
+import { schedulePlan, planFinish, itemDatesFromTasks, stretchOverheadTasks } from '../services/taskPlan';
 import { computeSchedule, resolveDependencies } from '../services/scheduleEngine';
 import { comparePlanVsReal } from '../services/planVsReal';
 import { APUBuilder } from './APUBuilder';
 import { ResizableSplitPane } from './ResizableSplitPane';
 import { AutoPlanModal } from './AutoPlanModal';
+import { setSinglePredecessor } from '../services/dependencyEdit';
+import { useAuth } from '../context/AuthContext';
+import { usePlanningHistory, notifyPlanningHistoryChanged } from '../hooks/usePlanningHistory';
+import { useFixBaseline } from '../hooks/useFixBaseline';
+import { planningHistoryService, BaselineItem } from '../services/planningHistoryService';
+import { ProgressDialog } from './planning/ProgressDialog';
 import { useIsMobile } from '../hooks/useMediaQuery';
 import { useDragToPan } from '../hooks/useDragToPan';
+import { abrirAvanceYControlEn } from '../services/controlNavigation';
+import { useProjectTaskPlan } from '../hooks/useProjectTaskPlan';
+import { PlanTasks } from './PlanTasks';
+import { AskDialog } from './AskDialog';
+import { PLAN_BASE_NAME, planBaseRefresh, lineasBaseParaElegir } from '../services/planBase';
 
-export const Planning: React.FC = () => {
+interface PlanningProps {
+  /** 'plan': armar y fijar el plan. 'control': solo el seguimiento (dentro de Avance y control). */
+  mode?: 'plan' | 'control';
+  onNavigate?: (tab: string) => void;
+}
+
+/** Columnas de la tabla de planificación que se pueden ocultar (Actividad queda siempre). */
+const PLAN_COLUMNS: { key: string; label: string }[] = [
+  { key: 'id', label: 'ID' },
+  { key: 'avance', label: 'Avance %' },
+  { key: 'estado', label: 'Estado' },
+  { key: 'computo', label: 'Cómputo' },
+  { key: 'frentes', label: 'Frentes (cuadrillas)' },
+  { key: 'rend', label: 'Rendimiento base' },
+  { key: 'prod', label: 'Producción total' },
+  { key: 'duracion', label: 'Duración' },
+  { key: 'prec', label: 'Precedencia' },
+  { key: 'inicio', label: 'Fecha de inicio' },
+  { key: 'fin', label: 'Fecha de fin' },
+  { key: 'costo', label: 'Costo total' },
+];
+/** «Compacta»: lo que se calcula solo y se puede ver en otra parte. */
+const COMPACT_HIDDEN = ['id', 'estado', 'rend', 'prod', 'costo'];
+
+export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate }) => {
   const {
     project, tasks, tasksMap, updateBudgetItem,
     createSnapshot, snapshots, measurementSheets,
-    addDependency, removeDependency
+    updateProjectSettings
   } = useERP();
 
-  const { evm, itemCosts, scheduledItems, cpmItems, criticalPathStats } = useProjectSchedule();
+  const { evm, itemCosts, scheduledItems, cpmItems: cpmItemsBudget, criticalPathStats } = useProjectSchedule();
+  const { hasPermission } = useAuth();
+
+  // Plan de tareas (capa separada de los ítems). Si la base no tiene la
+  // migración, planState.status = 'unavailable' y la pestaña no aparece.
+  const { planState, items: planItems } = useProjectTaskPlan();
+  const tasksViewAvailable = planState.status === 'ready' || planState.status === 'error';
+
+  const canEditProgress = hasPermission(['admin', 'project_manager']);
+  // Línea base fija y avance con fecha en Supabase. Si la base todavía no tiene las tablas
+  // (useDb = false) se sigue usando la línea base del navegador como antes.
+  const history = usePlanningHistory(project.id);
+  // Hasta saber si la base tiene las tablas nuevas se muestra el modo anterior.
+  const useDb = history.available && !history.loading;
+  const fixBaseline = useFixBaseline();
+  const [progressItemId, setProgressItemId] = useState<string | null>(null);
+  const baselineTouched = useRef(false);
+  const [dbBaselineItems, setDbBaselineItems] = useState<Record<string, BaselineItem[]>>({});
 
   // --- UI STATE ---
   // El Gantt dejó de ser una pestaña aparte (Etapa B): ahora es un panel que se abre al
   // lado de la tabla de Planificación, con scroll vertical compartido.
-  const [viewMode, setViewMode] = useState<'table' | 'control'>('table');
-  const [showGanttPanel, setShowGanttPanel] = useState(true);
+  const [viewMode, setViewMode] = useState<'table' | 'control' | 'tasks'>(mode === 'control' ? 'control' : 'table');
+  const isControlMode = mode === 'control';
+  // En Planificación el avance no se carga: se va a Avance y control (si no hay navegación, se abre el diálogo).
+  const irACargarAvance = onNavigate && useDb ? () => { abrirAvanceYControlEn('cargar'); onNavigate('management'); } : null;
+  // En el celular la tabla y el Gantt no entran lado a lado: arranca en la tabla y el botón Gantt cambia de vista.
+  const [showGanttPanel, setShowGanttPanel] = useState(
+      () => !(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches));
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(null);
   // Modo lectura por defecto: nadie cambia cantidad/avance/precedencia sin querer. "Editar"
   // habilita los inputs de la tabla (no afecta el panel de ajuste de rendimiento del APU).
   const [editMode, setEditMode] = useState(false);
+  // Columnas de la tabla que el usuario ocultó (se recuerdan en este navegador).
+  const [hiddenCols, setHiddenCols] = useState<Set<string>>(() => {
+      try { return new Set(JSON.parse(localStorage.getItem('obraflow_plan_hidden_cols') || '[]')); }
+      catch { return new Set(); }
+  });
+  const toggleCol = (k: string) => setHiddenCols(prev => {
+      const next = new Set(prev);
+      if (next.has(k)) next.delete(k); else next.add(k);
+      try { localStorage.setItem('obraflow_plan_hidden_cols', JSON.stringify([...next])); } catch { /* sin almacenamiento local */ }
+      return next;
+  });
+  const [colsMenu, setColsMenu] = useState(false);
   const [showAutoPlan, setShowAutoPlan] = useState(false);
   // Color de barra del Gantt a elección: por estado automático (default), por partida, o
   // el binario crítica/normal de antes de la Etapa B.
@@ -50,12 +121,15 @@ export const Planning: React.FC = () => {
   const [showDependencies, setShowDependencies] = useState(true);
   const [showBaseline, setShowBaseline] = useState(true);
   // Vista compacta: las opciones del Gantt se despliegan a pedido (se recuerda) y hay pantalla completa.
+  // En el celular se recuerda aparte y arranca cerrada: abierta ocupa media pantalla (QA obra 5).
+  const optionsKey = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches
+      ? 'obraflow_planning_options_open_m' : 'obraflow_planning_options_open';
   const [showOptions, setShowOptionsState] = useState<boolean>(() => {
-      try { return localStorage.getItem('obraflow_planning_options_open') === '1'; } catch { return false; }
+      try { return localStorage.getItem(optionsKey) === '1'; } catch { return false; }
   });
   const setShowOptions = (fn: (v: boolean) => boolean) => setShowOptionsState(v => {
       const next = fn(v);
-      try { localStorage.setItem('obraflow_planning_options_open', next ? '1' : '0'); } catch { /* sin almacenamiento */ }
+      try { localStorage.setItem(optionsKey, next ? '1' : '0'); } catch { /* sin almacenamiento */ }
       return next;
   });
   const [fullscreen, setFullscreen] = useState(false);
@@ -72,7 +146,7 @@ export const Planning: React.FC = () => {
   const [timeScale, setTimeScale] = useState<'day' | 'week' | 'month' | 'quarter' | 'project'>(
       () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches ? 'week' : 'day'));
   const [ganttScale, setGanttScale] = useState(40); // Pixels per day
-  const [controlSubView, setControlSubView] = useState<'table' | 'gantt'>('table');
+  const [controlSubView, setControlSubView] = useState<'table' | 'gantt'>(mode === 'control' ? 'gantt' : 'table');
   // scrollContainerRef: panel del Gantt (compartido entre el panel de Tabla y el de Control,
   // nunca se montan los dos a la vez). tableScrollRef: tabla de Planificación cuando el panel
   // de Gantt está abierto. sidebarRef: lista simplificada del Gantt en Seguimiento y Control.
@@ -119,6 +193,43 @@ export const Planning: React.FC = () => {
 
   // Para colorear días no hábiles en el Gantt
   const workingDays = project.workingDays || [1, 2, 3, 4, 5];
+
+  // Plan de tareas guardado (vista Tareas): si existe, manda en el fin de obra y en Plan vs Real,
+  // igual que la línea base fijada desde ese plan.
+  const savedPlan = planState.status === 'ready' && planState.plan && planState.plan.revision !== null && !planState.dirty ? planState.plan : null;
+  const savedPlanSchedule = useMemo(
+      () => (savedPlan ? schedulePlan(savedPlan, project.startDate, workingDays, project.nonWorkingDates || []) : null),
+      [savedPlan, project.startDate, workingDays, project.nonWorkingDates],
+  );
+  const savedPlanEnd = savedPlanSchedule ? planFinish(savedPlanSchedule) : null;
+  // Con un plan de tareas guardado, las fechas de los ítems salen de las tareas: la duración se edita ahí.
+  const durationFromPlan = isControlMode && !!savedPlan;
+
+  // En el Gantt de seguimiento, con plan de tareas guardado, cada ítem va de su primera a su última
+  // tarea (esperas incluidas), como en la línea base fijada desde ese plan.
+  const cpmItems = useMemo(() => {
+      if (!isControlMode || !savedPlan || !savedPlanSchedule) return cpmItemsBudget;
+      const dates = itemDatesFromTasks(savedPlan, savedPlanSchedule);
+      return cpmItemsBudget.map(i => {
+          const d = dates.get(i.id);
+          if (!d) return i;
+          const earlyStart = new Date(d.start + 'T00:00:00').getTime();
+          const earlyFinish = new Date(d.end + 'T00:00:00').getTime();
+          return { ...i, start: d.start, end: d.end, duration: Math.round((earlyFinish - earlyStart) / 86400000) + 1, earlyStart, earlyFinish };
+      });
+  }, [isControlMode, savedPlan, savedPlanSchedule, cpmItemsBudget]);
+  // Fin del encabezado: con cambios sin guardar en la vista Tareas, el del plan que se está editando,
+  // así coincide con lo que se ve ahí (antes caía al cronograma por ítem y mostraba otro fin).
+  const editingPlan = planState.status === 'ready' && planState.plan && planState.plan.revision !== null && planState.dirty ? planState.plan : null;
+  const editingPlanEnd = useMemo(
+      () => (editingPlan ? planFinish(schedulePlan(editingPlan, project.startDate, workingDays, project.nonWorkingDates || [])) : null),
+      [editingPlan, project.startDate, workingDays, project.nonWorkingDates],
+  );
+  const planEndShown = editingPlanEnd ?? savedPlanEnd;
+  const finishDate = useMemo(
+      () => (planEndShown ? toLocalDate(planEndShown) : criticalPathStats.finishDate),
+      [planEndShown, criticalPathStats],
+  );
 
   // --- ESTADO AUTOMÁTICO POR TAREA (Etapa B) ---
   // Calculado solo a partir de fechas/avance, sin tocar nada que el usuario cargó.
@@ -200,17 +311,17 @@ export const Planning: React.FC = () => {
   // Duración corrida (de calendario). criticalPathStats.totalDays también es corrido: los
   // días hábiles se cuentan aparte con el calendario del proyecto (workingDays + feriados).
   const naturalDays = useMemo(() => {
-      if (criticalPathStats.totalDays === 0) return 0;
-      const f = criticalPathStats.finishDate;
+      if (criticalPathStats.totalDays === 0 && !planEndShown) return 0;
+      const f = finishDate;
       const finishStr = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
       return diffDays(project.startDate, finishStr);
-  }, [criticalPathStats, project.startDate]);
+  }, [criticalPathStats, planEndShown, finishDate, project.startDate]);
 
   const workingDaysCount = useMemo(() => {
-      if (criticalPathStats.totalDays === 0) return 0;
+      if (criticalPathStats.totalDays === 0 && !planEndShown) return 0;
       const holidays = new Set((project.nonWorkingDates || []).map(h => h.date));
       const d = toLocalDate(project.startDate);
-      const end = criticalPathStats.finishDate;
+      const end = finishDate;
       let count = 0;
       while (d <= end) {
           const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -218,7 +329,7 @@ export const Planning: React.FC = () => {
           d.setDate(d.getDate() + 1);
       }
       return count;
-  }, [criticalPathStats, project.startDate, project.nonWorkingDates, workingDays]);
+  }, [criticalPathStats, planEndShown, finishDate, project.startDate, project.nonWorkingDates, workingDays]);
 
   const goToToday = () => {
       if (scrollContainerRef.current && todayLineX != null) {
@@ -228,11 +339,115 @@ export const Planning: React.FC = () => {
 
   // --- SNAPSHOT HANDLER ---
   // evm.BAC es la suma de totalCost de todos los ítems — equivalente al reduce anterior.
+  const [askBaseline, setAskBaseline] = useState<null | 'fix' | 'rename'>(null);
   const handleSnapshot = () => {
-      const name = prompt("Nombre para la línea base (Snapshot):", `Linea Base ${snapshots.length + 1}`);
-      if (name) {
-          createSnapshot(name, evm.BAC);
+      if (useDb && planState.status === 'ready' && planState.dirty) {
+          alert('El plan de tareas tiene cambios sin guardar. Guardalo (o descartá los cambios) antes de fijar la línea base.');
+          return;
       }
+      setAskBaseline('fix');
+  };
+  const confirmSnapshot = async (name: string) => {
+      if (useDb) {
+          try {
+              const id = await fixBaseline(name);
+              baselineTouched.current = true;
+              setSelectedSnapshotId(id);
+          } catch (e) {
+              throw new Error(`No se pudo fijar la línea base: ${e instanceof Error ? e.message : e}`);
+          }
+          return;
+      }
+      createSnapshot(name, evm.BAC);
+  };
+  const confirmRename = async (name: string) => {
+      if (!selectedSnapshotId) return;
+      await planningHistoryService.renameBaseline(selectedSnapshotId, name);
+      notifyPlanningHistoryChanged(project.id);
+  };
+
+  // Plan Base: hasta el primer certificado se vuelve a fijar solo cada vez que se guarda el plan.
+  const [planBaseNotice, setPlanBaseNotice] = useState<string | null>(null);
+  const refreshPlanBase = useCallback(async () => {
+      if (!useDb) return;
+      const inBaseline = new Set(history.activeItems.map(i => i.sourceBudgetItemId));
+      const additionals = history.activeBaseline ? project.items.filter(i => !inBaseline.has(i.id)).length : 0;
+      const refresh = planBaseRefresh(history.baselines, history.certificates, additionals);
+      if (!refresh) {
+          if (additionals > 0 && planBaseRefresh(history.baselines, history.certificates)) {
+              setPlanBaseNotice(`El ${history.activeBaseline?.name ?? PLAN_BASE_NAME} no se actualizó: hay ${additionals === 1 ? 'un adicional' : `${additionals} adicionales`}. Para sumarlos al contrato, usá «Fijar».`);
+          }
+          return;
+      }
+      try {
+          const id = await fixBaseline(refresh.name);
+          baselineTouched.current = false;
+          setSelectedSnapshotId(id);
+          setPlanBaseNotice(`${refresh.name} actualizado con el plan`);
+      } catch (e) {
+          setPlanBaseNotice(`No se pudo actualizar el ${refresh.name}: ${e instanceof Error ? e.message : e}`);
+      }
+  }, [useDb, history.baselines, history.certificates, history.activeItems, history.activeBaseline, project.items, fixBaseline]);
+  useEffect(() => {
+      if (!planBaseNotice) return;
+      const t = setTimeout(() => setPlanBaseNotice(null), 6000);
+      return () => clearTimeout(t);
+  }, [planBaseNotice]);
+  // «Generar plan» cambia el cronograma por ítem: el Plan Base se fija en el render siguiente,
+  // cuando el cronograma ya tiene las fechas nuevas. Con plan de tareas guardado no aplica.
+  const [planBasePending, setPlanBasePending] = useState(false);
+  const [askRebuild, setAskRebuild] = useState(false);
+  useEffect(() => {
+      if (!planBasePending) return;
+      setPlanBasePending(false);
+      refreshPlanBase();
+  }, [planBasePending, refreshPlanBase]);
+  const planStateWithBase = useMemo(() => ({
+      ...planState,
+      save: async () => {
+          const ok = await planState.save(p => stretchOverheadTasks(p, project.startDate, workingDays, project.nonWorkingDates || []));
+          if (ok) await refreshPlanBase();
+          return ok;
+      },
+  }), [planState, refreshPlanBase, project.startDate, workingDays, project.nonWorkingDates]);
+
+  // Línea base de Supabase: por defecto la vigente; los ítems de otras se cargan al elegirlas.
+  useEffect(() => {
+      if (useDb && !baselineTouched.current && !selectedSnapshotId && history.activeBaseline) setSelectedSnapshotId(history.activeBaseline.id);
+  }, [useDb, history.activeBaseline, selectedSnapshotId]);
+  useEffect(() => {
+      if (!useDb || !selectedSnapshotId || dbBaselineItems[selectedSnapshotId]) return;
+      if (history.activeBaseline?.id === selectedSnapshotId) {
+          setDbBaselineItems(m => ({ ...m, [selectedSnapshotId]: history.activeItems }));
+          return;
+      }
+      if (!history.baselines.some(b => b.id === selectedSnapshotId)) return;
+      planningHistoryService.listBaselineItems(selectedSnapshotId)
+          .then(items => setDbBaselineItems(m => ({ ...m, [selectedSnapshotId]: items })))
+          .catch(() => undefined);
+  }, [useDb, history.activeBaseline, history.activeItems, history.baselines, selectedSnapshotId, dbBaselineItems]);
+
+  const baselineOptions = useDb
+      ? lineasBaseParaElegir(history.baselines, selectedSnapshotId).map(b => ({ id: b.id, label: `${b.name} · ${new Date(b.createdAt).toLocaleDateString('es-AR')}` }))
+      : snapshots.map(s => ({ id: s.id, label: `${s.name} · ${new Date(s.date).toLocaleDateString()}` }));
+
+  const baselineQtyOf = (itemId: string, taskId: string): number => {
+      if (useDb) {
+          return (dbBaselineItems[selectedSnapshotId || ''] || []).find(i => i.sourceBudgetItemId === itemId)?.quantity || 0;
+      }
+      const snapshot = snapshots.find(s => s.id === selectedSnapshotId);
+      return (snapshot ? (snapshot.items.find(i => i.id === itemId) || snapshot.items.find(i => i.taskId === taskId)) : undefined)?.quantity || 0;
+  };
+
+  /** Costo base de un ítem según la línea base elegida (Supabase o navegador). */
+  const baselineCostOf = (itemId: string, taskId: string, unitCost: number): number => {
+      if (useDb) {
+          const bi = (dbBaselineItems[selectedSnapshotId || ''] || []).find(i => i.sourceBudgetItemId === itemId);
+          return bi ? bi.totalCost : 0;
+      }
+      const snapshot = snapshots.find(s => s.id === selectedSnapshotId);
+      const baseItem = snapshot ? (snapshot.items.find(i => i.id === itemId) || snapshot.items.find(i => i.taskId === taskId)) : undefined;
+      return (baseItem?.quantity || 0) * unitCost;
   };
 
   // --- PLAN BASE EN EL GANTT (Etapa C1) ---
@@ -244,6 +459,12 @@ export const Planning: React.FC = () => {
   );
 
   const baselineSchedule = useMemo(() => {
+      if (useDb) {
+          const items = selectedSnapshotId ? dbBaselineItems[selectedSnapshotId] : undefined;
+          if (!items) return null;
+          // Foto fija: fechas guardadas al fijar la línea base, sin recalcular.
+          return new Map(items.filter(i => i.startDate && i.endDate).map(i => [i.sourceBudgetItemId, { start: i.startDate!, end: i.endDate! }]));
+      }
       if (!selectedSnapshot) return null;
       const items = selectedSnapshot.items || [];
       const deps = resolveDependencies(project.dependencies, items.map(i => ({ id: i.id, legacyDependencies: i.dependencies })));
@@ -265,17 +486,21 @@ export const Planning: React.FC = () => {
           workingDays,
           project.nonWorkingDates || [],
       );
-  }, [selectedSnapshot, tasks, project.dependencies, project.startDate, project.nonWorkingDates, workingDays]);
+  }, [useDb, dbBaselineItems, selectedSnapshotId, selectedSnapshot, tasks, project.dependencies, project.startDate, project.nonWorkingDates, workingDays]);
 
   // Banda "Plan vs Real": contra la línea base si hay una elegida; si no, conteo por estado.
   const planVsReal = useMemo(() => {
       if (!baselineSchedule) return null;
-      const current = cpmItems.map(i => ({ id: i.id, name: i.taskName, end: i.end }));
+      // Con plan de tareas guardado, cada ítem va de su primera a su última tarea (como la línea base).
+      const planDates = savedPlan && savedPlanSchedule ? itemDatesFromTasks(savedPlan, savedPlanSchedule) : null;
+      const current = cpmItems
+          .filter(i => !planDates || planDates.has(i.id))
+          .map(i => ({ id: i.id, name: i.taskName, end: planDates?.get(i.id)?.end ?? i.end }));
       const baseline = cpmItems
           .filter(i => baselineSchedule.has(i.id))
           .map(i => ({ id: i.id, name: i.taskName, end: baselineSchedule.get(i.id)!.end }));
       return comparePlanVsReal(current, baseline);
-  }, [baselineSchedule, cpmItems]);
+  }, [baselineSchedule, cpmItems, savedPlan, savedPlanSchedule]);
 
   const statusCounts = useMemo(() => {
       const counts: Record<string, number> = { atrasada: 0, en_curso: 0, completada: 0, no_iniciada: 0 };
@@ -494,19 +719,16 @@ export const Planning: React.FC = () => {
   };
 
   const handleSetPredecessor = (itemId: string, predId: string) => {
-      // Remove existing predecessors (Single select logic)
-      const existing = allDependencies.filter(d => d.toTaskId === itemId);
-      existing.forEach(d => removeDependency(d.id));
-      
-      if (predId) {
-          addDependency({
-              id: crypto.randomUUID(),
-              fromTaskId: predId,
-              toTaskId: itemId,
-              type: LinkType.FS,
-              lag: 0
-          });
+      // Una sola escritura con la lista final: llamar a removeDependency y addDependency
+      // en el mismo render dejaba la predecesora anterior duplicada.
+      const result = setSinglePredecessor(allDependencies, itemId, predId);
+      if (result.ok === false) {
+          alert(result.reason === 'cycle'
+              ? 'No se puede elegir esa predecesora porque generaría un ciclo.'
+              : 'Una tarea no puede ser predecesora de sí misma.');
+          return;
       }
+      updateProjectSettings({ dependencies: result.dependencies });
   };
 
   // --- TABLA DE PRESUPUESTO/PLANIFICACIÓN ---
@@ -516,22 +738,27 @@ export const Planning: React.FC = () => {
   // porque el Gantt tampoco lo es: con los dos usando scroll "plano" alcanza con sincronizar
   // el scrollTop para que queden alineados.
   const renderBudgetTable = () => (
-      <table className="w-full text-left border-collapse">
+      <>
+      {(hiddenCols.size > 0 || (isMobile && showGanttPanel)) && (
+          // En el celular, al lado del Gantt la tabla muestra solo la actividad.
+          <style>{(isMobile && showGanttPanel ? PLAN_COLUMNS.map(c => c.key) : [...hiddenCols]).map(k => `.plan-table [data-col="${k}"]{display:none}`).join('')}</style>
+      )}
+      <table className="plan-table w-full text-left border-collapse">
           <thead className={`bg-slate-100 text-slate-500 uppercase text-[10px] font-bold ${showGanttPanel ? '' : 'sticky top-0 z-10'}`}>
               <tr style={showGanttPanel ? { height: HEADER_HEIGHT, whiteSpace: 'nowrap' } : undefined}>
-                  <th className="hidden md:table-cell p-3 border-r border-slate-200 w-12 text-center">ID</th>
+                  <th data-col="id" className="hidden md:table-cell p-3 border-r border-slate-200 w-12 text-center">ID</th>
                   <th className={`p-3 border-r border-slate-200 ${showGanttPanel ? 'w-[220px] min-w-[150px] max-w-[220px]' : 'min-w-[200px]'}`}>Actividad</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center bg-emerald-50/50">Avance %</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center">Estado</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center bg-blue-50/50">Cómputo</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center bg-orange-50/50">Frentes (Cuadrillas)</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center">Rend. Base (u/día)</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center">Prod. Total</th>
-                  <th className="p-3 border-r border-slate-200 w-24 text-center font-black text-slate-700">Duración (Días)</th>
-                  <th className="p-3 border-r border-slate-200 w-40 text-center">Precedencia</th>
-                  <th className="p-3 border-r border-slate-200 w-28 text-center">Fecha Inicio</th>
-                  <th className="p-3 border-r border-slate-200 w-28 text-center">Fecha Fin</th>
-                  <th className="p-3 w-32 text-right bg-emerald-50/50 font-bold text-emerald-700">Costo Total</th>
+                  <th data-col="avance" className="p-3 border-r border-slate-200 w-24 text-center bg-emerald-50/50">Avance %</th>
+                  <th data-col="estado" className="p-3 border-r border-slate-200 w-24 text-center">Estado</th>
+                  <th data-col="computo" className="p-3 border-r border-slate-200 w-24 text-center bg-blue-50/50">Cómputo</th>
+                  <th data-col="frentes" className="p-3 border-r border-slate-200 w-24 text-center bg-orange-50/50">Frentes (Cuadrillas)</th>
+                  <th data-col="rend" className="p-3 border-r border-slate-200 w-24 text-center">Rend. Base (u/día)</th>
+                  <th data-col="prod" className="p-3 border-r border-slate-200 w-24 text-center">Prod. Total</th>
+                  <th data-col="duracion" className="p-3 border-r border-slate-200 w-24 text-center font-black text-slate-700">Duración (Días)</th>
+                  <th data-col="prec" className="p-3 border-r border-slate-200 w-40 text-center">Precedencia</th>
+                  <th data-col="inicio" className="p-3 border-r border-slate-200 w-28 text-center">Fecha Inicio</th>
+                  <th data-col="fin" className="p-3 border-r border-slate-200 w-28 text-center">Fecha Fin</th>
+                  <th data-col="costo" className="p-3 w-32 text-right bg-emerald-50/50 font-bold text-emerald-700">Costo Total</th>
               </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-xs">
@@ -540,7 +767,7 @@ export const Planning: React.FC = () => {
                   if (item.type === 'summary') {
                       return (
                           <tr key={item.id} style={rowStyle} className="bg-slate-100 font-bold text-slate-700">
-                              <td className="hidden md:table-cell p-2 text-center text-slate-400"></td>
+                              <td data-col="id" className="hidden md:table-cell p-2 text-center text-slate-400"></td>
                               <td className={`p-2 truncate ${showGanttPanel ? 'max-w-[220px]' : ''}`}>
                                   <button
                                       onClick={() => toggleSummary(item.id)}
@@ -552,15 +779,18 @@ export const Planning: React.FC = () => {
                                       {item.taskName}
                                   </button>
                               </td>
-                              <td className="p-2 text-center text-[11px] text-slate-500">{item.progress}%</td>
-                              <td className="p-2"></td>
-                              <td className="p-2" colSpan={4}></td>
-                              <td className="p-2 text-center">{item.duration}</td>
-                              <td className="p-2"></td>
-                              <td className="p-2 text-center">{toLocalDate(item.start).toLocaleDateString()}</td>
-                              <td className="p-2 text-center">{toLocalDate(item.end).toLocaleDateString()}</td>
-                              <td className="p-2 text-right font-mono text-emerald-700">
-                                  ${(item.totalCost || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                              <td data-col="avance" className="p-2 text-center text-[11px] text-slate-500">{item.progress}%</td>
+                              <td data-col="estado" className="p-2"></td>
+                              <td data-col="computo" className="p-2"></td>
+                              <td data-col="frentes" className="p-2"></td>
+                              <td data-col="rend" className="p-2"></td>
+                              <td data-col="prod" className="p-2"></td>
+                              <td data-col="duracion" className="p-2 text-center">{item.duration}</td>
+                              <td data-col="prec" className="p-2"></td>
+                              <td data-col="inicio" className="p-2 text-center">{toLocalDate(item.start).toLocaleDateString()}</td>
+                              <td data-col="fin" className="p-2 text-center">{toLocalDate(item.end).toLocaleDateString()}</td>
+                              <td data-col="costo" className="p-2 text-right font-mono text-emerald-700">
+                                  ${(item.totalCost || 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                               </td>
                           </tr>
                       );
@@ -573,7 +803,7 @@ export const Planning: React.FC = () => {
 
                   return (
                   <tr key={item.id} style={rowStyle} className={`hover:bg-slate-50 transition-colors group ${item.isCritical ? 'bg-red-50/30' : ''}`}>
-                      <td className="hidden md:table-cell p-2 text-center text-slate-400 font-mono">{item.index}</td>
+                      <td data-col="id" className="hidden md:table-cell p-2 text-center text-slate-400 font-mono">{item.index}</td>
                       <td className={`p-2 font-medium text-slate-700 ${showGanttPanel ? 'max-w-[220px]' : ''}`}>
                           <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
@@ -602,12 +832,20 @@ export const Planning: React.FC = () => {
                       </td>
 
                       {/* INPUT: Progress */}
-                      <td className="p-2 text-center bg-emerald-50/30">
+                      <td data-col="avance" className="p-2 text-center bg-emerald-50/30">
                           <div
                             className={`flex items-center justify-center gap-1 ${showGanttPanel ? '' : 'flex-col'}`}
                             title={medPercent != null ? `Según Planilla de Mediciones: ${medPercent}%` : undefined}
                           >
-                              {editMode ? (
+                              {useDb ? (
+                                  <button
+                                    onClick={() => irACargarAvance ? irACargarAvance() : setProgressItemId(item.id)}
+                                    className={`font-bold text-slate-700 rounded px-1.5 py-0.5 ${editMode ? 'border border-slate-300 hover:border-emerald-500' : 'hover:bg-slate-100'}`}
+                                    title={irACargarAvance ? 'El avance se carga en Avance y control' : canEditProgress ? 'Registrar avance o ver el historial' : 'Ver historial de avance'}
+                                  >
+                                      {item.progress || 0}%
+                                  </button>
+                              ) : editMode ? (
                                   <div className="flex items-center gap-1">
                                       <input
                                         type="number"
@@ -638,7 +876,7 @@ export const Planning: React.FC = () => {
                       </td>
 
                       {/* CALC: Estado automático */}
-                      <td className="p-2 text-center">
+                      <td data-col="estado" className="p-2 text-center">
                           {(() => {
                               const status = getItemStatus(item);
                               return (
@@ -653,7 +891,7 @@ export const Planning: React.FC = () => {
                       </td>
 
                       {/* INPUT: Quantity */}
-                      <td className="p-2 text-center bg-blue-50/30">
+                      <td data-col="computo" className="p-2 text-center bg-blue-50/30">
                           {editMode ? (
                               <input
                                 type="number"
@@ -667,7 +905,7 @@ export const Planning: React.FC = () => {
                       </td>
 
                       {/* INPUT: Crew Size */}
-                      <td className="p-2 text-center bg-orange-50/30">
+                      <td data-col="frentes" className="p-2 text-center bg-orange-50/30">
                           <div className="flex justify-center items-center gap-1">
                               <Users size={12} className="text-orange-400" />
                               {editMode ? (
@@ -685,18 +923,44 @@ export const Planning: React.FC = () => {
                       </td>
 
                       {/* READ ONLY: Yield (Base) */}
-                      <td className="p-2 text-center text-slate-500">
+                      <td data-col="rend" className="p-2 text-center text-slate-500">
                           {(item.dailyCapacity / item.crewSize).toFixed(2)}
                       </td>
 
                       {/* CALC: Daily Capacity */}
-                      <td className="p-2 text-center text-slate-500 font-mono">
+                      <td data-col="prod" className="p-2 text-center text-slate-500 font-mono">
                           {item.dailyCapacity.toFixed(2)}
                       </td>
 
                       {/* CALC: Duration */}
-                      <td className="p-2 text-center font-black bg-slate-50 text-sm border-l border-r border-slate-100">
-                          {item.hasYield ? (
+                      <td data-col="duracion" className="p-2 text-center font-black bg-slate-50 text-sm border-l border-r border-slate-100">
+                          {editMode && durationFromPlan ? (
+                              <span className="text-blue-600" title="Con un plan de tareas guardado, la duración se cambia en la vista Tareas.">{item.duration}</span>
+                          ) : editMode ? (
+                              <div className="flex flex-col items-center gap-0.5">
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    aria-label={`Duración en días de ${item.taskName}`}
+                                    title="Días de trabajo. Si la cambiás queda a mano y no se recalcula con el cómputo ni los frentes."
+                                    className={`w-14 p-1 text-center border rounded font-bold outline-none focus:border-blue-500 ${item.manualDuration ? 'border-blue-400 text-blue-700' : 'border-slate-300 text-slate-700'}`}
+                                    value={item.duration}
+                                    onChange={(e) => {
+                                        const v = Math.round(Number(e.target.value));
+                                        if (v >= 1) handleUpdate(item.id, 'manualDuration', v);
+                                    }}
+                                  />
+                                  {item.manualDuration ? (
+                                      <button type="button" onClick={() => handleUpdate(item.id, 'manualDuration', 0)}
+                                        className="text-[9px] font-semibold text-blue-600 hover:underline" title="Volver a calcularla con cómputo ÷ (rendimiento × frentes)">
+                                          a mano · calcular
+                                      </button>
+                                  ) : null}
+                              </div>
+                          ) : item.manualDuration ? (
+                              <span className="text-blue-600" title="Duración cargada a mano">{item.duration}<span className="text-[9px] font-semibold align-top ml-0.5">m</span></span>
+                          ) : item.hasYield ? (
                               <span className="text-blue-600">{item.duration}</span>
                           ) : (
                               <span className="text-amber-600 font-bold" title="Sin rendimiento cargado en la tarea maestra: no se puede estimar la duración real.">
@@ -706,7 +970,7 @@ export const Planning: React.FC = () => {
                       </td>
 
                       {/* INPUT: Predecessor */}
-                      <td className="p-2 text-center">
+                      <td data-col="prec" className="p-2 text-center">
                           {editMode ? (
                               <select
                                 className="w-full p-1 border border-slate-200 rounded text-[10px] text-slate-600 truncate"
@@ -732,22 +996,23 @@ export const Planning: React.FC = () => {
                       </td>
 
                       {/* CALC: Dates */}
-                      <td className="p-2 text-center text-slate-600">
+                      <td data-col="inicio" className="p-2 text-center text-slate-600">
                           {toLocalDate(item.start).toLocaleDateString()}
                       </td>
-                      <td className="p-2 text-center font-bold text-slate-700">
+                      <td data-col="fin" className="p-2 text-center font-bold text-slate-700">
                           {toLocalDate(item.end).toLocaleDateString()}
                       </td>
 
                       {/* CALC: Total Cost */}
-                      <td className="p-2 text-right font-mono text-emerald-600 bg-emerald-50/30 font-medium">
-                          ${(item.totalCost || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                      <td data-col="costo" className="p-2 text-right font-mono text-emerald-600 bg-emerald-50/30 font-medium">
+                          ${(item.totalCost || 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                       </td>
                   </tr>
                   );
               })}
           </tbody>
       </table>
+      </>
   );
 
   // --- GRÁFICO DE GANTT (SVG) ---
@@ -972,11 +1237,13 @@ export const Planning: React.FC = () => {
                       {showBaseline && baselineSchedule?.has(item.id) && (() => {
                           const base = baselineSchedule.get(item.id)!;
                           const baseStartDay = Math.floor((new Date(base.start).getTime() - projectStart) / 86400000);
+                          // La línea base guardada en Supabase trae inicio y fin, sin duración.
+                          const baseDays = base.duration ?? Math.round((new Date(base.end).getTime() - new Date(base.start).getTime()) / 86400000) + 1;
                           return (
                               <rect
                                   x={baseStartDay * ganttScale}
                                   y={barY + BAR_HEIGHT + 3}
-                                  width={Math.max(2, base.duration * ganttScale)}
+                                  width={Math.max(2, baseDays * ganttScale)}
                                   height={4}
                                   rx="2"
                                   fill="#cbd5e1"
@@ -1049,8 +1316,9 @@ export const Planning: React.FC = () => {
   const planVsRealChip = planVsReal
       ? {
           tone: planVsReal.status === 'ok' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : planVsReal.status === 'warning' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-red-50 border-red-200 text-red-800',
-          label: planVsReal.projectDelayDays > 0 ? `Atrasado ${planVsReal.projectDelayDays} d` : planVsReal.projectDelayDays < 0 ? `Adelantado ${-planVsReal.projectDelayDays} d` : 'En tiempo',
-          detail: `Fin de obra contra el plan base. ${planVsReal.late} atrasadas · ${planVsReal.early} adelantadas · ${planVsReal.onTime} en tiempo` +
+          // Compara la fecha de fin, no el avance: «La obra va N puntos adelantada» está en Avance y control.
+          label: planVsReal.projectDelayDays > 0 ? `Fin ${planVsReal.projectDelayDays} d tarde` : planVsReal.projectDelayDays < 0 ? `Fin ${-planVsReal.projectDelayDays} d antes` : 'Fin en fecha',
+          detail: `Fecha de fin de obra contra el plan base (el avance se compara en Avance y control). ${planVsReal.late} atrasadas · ${planVsReal.early} adelantadas · ${planVsReal.onTime} en tiempo` +
               (planVsReal.maxDelay ? ` · Mayor desfase: ${planVsReal.maxDelay.name} +${planVsReal.maxDelay.days} días` : ''),
         }
       : {
@@ -1067,13 +1335,13 @@ export const Planning: React.FC = () => {
         : 'flex flex-col h-full gap-3 animate-in fade-in duration-500'}>
 
       {/* Cabecera compacta: título y datos de la obra en una sola línea (oculta en pantalla completa) */}
-      {!fullscreen && (
+      {!fullscreen && !isControlMode && (
           <div className="bg-white px-4 py-2.5 rounded-xl shadow-sm border border-slate-100 flex items-center gap-x-6 gap-y-1 flex-wrap print:hidden [@media(max-height:520px)]:hidden">
               <h2 className="text-base font-bold text-slate-800 flex items-center gap-2 mr-auto">
                   <Calendar size={18} className="text-blue-600" /> Planificación de Obra
               </h2>
               <span className="text-xs text-slate-500 flex items-center gap-1"><CalendarDays size={13} className="text-emerald-600" /> Inicio <b className="text-slate-800">{fmtShortDate(toLocalDate(project.startDate))}</b></span>
-              <span className="text-xs text-slate-500 flex items-center gap-1"><Clock size={13} className="text-blue-600" /> Fin <b className="text-slate-800">{hasSchedule ? fmtShortDate(criticalPathStats.finishDate) : '—'}</b></span>
+              <span className="text-xs text-slate-500 flex items-center gap-1"><Clock size={13} className="text-blue-600" /> Fin <b className="text-slate-800">{hasSchedule || planEndShown ? fmtShortDate(finishDate) : '—'}</b>{editingPlanEnd && <span className="text-amber-600" title="Fin del plan con los cambios sin guardar de la vista Tareas">· sin guardar</span>}</span>
               <span className="hidden sm:inline text-xs text-slate-500" title={`${workingDaysCount} días hábiles · ${naturalDays} corridos`}>Duración <b className="text-slate-800">{Math.ceil(naturalDays / 7)} sem</b> <span className="text-slate-400">({workingDaysCount} háb.)</span></span>
               <span className="text-xs text-slate-500 flex items-center gap-1.5">Avance
                   <span className="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden inline-block"><span className="block h-full bg-orange-500" style={{ width: `${physicalProgress}%` }} /></span>
@@ -1085,17 +1353,90 @@ export const Planning: React.FC = () => {
           </div>
       )}
 
-      {showAutoPlan && <AutoPlanModal onClose={() => setShowAutoPlan(false)} />}
+      {showAutoPlan && <AutoPlanModal onClose={() => setShowAutoPlan(false)} onApplied={() => {
+          // Sin plan de tareas guardado, las tareas se rearman solas con el orden nuevo.
+          if (planState.plan?.revision == null) setPlanBasePending(true);
+          else setAskRebuild(true);
+      }} />}
+      {askRebuild && (
+          history.taskEntries.length > 0 ? (
+              <AskDialog
+                  title="El plan de tareas no cambió"
+                  message="El orden nuevo quedó en el cronograma por ítem, pero esta obra tiene un plan de tareas guardado con avance cargado, y las tareas con avance no se pueden quitar. Si querés este orden, ajustá los vínculos en la vista Tareas."
+                  confirmLabel="Ir a Tareas"
+                  onConfirm={() => setViewMode('tasks')}
+                  onClose={() => setAskRebuild(false)}
+              />
+          ) : (
+              <AskDialog
+                  title="¿Rearmar también el plan de tareas?"
+                  message="El orden nuevo quedó en el cronograma por ítem, pero esta obra ya tiene un plan de tareas guardado, que no cambia solo. Si lo rearmás con este orden se pierden los cambios hechos en Tareas (tareas desdobladas, esperas e hitos). Lo vas a poder revisar antes de guardarlo."
+                  confirmLabel="Rearmar tareas"
+                  onConfirm={() => { planState.rebuildFromBudget(); setViewMode('tasks'); }}
+                  onClose={() => setAskRebuild(false)}
+              />
+          )
+      )}
+      {askBaseline === 'fix' && (
+          <AskDialog
+              title="Fijar una nueva línea base"
+              message="Se guarda una foto del cronograma y de los costos de hoy. Pasa a ser la línea base vigente contra la que se mide el avance."
+              inputLabel="Nombre"
+              defaultValue={useDb ? `Línea base ${lineasBaseParaElegir(history.baselines).length + 1}` : `Línea base ${snapshots.length + 1}`}
+              confirmLabel="Fijar"
+              onConfirm={confirmSnapshot}
+              onClose={() => setAskBaseline(null)}
+          />
+      )}
+      {askBaseline === 'rename' && (
+          <AskDialog
+              title="Cambiar el nombre del plan base"
+              message="Cambia solo el nombre. Las fechas y los costos de la línea base no se tocan."
+              inputLabel="Nombre"
+              defaultValue={history.baselines.find(b => b.id === selectedSnapshotId)?.name ?? ''}
+              confirmLabel="Guardar nombre"
+              onConfirm={confirmRename}
+              onClose={() => setAskBaseline(null)}
+          />
+      )}
+      {progressItemId && (() => {
+          const bi = project.items.find(i => i.id === progressItemId);
+          const ic = itemCosts.find(c => c.id === progressItemId);
+          if (!bi) return null;
+          return (
+              <ProgressDialog
+                  projectId={project.id}
+                  item={{ id: bi.id, name: ic?.taskName || tasksMap[bi.taskId]?.name || 'Tarea', unit: ic?.unit || tasksMap[bi.taskId]?.unit || '', quantity: bi.quantity || 0, progress: bi.progress || 0 }}
+                  entries={history.entries.filter(e => e.budgetItemId === bi.id)}
+                  hint={planState.plan?.revision != null && planState.plan.allocations.some(a => a.budgetItemId === bi.id)
+                      ? 'Este ítem se mide desde sus tareas (Planificación → Tareas). Cargá acá solo si querés certificar un avance distinto.'
+                      : undefined}
+                  canEdit={canEditProgress}
+                  onClose={() => setProgressItemId(null)}
+                  // El servidor ya guardó el avance; solo se refleja en pantalla.
+                  onSaved={(progress) => updateBudgetItem(bi.id, { progress })}
+              />
+          );
+      })()}
 
       {/* Main Content */}
       <div className={`flex-1 min-h-0 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col ${fullscreen ? '' : isMobile ? 'min-h-[78dvh]' : 'min-h-[70vh]'} [@media(max-height:520px)]:min-h-[calc(100dvh-1.5rem)]`}>
 
           {/* Barra única: vistas, acciones y controles del Gantt de uso diario */}
           <div className="flex items-center gap-1.5 md:gap-2 px-2 md:px-3 py-2 border-b border-slate-200 bg-slate-50 print:hidden flex-wrap">
+              {!isControlMode && (
               <div className="flex bg-white rounded-lg border border-slate-200 p-0.5">
                   <button onClick={() => setViewMode('table')} className={segBtn(viewMode === 'table')} aria-label="Tabla" title="Tabla"><span className="flex items-center gap-1"><List size={14} /> <span className="hidden md:inline">Tabla</span></span></button>
-                  <button onClick={() => setViewMode('control')} className={segBtn(viewMode === 'control')} aria-label="Seguimiento" title="Seguimiento y control"><span className="flex items-center gap-1"><TrendingUp size={14} /> <span className="hidden md:inline">Seguimiento</span></span></button>
+                  {tasksViewAvailable && (
+                      <button onClick={() => setViewMode('tasks')} className={segBtn(viewMode === 'tasks')} aria-label="Tareas" title="Tareas del plan: desdoblar, juntar, esperas, hitos e ítems fuera del plan"><span className="flex items-center gap-1"><ListTree size={14} /> <span className="hidden md:inline">Tareas</span></span></button>
+                  )}
               </div>
+              )}
+              {!isControlMode && irACargarAvance && (
+                  <button onClick={irACargarAvance} className={toolBtn()} title="El avance de obra se carga en Avance y control" aria-label="Cargar avance">
+                      <TrendingUp size={14} /> <span className="hidden 2xl:inline">Cargar avance</span>
+                  </button>
+              )}
 
               {viewMode === 'table' && (
                   <>
@@ -1172,7 +1513,7 @@ export const Planning: React.FC = () => {
                           <Activity size={13} /> {planVsRealChip.label}
                       </span>
                   )}
-                  {(showsGantt || isMobile) && (
+                  {(showsGantt || (isMobile && viewMode !== 'tasks')) && (
                       <button onClick={() => setShowOptions(v => !v)} className={toolBtn(showOptions)} aria-expanded={showOptions} aria-label="Opciones del Gantt" title="Opciones: colores, capas, cursor de fecha, plan base y exportar">
                           <SlidersHorizontal size={14} /> <span className="hidden 2xl:inline">Opciones</span>
                       </button>
@@ -1189,7 +1530,7 @@ export const Planning: React.FC = () => {
           </div>
 
           {/* Opciones del Gantt: se despliegan solo cuando se piden */}
-          {(showsGantt || isMobile) && showOptions && (() => {
+          {(showsGantt || (isMobile && viewMode !== 'tasks')) && showOptions && (() => {
               const chip = (active: boolean) =>
                   `flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${active ? 'bg-white text-slate-700 border-slate-300 shadow-sm' : 'bg-white text-slate-400 border-slate-200 hover:text-slate-600'}`;
               return (
@@ -1203,6 +1544,31 @@ export const Planning: React.FC = () => {
                               <Sparkles size={14} /> Generar plan de trabajos
                           </button>
                       </>
+                  )}
+                  {viewMode === 'table' && !isMobile && (
+                      <div className="relative">
+                          <button onClick={() => setColsMenu(v => !v)} className={chip(hiddenCols.size > 0)} aria-expanded={colsMenu}
+                            title="Elegir qué columnas ver en la tabla">
+                              <Columns3 size={14} /> Columnas{hiddenCols.size > 0 ? ` (${PLAN_COLUMNS.length - hiddenCols.size}/${PLAN_COLUMNS.length})` : ''}
+                          </button>
+                          {colsMenu && (
+                              <div className="absolute left-0 top-full mt-1 z-30 w-56 bg-white border border-slate-200 rounded-lg shadow-lg p-2 space-y-0.5">
+                                  {PLAN_COLUMNS.map(c => (
+                                      <label key={c.key} className="flex items-center gap-2 px-1.5 py-1 text-xs text-slate-700 rounded hover:bg-slate-50 cursor-pointer">
+                                          <input type="checkbox" checked={!hiddenCols.has(c.key)} onChange={() => toggleCol(c.key)} className="accent-blue-600" />
+                                          {c.label}
+                                      </label>
+                                  ))}
+                                  <div className="flex gap-2 pt-1 border-t border-slate-100 mt-1">
+                                      <button onClick={() => { PLAN_COLUMNS.forEach(c => { if (COMPACT_HIDDEN.includes(c.key) !== hiddenCols.has(c.key)) toggleCol(c.key); }); }}
+                                        className="text-[11px] font-semibold text-blue-600 hover:underline">Compacta</button>
+                                      <button onClick={() => { hiddenCols.forEach(k => toggleCol(k)); }}
+                                        className="text-[11px] font-semibold text-blue-600 hover:underline">Todas</button>
+                                      <button onClick={() => setColsMenu(false)} className="ml-auto text-[11px] text-slate-500 hover:underline">Cerrar</button>
+                                  </div>
+                              </div>
+                          )}
+                      </div>
                   )}
                   {showsGantt && <>
                   {isMobile && (
@@ -1259,15 +1625,20 @@ export const Planning: React.FC = () => {
                       <span className="text-xs font-bold text-slate-600">Plan base</span>
                       <select
                           value={selectedSnapshotId || ''}
-                          onChange={(e) => setSelectedSnapshotId(e.target.value || null)}
+                          onChange={(e) => { baselineTouched.current = true; setSelectedSnapshotId(e.target.value || null); }}
                           className="text-[11px] text-slate-600 outline-none bg-transparent max-w-[160px]"
                           title="Línea base contra la que se compara el cronograma"
                       >
                           <option value="">— ninguna —</option>
-                          {snapshots.map(s => (
-                              <option key={s.id} value={s.id}>{s.name} · {new Date(s.date).toLocaleDateString()}</option>
+                          {baselineOptions.map(o => (
+                              <option key={o.id} value={o.id}>{o.label}</option>
                           ))}
                       </select>
+                      {useDb && selectedSnapshotId && hasPermission(['admin', 'project_manager']) && (
+                          <button onClick={() => setAskBaseline('rename')} className="text-slate-400 hover:text-slate-600" title="Cambiar el nombre del plan base" aria-label="Cambiar el nombre del plan base">
+                              <Pencil size={13} />
+                          </button>
+                      )}
                       {selectedSnapshotId && (
                           <button onClick={() => setShowBaseline(v => !v)} className="text-slate-400 hover:text-slate-600" title={showBaseline ? 'Ocultar plan base en el Gantt' : 'Mostrar plan base en el Gantt'}>
                               {showBaseline ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -1281,6 +1652,7 @@ export const Planning: React.FC = () => {
                           Fijar
                       </button>
                   </div>
+                  {planBaseNotice && <span className="text-[11px] font-medium text-slate-600" role="status">{planBaseNotice}</span>}
 
                   <div className="flex items-center gap-2 ml-auto">
                       <button onClick={handleExportProject} className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-200 rounded-lg transition-colors" title="Exportar a MS Project (XML)" aria-label="Exportar a MS Project">
@@ -1295,6 +1667,40 @@ export const Planning: React.FC = () => {
               );
           })()}
 
+          {viewMode === 'tasks' && (
+              <div className="flex-1 overflow-y-auto bg-slate-50">
+                  {planState.status === 'error' ? (
+                      <div className="p-4 text-xs text-red-700">
+                          No se pudo cargar el plan de tareas: {planState.error}.{' '}
+                          <button onClick={planState.reload} className="underline font-bold">Reintentar</button>
+                      </div>
+                  ) : (
+                      <PlanTasks
+                          planState={planStateWithBase}
+                          items={planItems}
+                          startDate={project.startDate}
+                          workingDays={project.workingDays || [1, 2, 3, 4, 5]}
+                          holidays={project.nonWorkingDates || []}
+                          canEdit={hasPermission(['admin', 'project_manager'])}
+                          progress={useDb ? {
+                              projectId: project.id,
+                              available: true,
+                              entries: history.taskEntries,
+                              baseline: new Map(history.activeTasks.map(t => [t.sourceTaskId, { start: t.startDate, end: t.endDate }])),
+                              recordIn: irACargarAvance ?? undefined,
+                              onSaved: async (_taskId, itemIds) => {
+                                  // El servidor ya derivó el avance de los ítems: se refleja en pantalla.
+                                  try {
+                                      const current = await planningHistoryService.itemProgress(itemIds);
+                                      current.forEach((value, id) => updateBudgetItem(id, { progress: value }));
+                                  } catch (e) { console.error(e); }
+                              },
+                          } : undefined}
+                      />
+                  )}
+              </div>
+          )}
+
           {viewMode === 'table' && !showGanttPanel && (
               <div className="flex-1 overflow-auto">
                   {renderBudgetTable()}
@@ -1305,7 +1711,7 @@ export const Planning: React.FC = () => {
               <div className="flex-1 flex overflow-hidden">
                   <ResizableSplitPane
                       storageKey={isMobile ? 'planning-table-gantt-m' : 'planning-table-gantt-v2'}
-                      initialLeftWidth={isMobile ? 150 : 480}
+                      initialLeftWidth={isMobile ? 170 : 480}
                       minLeftWidth={isMobile ? 110 : 200}
                       minRightWidth={isMobile ? 60 : 160}
                       splitterWidth={isMobile ? 14 : 12}
@@ -1341,7 +1747,7 @@ export const Planning: React.FC = () => {
                           rightLabel="el Gantt"
                           left={
                               <div className="h-full bg-white overflow-y-auto flex flex-col print:hidden" ref={sidebarRef} onScroll={handleSidebarScroll}>
-                          <div style={{ height: HEADER_HEIGHT }} className="bg-slate-100 border-b border-slate-200 flex items-center px-4 text-[11px] font-bold text-slate-600 uppercase sticky top-0 z-10 tracking-wide">
+                          <div style={{ height: HEADER_HEIGHT }} className="shrink-0 bg-slate-100 border-b border-slate-200 flex items-center px-4 text-[11px] font-bold text-slate-600 uppercase sticky top-0 z-10 tracking-wide">
                               <div className="hidden md:block w-10 text-center border-r border-slate-200/50 mr-2">ID</div>
                               <div className="flex-1 px-2 border-r border-slate-200/50 mr-2">Tarea</div>
                               <div className="hidden md:block w-16 text-center border-r border-slate-200/50 mr-2">Dur.</div>
@@ -1352,7 +1758,7 @@ export const Planning: React.FC = () => {
                               <div
                                   key={item.id}
                                   style={{ height: ROW_HEIGHT }}
-                                  className={`flex items-center px-4 border-b border-slate-100 hover:bg-slate-50 text-xs group cursor-pointer transition-colors ${item.type === 'summary' ? 'bg-slate-50 font-bold text-slate-800' : 'text-slate-600'} ${item.isCritical && item.type !== 'summary' ? 'bg-red-50/20' : ''}`}
+                                  className={`flex shrink-0 items-center px-4 border-b border-slate-100 hover:bg-slate-50 text-xs group cursor-pointer transition-colors ${item.type === 'summary' ? 'bg-slate-50 font-bold text-slate-800' : 'text-slate-600'} ${item.isCritical && item.type !== 'summary' ? 'bg-red-50/20' : ''}`}
                                   onClick={() => item.type !== 'summary' && setEditingItemId(item.id)}
                               >
                                   <div className="hidden md:block w-10 text-center text-slate-400 font-mono text-[10px] border-r border-slate-100 mr-2">{item.index || ''}</div>
@@ -1409,11 +1815,11 @@ export const Planning: React.FC = () => {
                           <select 
                               className="text-sm border border-slate-300 rounded-lg p-1.5 bg-white focus:ring-2 focus:ring-blue-500 outline-none"
                               value={selectedSnapshotId || ''}
-                              onChange={(e) => setSelectedSnapshotId(e.target.value)}
+                              onChange={(e) => { baselineTouched.current = true; setSelectedSnapshotId(e.target.value || null); }}
                           >
                               <option value="">-- Seleccionar Snapshot --</option>
-                              {snapshots.map(s => (
-                                  <option key={s.id} value={s.id}>{s.name} ({new Date(s.date).toLocaleDateString()})</option>
+                              {baselineOptions.map(o => (
+                                  <option key={o.id} value={o.id}>{o.label}</option>
                               ))}
                           </select>
                       </div>
@@ -1423,14 +1829,8 @@ export const Planning: React.FC = () => {
                           const controlData = project.items.map(item => {
                               const ic = itemCosts.find(c => c.id === item.id);
                               if (!ic) return null;
-                              const snapshot = snapshots.find(s => s.id === selectedSnapshotId);
-                              let baseQty = 0;
-                              if (snapshot) {
-                                  const baseItem = snapshot.items.find(i => i.id === item.id) || snapshot.items.find(i => i.taskId === item.taskId);
-                                  if (baseItem) baseQty = baseItem.quantity;
-                              }
                               const currentCost  = ic.totalCost;
-                              const baselineCost = baseQty * ic.unitCost;
+                              const baselineCost = baselineCostOf(item.id, item.taskId, ic.unitCost);
                               const earnedValue  = ic.earnedValue;
                               return { baselineCost, currentCost, earnedValue };
                           }).filter(Boolean) as any[];
@@ -1445,20 +1845,20 @@ export const Planning: React.FC = () => {
                               <div className="flex gap-6 ml-auto">
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Presupuesto Base</div>
-                                      <div className="text-sm font-bold text-slate-600">${totals.baseline.toLocaleString()}</div>
+                                      <div className="text-sm font-bold text-slate-600">${totals.baseline.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                   </div>
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Presupuesto Actual</div>
-                                      <div className="text-sm font-bold text-blue-600">${totals.current.toLocaleString()}</div>
+                                      <div className="text-sm font-bold text-blue-600">${totals.current.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                   </div>
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Valor Ganado (EV)</div>
-                                      <div className="text-sm font-bold text-emerald-600">${totals.earned.toLocaleString()}</div>
+                                      <div className="text-sm font-bold text-emerald-600">${totals.earned.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                                   </div>
                                   <div className="text-right">
                                       <div className="text-[10px] text-slate-400 uppercase font-bold">Desviación</div>
                                       <div className={`text-sm font-bold ${totals.current - totals.baseline > 0 ? 'text-red-500' : 'text-emerald-500'}`}>
-                                          ${(totals.current - totals.baseline).toLocaleString()}
+                                          ${(totals.current - totals.baseline).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                       </div>
                                   </div>
                               </div>
@@ -1501,15 +1901,9 @@ export const Planning: React.FC = () => {
                                   if (!ic || !task) return null;
 
                                   // Costos desde itemCosts — sin recálculo de calculateUnitPrice.
-                                  const snapshot = snapshots.find(s => s.id === selectedSnapshotId);
-                                  let baseQty = 0;
-                                  if (snapshot) {
-                                      const baseItem = snapshot.items.find(i => i.id === item.id) || snapshot.items.find(i => i.taskId === item.taskId);
-                                      if (baseItem) baseQty = baseItem.quantity;
-                                  }
-
                                   const currentCost  = ic.totalCost;
-                                  const baselineCost = baseQty * ic.unitCost;
+                                  const baselineCost = baselineCostOf(item.id, item.taskId, ic.unitCost);
+                                  const baseQty      = baselineQtyOf(item.id, item.taskId);
                                   const deviation    = currentCost - baselineCost;
                                   const progress     = ic.progress;
                                   const earnedValue  = ic.earnedValue;
@@ -1524,18 +1918,18 @@ export const Planning: React.FC = () => {
                                           
                                           {/* Baseline */}
                                           <td className="px-2 py-2 text-right font-mono text-xs text-slate-500 bg-slate-50/30 border-r border-slate-50">
-                                              {baseQty > 0 ? baseQty.toLocaleString() : '-'}
+                                              {baseQty > 0 ? baseQty.toLocaleString('es-AR', { maximumFractionDigits: 2 }) : '-'}
                                           </td>
                                           <td className="px-2 py-2 text-right font-mono text-xs text-slate-500 bg-slate-50/30 border-r border-slate-50">
-                                              {baselineCost > 0 ? `$${baselineCost.toLocaleString()}` : '-'}
+                                              {baselineCost > 0 ? `$${baselineCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
                                           </td>
 
                                           {/* Actual */}
                                           <td className="px-2 py-2 text-right font-mono text-xs text-slate-700 bg-blue-50/5 border-r border-slate-50 font-medium">
-                                              {item.quantity.toLocaleString()}
+                                              {item.quantity.toLocaleString('es-AR', { maximumFractionDigits: 2 })}
                                           </td>
                                           <td className="px-2 py-2 text-right font-mono text-xs text-blue-600 bg-blue-50/5 font-medium">
-                                              ${currentCost.toLocaleString()}
+                                              ${currentCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                           </td>
 
                                           {/* Progress */}
@@ -1548,12 +1942,12 @@ export const Planning: React.FC = () => {
                                               </div>
                                           </td>
                                           <td className="px-2 py-2 text-right font-mono text-xs text-emerald-600 bg-emerald-50/5 font-medium">
-                                              ${earnedValue.toLocaleString()}
+                                              ${earnedValue.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                           </td>
 
                                           {/* Deviation */}
                                           <td className={`px-4 py-2 text-right font-mono text-xs font-bold ${deviation > 0 ? 'text-red-500' : deviation < 0 ? 'text-emerald-500' : 'text-slate-300'}`}>
-                                              {deviation > 0 ? '+' : ''}{deviation !== 0 ? `$${deviation.toLocaleString()}` : '-'}
+                                              {deviation > 0 ? '+' : ''}{deviation !== 0 ? `$${deviation.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
                                           </td>
                                       </tr>
                                   );

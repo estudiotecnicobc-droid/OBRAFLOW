@@ -328,6 +328,9 @@ export interface BudgetItem {
 
   /** Vínculo opcional al computation_item de origen (Calculadora Chandías). Solo trazabilidad. */
   computationItemId?: string | null;
+
+  /** Cantidad que propuso el presupuesto rápido al agregar el ítem. Sirve para detectar un decimal mal cargado. */
+  referenceQuantity?: number | null;
 }
 
 // ─── Sincronización Viva ───────────────────────────────────────────────────────
@@ -1222,4 +1225,60 @@ export interface OrgSubscription {
   billingEmail?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Plan de tareas de la obra (capa de planificación separada de los ítems del
+// presupuesto). Tablas: project_plans, project_tasks, project_task_allocations,
+// project_task_dependencies, project_plan_exclusions.
+// ---------------------------------------------------------------------------
+export type PlanTaskKind = 'work' | 'wait' | 'milestone';
+
+export interface PlanTask {
+  id: string;
+  name: string;
+  kind: PlanTaskKind;
+  rubro?: string;
+  sector?: string;
+  sortOrder: number;
+  /** 'yield': cantidad / (rendimiento × cuadrillas). 'manual': durationDays. */
+  durationMode: 'yield' | 'manual';
+  durationDays?: number;
+  /** 'working': días hábiles de la obra. 'calendar': días corridos. */
+  calendar: 'working' | 'calendar';
+  workQuantity?: number;
+  workUnit?: string;
+  dailyYield?: number;
+  crews: number;
+  startNotBefore?: string;
+  templateKey?: string;
+}
+
+export interface PlanAllocation {
+  taskId: string;
+  budgetItemId: string;
+  /** Porcentaje del costo del ítem que ejecuta la tarea. Por ítem planificado suman 100. */
+  costWeight: number;
+  allocatedQuantity?: number;
+}
+
+export interface PlanDependency {
+  predecessorId: string;
+  successorId: string;
+  linkType: LinkType;
+  lagDays: number;
+}
+
+export interface PlanExclusion {
+  budgetItemId: string;
+  reason?: string;
+}
+
+export interface ProjectPlan {
+  /** Revisión guardada en la base; null si el plan todavía no se guardó. */
+  revision: number | null;
+  tasks: PlanTask[];
+  allocations: PlanAllocation[];
+  dependencies: PlanDependency[];
+  exclusions: PlanExclusion[];
 }

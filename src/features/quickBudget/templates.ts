@@ -211,20 +211,21 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
     name: "Pintura de vivienda",
     description: "Preparación, enduido y pintura de paredes, cielorrasos, puertas y rejas de una vivienda.",
     inputs: [
-      { key: "sup", label: "Superficie cubierta a pintar", kind: "number", default: 70, unit: "m²", note: "Supuesto: la vivienda de 70 m²" },
+      { key: "sup", label: "Superficie cubierta a pintar", kind: "number", default: 70, unit: "m²", note: "Toma la superficie de la obra; corregila si se pinta solo una parte", scale: "area" },
+      { key: "parm", label: "Paredes a pintar medidas", kind: "number", default: 0, unit: "m²", note: "Si las mediste, reemplazan al cálculo estimado de abajo. Dejá 0 para estimarlas" },
       { key: "h", label: "Altura de paredes", kind: "number", default: 2.6, unit: "m", note: "Supuesto" },
       { key: "fper", label: "Metros de pared por m² de planta", kind: "number", default: 1.6, unit: "ml/m²", note: "Supuesto: 1,4 a 1,8 en viviendas con tabiques; medir si hace falta precisión" },
-      { key: "vanos", label: "Superficie de aberturas a descontar", kind: "number", default: 14, unit: "m²", note: "Supuesto: puertas y ventanas" },
+      { key: "vanos", label: "Superficie de aberturas a descontar", kind: "number", default: 14, unit: "m²", note: "Supuesto: puertas y ventanas", scale: "area" },
       { key: "rep", label: "Porcentaje de paredes a reparar", kind: "number", default: 0.15, unit: "%", note: "Supuesto: enduido y fisuras puntuales" },
       { key: "fis", label: "Fisuras a tratar", kind: "number", default: 10, unit: "ml", note: "Estimado en la visita" },
-      { key: "pue", label: "Puertas a esmaltar (con marco)", kind: "number", default: 8, unit: "u", note: "Supuesto" },
+      { key: "pue", label: "Puertas a esmaltar (con marco)", kind: "number", default: 8, unit: "u", note: "Supuesto", scale: "count" },
       { key: "rej", label: "Rejas o herrería a esmaltar", kind: "number", default: 7, unit: "m²", note: "Supuesto; poner 0 si no hay" },
-      { key: "ext", label: "¿Incluye exterior?", kind: "bool", default: 1, unit: "—", note: "Agrega hidrolavado, andamio y pintura exterior" },
-      { key: "fach", label: "Superficie de fachada y muros exteriores", kind: "number", default: 85, unit: "m²", note: "Supuesto: perímetro exterior x altura" },
+      { key: "ext", label: "¿Incluye exterior?", kind: "bool", default: 0, unit: "—", note: "Agrega hidrolavado, andamio y pintura exterior" },
+      { key: "fach", label: "Superficie de fachada y muros exteriores", kind: "number", default: 85, unit: "m²", note: "Supuesto: perímetro exterior x altura", scale: "perimeter" },
       { key: "sil", label: "¿Andamio o silleta? (1 = andamio, 0 = no hace falta)", kind: "number", default: 1, unit: "—", note: "Planta baja alta o más de 3 m: andamio" },
     ],
     calcs: [
-      { key: "par", label: "Superficie de paredes interiores", unit: "m²", fn: (v: V) => Math.max(0, v.sup * v.fper * v.h - v.vanos) },
+      { key: "par", label: "Superficie de paredes interiores", unit: "m²", fn: (v: V) => (v.parm > 0 ? v.parm : Math.max(0, v.sup * v.fper * v.h - v.vanos)) },
       { key: "cie", label: "Superficie de cielorrasos", unit: "m²", fn: (v: V) => v.sup },
       { key: "enl", label: "Superficie a enduir", unit: "m²", fn: (v: V) => v.par * v.rep },
     ],
@@ -550,7 +551,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
   {
     id: "ampliacion",
     name: "Ampliación: dormitorio",
-    description: "Ambiente nuevo completo: fundaciones, estructura, muros, cubierta a elección, pisos a elección, instalaciones, aberturas y pintura.",
+    description: "Ambiente nuevo completo, en planta baja o alta: fundaciones, estructura, muros, cubierta a elección, pisos a elección, instalaciones, aberturas y pintura.",
     inputs: [
       { key: "l", label: "Largo del dormitorio (interior)", kind: "number", default: 3.5, unit: "m", note: "Supuesto; reemplazar por la medida real" },
       { key: "a", label: "Ancho del dormitorio (interior)", kind: "number", default: 3.0, unit: "m", note: "Supuesto" },
@@ -571,6 +572,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
       { key: "aa", label: "¿Preinstalación de aire acondicionado?", kind: "bool", default: 1, unit: "—" },
       { key: "rej", label: "¿Rejas en ventanas?", kind: "bool", default: 0, unit: "—" },
       { key: "esp", label: "Esponjamiento de tierra y escombros", kind: "number", default: 1.3, unit: "coef.", note: "Supuesto usual" },
+      { key: "ubic", label: "¿Dónde se construye?", kind: "option", default: 1, unit: "opción", options: [{ value: 1, label: "Planta baja, sobre terreno" }, { value: 2, label: "Planta alta, sobre una losa existente" }] },
     ],
     calcs: [
       { key: "sp", label: "Superficie interior", unit: "m²", fn: (v: V) => v.l * v.a },
@@ -593,27 +595,27 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
       { rubro: "02 TRABAJOS PRELIMINARES", tasks: [
         { name: "Estudio de suelos", includes: "Ensayo de laboratorio que define cómo y a qué profundidad fundar. Opcional pero recomendado.", scope: "Para definir el tipo de fundación", unit: "gl", qty: 1, include: false, code: "OF-PRE-015", note: "Recomendado si no hay datos del terreno" },
         { name: "Protección de la vivienda existente", includes: "Cuidar los ambientes de la casa del lado de la obra: pisos, muebles y aberturas.", scope: "Pisos, muebles y aberturas del lado de la obra", unit: "gl", qty: 1, include: true, code: "OF-PRE-003", note: "Obra habitada" },
-        { name: "Limpieza y nivelación del terreno", includes: "Desmalezar y emparejar el terreno donde se construye, más un metro alrededor.", scope: "Superficie de la ampliación más 1 m alrededor", unit: "m²", qty: (v: V) => (v.l + 2) * (v.a + 2), include: true, code: "OF-PRE-009" },
+        { name: "Limpieza y nivelación del terreno", includes: "Desmalezar y emparejar el terreno donde se construye, más un metro alrededor.", scope: "Superficie de la ampliación más 1 m alrededor", unit: "m²", qty: (v: V) => (v.l + 2) * (v.a + 2), include: (v: V) => v.ubic !== 2, code: "OF-PRE-009" },
         { name: "Replanteo", includes: "Marcar en obra dónde va cada elemento y sus niveles.", scope: "Ejes, niveles y vinculación con la casa existente", unit: "gl", qty: 1, include: true, code: "OF-PRE-012" },
       ] },
       { rubro: "01 DEMOLICIONES", tasks: [
         { name: "Apertura de vano en muro existente", includes: "Abrir el hueco en la pared de la casa para la puerta al nuevo dormitorio. El dintel va aparte.", scope: "Para la puerta de comunicación", unit: "u", qty: 1, include: true, code: "OF-DEM-020" },
-        { name: "Retiro de escombros y tierra sobrante", includes: "Cargar y llevar en volquete el escombro y la tierra que sobra.", scope: "Carga y volquete", unit: "m³", qty: (v: V) => v.esc + 0.5, include: true, code: "OF-DEM-014" },
+        { name: "Retiro de escombros y tierra sobrante", includes: "Cargar y llevar en volquete el escombro y la tierra que sobra.", scope: "Carga y volquete", unit: "m³", qty: (v: V) => (v.ubic === 2 ? 0 : v.esc) + 0.5, include: true, code: "OF-DEM-014" },
       ] },
       { rubro: "03 MOVIMIENTO DE SUELOS", tasks: [
-        { name: "Excavación para zapatas", includes: "Cavar los pozos para las bases de cada columna.", scope: "Pozos a la profundidad de fundación", unit: "m³", qty: (v: V) => v.ncol * v.zap ** 2 * v.prof, include: true, code: "OF-EXC-002" },
-        { name: "Excavación de zanja para vigas de fundación", includes: "Cavar la zanja que une las bases, donde van las vigas de fundación.", scope: "0,25 x 0,40", unit: "m³", qty: (v: V) => v.pvf * 0.25 * 0.4, include: true, code: "OF-EXC-003" },
-        { name: "Relleno y compactación interior", includes: "Rellenar y apisonar el interior hasta llegar al nivel del piso de la casa.", scope: "Hasta el nivel de la casa existente", unit: "m³", qty: (v: V) => v.sp * v.rell, include: true, code: "OF-EXC-005" },
+        { name: "Excavación para zapatas", includes: "Cavar los pozos para las bases de cada columna.", scope: "Pozos a la profundidad de fundación", unit: "m³", qty: (v: V) => v.ncol * v.zap ** 2 * v.prof, include: (v: V) => v.ubic !== 2, code: "OF-EXC-002" },
+        { name: "Excavación de zanja para vigas de fundación", includes: "Cavar la zanja que une las bases, donde van las vigas de fundación.", scope: "0,25 x 0,40", unit: "m³", qty: (v: V) => v.pvf * 0.25 * 0.4, include: (v: V) => v.ubic !== 2, code: "OF-EXC-003" },
+        { name: "Relleno y compactación interior", includes: "Rellenar y apisonar el interior hasta llegar al nivel del piso de la casa.", scope: "Hasta el nivel de la casa existente", unit: "m³", qty: (v: V) => v.sp * v.rell, include: (v: V) => v.ubic !== 2, code: "OF-EXC-005" },
       ] },
       { rubro: "04 FUNDACIONES", tasks: [
-        { name: "Hormigón de limpieza", includes: "Capa fina de hormigón pobre en el fondo de la excavación para apoyar el cimiento limpio.", scope: "H-4 de 5 cm bajo zapatas", unit: "m²", qty: (v: V) => v.ncol * v.zap ** 2, include: true, code: "OF-FUN-001" },
-        { name: "Zapatas aisladas de H°A°", includes: "Bases de hormigón armado bajo cada columna.", scope: "H-21, alto 0,30", unit: "m³", qty: (v: V) => v.ncol * v.zap ** 2 * 0.3, include: true, code: "OF-FUN-005" },
-        { name: "Troncos de columna", includes: "Tramo de columna de hormigón entre la base y la viga de fundación.", scope: "Desde la zapata hasta la viga de fundación", unit: "m³", qty: (v: V) => v.ncol * 0.2 * 0.2 * (v.prof - 0.3), include: true, code: "OF-FUN-006" },
-        { name: "Vigas de fundación de H°A°", includes: "Vigas de hormigón armado que unen las bases y sostienen los muros.", scope: "0,20 x 0,30 en todo el perímetro", unit: "m³", qty: (v: V) => v.pvf * 0.2 * 0.3, include: true, code: "OF-FUN-004" },
+        { name: "Hormigón de limpieza", includes: "Capa fina de hormigón pobre en el fondo de la excavación para apoyar el cimiento limpio.", scope: "H-4 de 5 cm bajo zapatas", unit: "m²", qty: (v: V) => v.ncol * v.zap ** 2, include: (v: V) => v.ubic !== 2, code: "OF-FUN-001" },
+        { name: "Zapatas aisladas de H°A°", includes: "Bases de hormigón armado bajo cada columna.", scope: "H-21, alto 0,30", unit: "m³", qty: (v: V) => v.ncol * v.zap ** 2 * 0.3, include: (v: V) => v.ubic !== 2, code: "OF-FUN-005" },
+        { name: "Troncos de columna", includes: "Tramo de columna de hormigón entre la base y la viga de fundación.", scope: "Desde la zapata hasta la viga de fundación", unit: "m³", qty: (v: V) => v.ncol * 0.2 * 0.2 * (v.prof - 0.3), include: (v: V) => v.ubic !== 2, code: "OF-FUN-006" },
+        { name: "Vigas de fundación de H°A°", includes: "Vigas de hormigón armado que unen las bases y sostienen los muros.", scope: "0,20 x 0,30 en todo el perímetro", unit: "m³", qty: (v: V) => v.pvf * 0.2 * 0.3, include: (v: V) => v.ubic !== 2, code: "OF-FUN-004" },
       ] },
       { rubro: "07 AISLACIONES EN MUROS", tasks: [
-        { name: "Capa aisladora horizontal doble", includes: "Barrera contra la humedad del suelo en la base del muro, para que no suba por la pared.", scope: "Concreto hidrófugo y pintura asfáltica", unit: "ml", qty: (v: V) => v.pn, include: true, code: "OF-AIS-001" },
-        { name: "Aislación hidrófuga bajo contrapiso", includes: "Film de polietileno bajo el contrapiso que corta la humedad del terreno.", scope: "Film de polietileno 200 µm", unit: "m²", qty: (v: V) => v.sp, include: true, code: "OF-AIS-002" },
+        { name: "Capa aisladora horizontal doble", includes: "Barrera contra la humedad del suelo en la base del muro, para que no suba por la pared.", scope: "Concreto hidrófugo y pintura asfáltica", unit: "ml", qty: (v: V) => v.pn, include: (v: V) => v.ubic !== 2, code: "OF-AIS-001" },
+        { name: "Aislación hidrófuga bajo contrapiso", includes: "Film de polietileno bajo el contrapiso que corta la humedad del terreno.", scope: "Film de polietileno 200 µm", unit: "m²", qty: (v: V) => v.sp, include: (v: V) => v.ubic !== 2, code: "OF-AIS-002" },
       ] },
       { rubro: "05 ESTRUCTURA HA", tasks: [
         { name: "Columnas de H°A°", includes: "Columnas de hormigón armado con su encofrado, hierro y hormigón.", scope: "0,20 x espesor de muro", unit: "m³", qty: (v: V) => v.ncol * 0.2 * v.e * v.h, include: true, code: "OF-EST-001" },
@@ -667,7 +669,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
         { name: "Revoque fino interior", includes: "Capa final de revoque en las paredes interiores, lista para pintar.", scope: "A la cal", unit: "m²", qty: (v: V) => v.sri, include: true, code: "OF-REV-011" },
       ] },
       { rubro: "09 CONTRAPISOS", tasks: [
-        { name: "Contrapiso de cascote sobre terreno", includes: "Base de 12 cm de cascote y mezcla sobre el terreno compactado.", scope: "12 cm", unit: "m²", qty: (v: V) => v.sp, include: true, code: "OF-CON-003" },
+        { name: "Contrapiso de cascote sobre terreno", includes: "Base de 12 cm de cascote y mezcla sobre el terreno compactado.", scope: "12 cm", unit: "m²", qty: (v: V) => v.sp, include: true, code: "OF-CON-003", pick: (v: V) => (v.ubic === 2 ? { name: "Contrapiso de cascote sobre losa", code: "OF-CON-103", includes: "Contrapiso de 7 cm sobre la losa existente para nivelar y pasar instalaciones.", scope: "e = 7 cm" } : {}) },
       ] },
       { rubro: "10 CARPETAS", tasks: [
         { name: "Carpeta de nivelación", includes: "Capa de mezcla lisa y nivelada donde se pega el piso.", scope: "Para cerámico, flotante o madera", unit: "m²", qty: (v: V) => v.sp, include: (v: V) => (v.piso !== 4), code: "OF-CAR-001" },

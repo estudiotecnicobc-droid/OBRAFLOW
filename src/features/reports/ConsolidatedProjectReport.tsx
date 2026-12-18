@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { todayInBuenosAires } from '../../../services/evmCurve';
 import XLSXStyle from 'xlsx-js-style';
 import { Printer, Download, FileSpreadsheet, ChevronUp, ChevronDown } from 'lucide-react';
 import { useERP } from '../../../context/ERPContext';
@@ -7,9 +8,12 @@ import { budgetItemsService } from '../../../services/budgetItemsService';
 import { calculateConsolidatedResources } from '../../../services/consolidatedCalculatorService';
 import { printDocument } from '../../../utils/printDocument';
 import type { RpcConsolidatedResult, RpcResourceLine } from '../../../types';
+import { buildResourceExplosion, type ReportSource } from './reportData';
 
 interface Props {
   organizationId: string;
+  /** APU de la obra abierta: si se elige esa obra, la explosión sale de acá y coincide con el presupuesto. */
+  localSource?: ReportSource;
 }
 
 type TabKey = 'Materiales' | 'Mano de Obra' | 'Equipos';
@@ -49,7 +53,7 @@ function exportToCSV(lines: RpcResourceLine[], projectName: string, tab: TabKey)
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
-  const date = new Date().toISOString().slice(0, 10);
+  const date = todayInBuenosAires();
   a.href     = url;
   a.download = `explosion_insumos_${projectName.replace(/[^a-z0-9]/gi, '_')}_${tab.replace(/ /g, '_')}_${date}.csv`;
   a.click();
@@ -79,7 +83,7 @@ function xsCell(ws: any, r: number, c: number, s: object, z?: string) {
 function exportToXLSX(lines: RpcResourceLine[], projectName: string, tab: TabKey, costDate: string): void {
   if (lines.length === 0) return;
   const isMat = tab === 'Materiales';
-  const date  = new Date().toISOString().slice(0, 10);
+  const date  = todayInBuenosAires();
   const numCols = isMat ? 9 : 7;
 
   const headers = isMat
@@ -185,11 +189,12 @@ function fmtQty(n: number): string {
   return n.toLocaleString('es-AR', { maximumFractionDigits: 3 });
 }
 
-export function ConsolidatedProjectReport({ organizationId }: Props) {
-  const { projects } = useERP();
-  const today = new Date().toISOString().slice(0, 10);
+export function ConsolidatedProjectReport({ organizationId, localSource }: Props) {
+  const { projects, project } = useERP();
+  const today = todayInBuenosAires();
 
-  const [projectId, setProjectId]   = useState('');
+  // Arranca con la obra abierta, si es una de las de la empresa.
+  const [projectId, setProjectId]   = useState(() => (project?.id && projects.some(p => p.id === project.id) ? project.id : ''));
   const [costDate, setCostDate]     = useState(today);
   const [loading, setLoading]       = useState(false);
   const [error, setError]           = useState<string | null>(null);
@@ -214,8 +219,17 @@ export function ConsolidatedProjectReport({ organizationId }: Props) {
       : <ChevronDown size={11} className="text-teal-500 ml-0.5 inline" />;
   }
 
+  // La obra abierta se calcula con sus propios APU: mismos rendimientos y precios que el presupuesto.
+  const usesObraApu = !!localSource && !!project?.id && projectId === project.id;
+
   const calculate = useCallback(async () => {
     if (!projectId || !organizationId) return;
+    if (usesObraApu && localSource) {
+      setError(null);
+      if (localSource.items.length === 0) { setResult(null); setError('El proyecto no tiene ítems de presupuesto.'); return; }
+      setResult(buildResourceExplosion(localSource));
+      return;
+    }
     setLoading(true);
     setError(null);
     setResult(null);
@@ -268,7 +282,7 @@ export function ConsolidatedProjectReport({ organizationId }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [projectId, organizationId, costDate]);
+  }, [projectId, organizationId, costDate, usesObraApu, localSource]);
 
   const tabLines = (tab: TabKey): RpcResourceLine[] => {
     if (!result) return [];
@@ -396,7 +410,11 @@ export function ConsolidatedProjectReport({ organizationId }: Props) {
             <span className="text-[10px] font-bold bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full uppercase tracking-wide">Precios congelados</span>
           </div>
           <p className="text-xs text-slate-600">Desglose técnico y costos base usados para este presupuesto.</p>
-          <p className="text-[11px] text-slate-400 mt-1 italic">Los valores pueden diferir de la Lista de Materiales si los precios actuales del catálogo cambiaron respecto de la fecha base del presupuesto.</p>
+          <p className="text-[11px] text-slate-400 mt-1 italic">
+            {usesObraApu
+              ? 'Obra abierta: rendimientos y precios de su presupuesto, con la mano de obra con cargas sociales y seguro. Los totales coinciden con el costo directo.'
+              : 'Otras obras: costos del catálogo a la fecha elegida. Pueden diferir del presupuesto de esa obra.'}
+          </p>
         </div>
       </div>
 
@@ -420,6 +438,8 @@ export function ConsolidatedProjectReport({ organizationId }: Props) {
           <input
             type="date"
             value={costDate}
+            disabled={usesObraApu}
+            title={usesObraApu ? 'La obra abierta usa los precios de su presupuesto' : undefined}
             onChange={e => setCostDate(e.target.value)}
             className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm text-slate-700 bg-white"
           />

@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { ERPProvider, useERP } from './context/ERPContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
@@ -83,6 +83,15 @@ const AppContent = () => {
       if (isMasterAdmin) openAdminPanel();
     }
   }, [activeTab, isMasterAdmin]);
+
+  // Al abrir otra obra que todavía está en presupuesto, una pestaña de la etapa de obra quedaría
+  // bloqueada: se pasa al presupuesto (QA obra 6: la obra nueva abría en Avance y control).
+  const lastProjectRef = useRef(activeProjectId);
+  useEffect(() => {
+    if (lastProjectRef.current === activeProjectId || project.id !== activeProjectId) return;
+    lastProjectRef.current = activeProjectId;
+    if (getProjectStage(project.status) === 'budget' && (activeTab === 'management' || activeTab === 'planning')) setActiveTab('budget');
+  }, [activeProjectId, project.id, project.status, activeTab]);
 
   // Leer token de invitación de la URL al montar y limpiarla inmediatamente
   const [inviteToken, setInviteToken] = useState<string | null>(() => {
@@ -179,18 +188,19 @@ const AppContent = () => {
       case 'dashboard':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker', 'client']}><Dashboard key="dashboard" onNavigate={setActiveTab} /></ProtectedRoute>;
       case 'management': 
-        return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'client']}>{gate('management', 'Avance y control', <ManagementPanel />)}</ProtectedRoute>;
+        return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'client']}>{gate('management', 'Avance y control', <ManagementPanel onNavigate={setActiveTab} />)}</ProtectedRoute>;
       case 'subcontractors': 
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><Subcontractors /></ProtectedRoute>;
       case 'budget':
       case 'grid':
       case 'measurements':
       case 'computo':
+      case 'labor_cost':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><BudgetModule activeTab={activeTab} onNavigate={setActiveTab} /></ProtectedRoute>;
       case 'apu':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><APUBuilder /></ProtectedRoute>;
       case 'planning': 
-        return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker']}>{gate('planning', 'Planificación', <Planning />)}</ProtectedRoute>;
+        return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker']}>{gate('planning', 'Planificación', <Planning onNavigate={setActiveTab} />)}</ProtectedRoute>;
       case 'reception': 
         return <ProtectedRoute allowedRoles={['admin', 'worker']}><MaterialReception /></ProtectedRoute>;
       case 'tools': 

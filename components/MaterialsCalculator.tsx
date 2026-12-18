@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { todayInBuenosAires } from '../services/evmCurve';
 import {
   Plus, Trash2, Download, RefreshCcw, Loader2, Calculator,
   AlertCircle, FileText, Layers, Search, X,
@@ -333,7 +334,7 @@ export const MaterialsCalculator: React.FC<Props> = ({ organizationId }) => {
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
     a.href     = url;
-    a.download = `calculadora_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `calculadora_${todayInBuenosAires()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

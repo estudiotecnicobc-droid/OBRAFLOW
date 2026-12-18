@@ -1,3 +1,4 @@
+import { normalizeStr } from '../../../utils/normalizeStr';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Search, Plus, Trash2, RefreshCcw, Download, Package, X, AlertTriangle, CheckCircle2, BookPlus, Loader2, Layers, ChevronDown, Settings2, ShoppingCart, FileText, BookOpen, Save, Ruler, MinusCircle, Image as ImageIcon, List, ClipboardList } from 'lucide-react';
 import { CHANDIAS_CATALOG, ChandiasTask } from './catalog/chandiasCatalog';
@@ -27,6 +28,7 @@ import { MasterTaskMaterial, APUSourceMetadata } from '../../../types';
 import { ReportPreviewModal, ReportMode } from './ReportPreviewModal';
 import { computationService } from '../../../services/computationService';
 import { buildComputationImportPayloads } from '../../../services/importComputationItems';
+import { ensureCatalogApusForComputation, ensureLaborForMasterTasks } from '../../../services/catalogApuForComputation';
 import { setPendingHighlight } from '../../../utils/quantitySource';
 import { DecimalInput } from '../../../components/DecimalInput';
 
@@ -420,13 +422,13 @@ const Sidebar: React.FC<SidebarProps> = ({ selectedId, onSelect, inBudgetIds }) 
   const [showThumbs, setShowThumbs] = useState(true);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeStr(search);
     return CHANDIAS_CATALOG.filter(t =>
       (!onlyInBudget || inBudgetIds.has(t.id)) &&
       (!q ||
-        t.nombre.toLowerCase().includes(q) ||
+        normalizeStr(t.nombre).includes(q) ||
         t.id.toLowerCase().includes(q) ||
-        t.categoria.toLowerCase().includes(q)),
+        normalizeStr(t.categoria).includes(q)),
     );
   }, [search, onlyInBudget, inBudgetIds]);
 
@@ -842,10 +844,10 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
   // Usa orgMaterialsEffective para mostrar unidades técnicas correctas (kg, no TN)
   // y datos comerciales inyectados (bolsas, barras).
   const matSuggestions = useMemo(() => {
-    const q = matSearch.trim().toLowerCase();
+    const q = normalizeStr(matSearch);
     if (!q) return orgMaterialsEffective;
     return orgMaterialsEffective.filter(m =>
-      m.name.toLowerCase().includes(q) ||
+      normalizeStr(m.name).includes(q) ||
       (m.code && m.code.toLowerCase().includes(q)),
     );
   }, [matSearch, orgMaterialsEffective]);
@@ -1439,7 +1441,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
                 <div className="flex items-center justify-between pl-1">
                   <span className="flex items-center gap-1 text-[10px] text-stone-500">
                     <ShoppingCart size={10} />
-                    Compra sugerida (múltiplos 0.5 m³)
+                    Compra sugerida (múltiplos de 0,5 m³)
                   </span>
                   <span className="text-xs font-semibold text-stone-600">
                     {fmtNum(beamResult.derived.hormiPurchaseSuggested, 1)} m³
@@ -1606,7 +1608,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
                     </div>
                   </td>
                   <td className="px-3 py-2.5 text-center text-slate-500 font-mono">{m.unit}</td>
-                  <td className="px-3 py-2.5 text-right text-slate-400">{m.coef}</td>
+                  <td className="px-3 py-2.5 text-right text-slate-400">{fmtNum(m.coef, 4)}</td>
                   <td className="px-3 py-2.5 text-right font-semibold text-slate-700">
                     {quantity > 0 ? fmtNum(m.cantidad) : '—'}
                   </td>
@@ -1614,7 +1616,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
                     {quantity > 0 && m.purchaseQty !== undefined
                       ? (
                         <span className="inline-flex flex-col items-end leading-tight">
-                          <span className="font-bold text-slate-800">{m.purchaseQty}</span>
+                          <span className="font-bold text-slate-800">{fmtNum(m.purchaseQty, 2)}</span>
                           <span className="text-[10px] text-slate-400">{m.commercialUnit}</span>
                         </span>
                       )
@@ -1684,7 +1686,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
                         {m.purchaseQty !== undefined
                           ? (
                             <span className="inline-flex flex-col items-end leading-tight">
-                              <span className="font-bold text-slate-800">{m.purchaseQty}</span>
+                              <span className="font-bold text-slate-800">{fmtNum(m.purchaseQty, 2)}</span>
                               <span className="text-[10px] text-slate-400">{m.commercialUnit}</span>
                             </span>
                           )
@@ -1752,7 +1754,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({ task, orgMaterials, onAdd, on
                         {m.purchaseQty !== undefined
                           ? (
                             <span className="inline-flex flex-col items-end leading-tight">
-                              <span className="font-bold text-slate-800">{m.purchaseQty}</span>
+                              <span className="font-bold text-slate-800">{fmtNum(m.purchaseQty, 2)}</span>
                               <span className="text-[10px] text-slate-400">{m.commercialUnit}</span>
                             </span>
                           )
@@ -2144,7 +2146,7 @@ const RightPanel: React.FC<RightPanelProps> = ({
                           {m.purchaseQty !== undefined
                             ? (
                               <span className="inline-flex flex-col items-end leading-tight">
-                                <span className="font-bold text-slate-800">{m.purchaseQty}</span>
+                                <span className="font-bold text-slate-800">{fmtNum(m.purchaseQty, 2)}</span>
                                 <span className="text-[10px] text-slate-400">{m.commercialUnit}</span>
                               </span>
                             )
@@ -2352,6 +2354,7 @@ export const ChandiasCalculator: React.FC<{ onNavigate?: (tab: string) => void }
     addMaterial,
     updateMaterial,
     updateLaborCategory,
+    addLaborCategory,
     addBudgetItem,
     updateBudgetItem,
     addTaskYield,
@@ -2554,13 +2557,18 @@ export const ChandiasCalculator: React.FC<{ onNavigate?: (tab: string) => void }
       }
     }
 
-    // ── 2. Construir payloads ─────────────────────────────────────────────
+    // ── 2. APU del Catálogo ObraFlow que la empresa todavía no tiene ───────
+    const catalogApus = await ensureCatalogApusForComputation(items, masterTasks, orgId, budgetTaskNamesSet);
+    if (catalogApus.copied > 0) refetchMasterTasks();
+    const withLabor = await ensureLaborForMasterTasks(catalogApus.masterTasks, laborCategoriesMap, orgId, addLaborCategory);
+
+    // ── 3. Construir payloads ─────────────────────────────────────────────
     const { payloads, noAPUPayloads, existingUpdates } = buildComputationImportPayloads(
       items,
-      masterTasks,
+      withLabor.masterTasks,
       orgId,
       project.id,
-      laborCategoriesMap,
+      withLabor.laborCategoriesMap,
       toolsMap,
       erpMaterials,
       budgetTaskNamesSet,
@@ -2605,7 +2613,7 @@ export const ChandiasCalculator: React.FC<{ onNavigate?: (tab: string) => void }
       return (repeated.length > 0 ? 'Sin cambios' : 'Sin cambios: el presupuesto ya tiene estas cantidades') + repeatedMsg;
     }
 
-    // ── 3. Crear tasks + yields + budget_items ────────────────────────────
+    // ── 4. Crear tasks + yields + budget_items ────────────────────────────
     // Índice de precios vivos (master_materials / project materials) por nombre
     // para enriquecer materiales nuevos que llegan con lastKnownUnitPrice=null.
     const livePriceByName = new Map<string, number>(
@@ -2633,20 +2641,26 @@ export const ChandiasCalculator: React.FC<{ onNavigate?: (tab: string) => void }
     }
     setPendingHighlight(touchedIds);
 
-    // ── 4. Mensaje de resultado ───────────────────────────────────────────
+    // ── 5. Mensaje de resultado ───────────────────────────────────────────
     const parts: string[] = [];
     if (totalToSend > 0) parts.push(`${totalToSend} ítem${totalToSend > 1 ? 's' : ''} nuevo${totalToSend > 1 ? 's' : ''}`);
     if (updatedCount > 0) parts.push(`${updatedCount} cantidad${updatedCount > 1 ? 'es' : ''} actualizada${updatedCount > 1 ? 's' : ''}`);
+    if (catalogApus.copied > 0) {
+      parts.push(`${catalogApus.copied} APU copiada${catalogApus.copied > 1 ? 's' : ''} del Catálogo ObraFlow`);
+    }
     if (noAPUPayloads.length > 0) {
-      parts.push(`${noAPUPayloads.length} sin APU (costo = 0)`);
+      parts.push(`${noAPUPayloads.length} sin APU (costo = 0): ${noAPUPayloads.map(p => p.task.name).join(', ')}`);
+    }
+    if (catalogApus.failed.length > 0) {
+      parts.push(`No se pudo copiar la APU de: ${catalogApus.failed.join(', ')}`);
     }
     const sinPrecio = consolidateResolved(withManualMerged(items), orgMaterials).filter(m => m.matchedBy === 'missing').length;
     if (sinPrecio > 0) parts.push(`${sinPrecio} material${sinPrecio > 1 ? 'es' : ''} del cómputo sin precio`);
     return parts.join(' · ') + repeatedMsg;
   }, [
     items, projectId, project?.id, orgId, masterTasks, orgMaterials,
-    laborCategoriesMap, toolsMap, erpMaterials, budgetTaskNamesSet,
-    addTask, addMaterial, updateMaterial, updateLaborCategory,
+    laborCategoriesMap, toolsMap, erpMaterials, budgetTaskNamesSet, refetchMasterTasks,
+    addTask, addMaterial, updateMaterial, updateLaborCategory, addLaborCategory,
     addTaskYield, addTaskLaborYield, addTaskToolYield, addBudgetItem, updateBudgetItem, project?.items, projectTasks,
   ]);
 

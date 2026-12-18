@@ -9,6 +9,8 @@ import { Project, ProjectStatus } from '../types';
 import { ProjectWizard } from './ProjectWizard';
 import { DEMO_NAME, demoProjectData } from '../src/features/demo/demoHouse';
 import { countProjects, demoAlreadyOffered, markDemo, setDemoPending } from '../src/features/demo/demoState';
+import { demoProgress } from '../src/features/demo/demoProgress';
+import { DemoProgressCard } from './DemoSeeder';
 import { usePersistentState } from '../hooks/usePersistentState';
 import { ProjectCover, CoverPicker } from '../src/features/projects/ProjectCover';
 import { toLocalDate } from '../services/calculationService';
@@ -366,6 +368,10 @@ export const ProjectHub: React.FC = () => {
         </div>
       )}
       {coverFor && <CoverPicker project={coverFor} onClose={() => setCoverFor(null)} />}
+      <DemoProgressCard
+        openLabel="Abrir la obra"
+        onOpen={() => { const id = demoProgress.get().projectId; if (id && projects.some(p => p.id === id)) setActiveProject(id); }}
+      />
     </div>
   );
 };

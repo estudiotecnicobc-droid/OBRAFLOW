@@ -2,6 +2,13 @@ import React, { useMemo } from 'react';
 import { CalendarDays, Flag } from 'lucide-react';
 import { useERP } from '../context/ERPContext';
 import { useProjectSchedule } from '../hooks/useProjectSchedule';
+import { useObraCurve } from '../hooks/useObraCurve';
+import { curvaEnPorcentaje } from '../services/obraStatus';
+import { parseCivil } from '../services/evmCurve';
+import { abrirAvanceYControlEn } from '../services/controlNavigation';
+import { schedulePlan, planFinish } from '../services/taskPlan';
+import { estimateFinish } from '../services/planEstimate';
+import { isLoadBearing } from '../services/autoPlan';
 
 const DAY = 86400000;
 const MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
@@ -33,14 +40,30 @@ const Ring: React.FC<{ value: number; color: string; label: string; title: strin
   );
 };
 
-export const ProjectDashboardHeader: React.FC = () => {
-  const { project } = useERP();
-  const { itemCosts, cpmItems, evm, criticalPathStats } = useProjectSchedule();
+export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => void }> = ({ onNavigate }) => {
+  const { project, tasks } = useERP();
+  const { cpmItems, evm, criticalPathStats } = useProjectSchedule();
+  // La misma curva que Avance y control: plan (línea base o cronograma) y avance con fecha.
+  const { curve, today: hoyCivil, sinFecha, planGuardado } = useObraCurve();
+  // Con plan de tareas guardado, el fin es el del plan. Sin plan de tareas ni vínculos entre ítems,
+  // el cronograma por ítem es solo una estimación con las duraciones del presupuesto.
+  const planEnd = useMemo(
+    () => (planGuardado ? planFinish(schedulePlan(planGuardado, project.startDate, project.workingDays ?? [1, 2, 3, 4, 5], project.nonWorkingDates ?? [])) : null),
+    [planGuardado, project.startDate, project.workingDays, project.nonWorkingDates],
+  );
+
+  // Sin plan ni vínculos: estimado con el mismo orden que arma «Generar plan».
+  const sinPlan = !planEnd && !(project.dependencies?.length);
+  const estimatedEnd = useMemo(
+    () => (sinPlan && project.startDate ? estimateFinish(project.items, tasks, project.startDate, project.workingDays ?? [1, 2, 3, 4, 5], project.nonWorkingDates ?? [], { loadBearing: isLoadBearing(project) }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sinPlan, project.items, tasks, project.startDate, project.workingDays, project.nonWorkingDates, project.constructionSystem, project.structureType],
+  );
 
   const data = useMemo(() => {
-    if (!project.startDate || cpmItems.length === 0) return null;
+    if (!project.startDate || (cpmItems.length === 0 && !planEnd)) return null;
     const start = localDay(project.startDate);
-    const end = criticalPathStats.finishDate.getTime();
+    const end = planEnd ? localDay(planEnd) : estimatedEnd ? localDay(estimatedEnd) : criticalPathStats.finishDate.getTime();
     if (!(end > start)) return null;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const now = today.getTime();
@@ -49,36 +72,31 @@ export const ProjectDashboardHeader: React.FC = () => {
     const weeks = Math.max(1, Math.ceil(totalDays / 7));
     const week = Math.min(weeks, Math.floor(elapsed / 7) + 1);
 
-    const costById = new Map<string, number>(itemCosts.map(ic => [ic.id, ic.totalCost] as [string, number]));
-    const bac = itemCosts.reduce((a, ic) => a + ic.totalCost, 0);
-    const plannedAt = (t: number) => {
-      if (bac <= 0) return 0;
-      let pv = 0;
-      for (const it of cpmItems) {
-        const cost = costById.get(it.id) ?? 0;
-        const s = it.earlyStart, f = it.earlyFinish;
-        const share = t >= f ? 1 : t <= s ? 0 : (t - s) / Math.max(f - s, DAY);
-        pv += cost * share;
-      }
-      return pv / bac;
-    };
-    const curve = Array.from({ length: weeks + 1 }, (_, w) => plannedAt(Math.min(end, start + w * 7 * DAY)));
-    const planToday = plannedAt(now);
-    const physical = evm.BAC > 0 ? evm.EV / evm.BAC : 0;
+    const serie = curvaEnPorcentaje(curve.points, curve.summary.bac, { fecha: hoyCivil, plan: curve.summary.plannedPercent, hecho: curve.summary.physicalPercent });
+    const planToday = curve.summary.plannedPercent / 100;
+    const physical = curve.summary.physicalPercent / 100;
     const financial = evm.BAC > 0 ? evm.AC / evm.BAC : 0;
 
     const fmt = (t: number) => { const d = new Date(t); return { day: d.getDate(), month: MONTHS[d.getMonth()], year: d.getFullYear() }; };
-    return { start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, curve, planToday, physical, financial, todayFrac: elapsed / totalDays };
-  }, [project.startDate, cpmItems, itemCosts, evm, criticalPathStats]);
+    // Eje en tiempo: del inicio de la curva (o de la obra) al final del plan.
+    const t0 = serie.length ? Math.min(serie[0].t, start) : start;
+    const t1 = serie.length ? Math.max(serie[serie.length - 1].t, end) : end;
+    const daysToStart = Math.round((start - now) / DAY);
+    const overdue = Math.max(0, Math.round((now - end) / DAY));
+    return { terminada: physical >= 0.9995, estimado: !planEnd && !(project.dependencies?.length), overdue, start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, serie, daysToStart, t0, t1, planToday, physical, financial, todayFrac: elapsed / totalDays, now: parseCivil(hoyCivil).getTime() };
+  }, [project.startDate, cpmItems, evm, criticalPathStats, curve, hoyCivil, planEnd, estimatedEnd, project.dependencies]);
 
   if (!data) return null;
 
   const W = 640, H = 220, L = 40, T = 14, B = 196;
-  const x = (w: number) => L + (w / data.weeks) * (W - L - 10);
+  const span = Math.max(1, data.t1 - data.t0);
+  const xt = (t: number) => L + ((t - data.t0) / span) * (W - L - 10);
   const y = (v: number) => B - v * (B - T);
-  const planPts = data.curve.map((v, w) => `${x(w).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const todayX = L + data.todayFrac * (W - L - 10);
-  const step = Math.max(1, Math.ceil(data.weeks / 6));
+  const planPts = data.serie.map(p => `${xt(p.t).toFixed(1)},${y(p.plan / 100).toFixed(1)}`).join(' ');
+  const realPts = data.serie.filter(p => p.hecho != null).map(p => `${xt(p.t).toFixed(1)},${y(p.hecho! / 100).toFixed(1)}`).join(' ');
+  const todayX = xt(Math.min(Math.max(data.now, data.t0), data.t1));
+  const ticks = Array.from({ length: 6 }, (_, i) => data.t0 + (span * i) / 5);
+  const tickLabel = (t: number) => { const d = new Date(t); return `${d.getDate()}/${d.getMonth() + 1}`; };
   const deltaPts = Math.round((data.physical - data.planToday) * 100);
 
   return (
@@ -90,13 +108,35 @@ export const ProjectDashboardHeader: React.FC = () => {
         </div>
         <div className="flex-1 min-w-[240px] space-y-1.5">
           <div className="flex justify-between text-xs text-slate-500">
-            <span><strong className="text-pink-700">{pct(data.todayFrac)} del plazo</strong> · {data.elapsed} días transcurridos</span>
-            <span>{data.totalDays - data.elapsed} días restantes</span>
+            {data.daysToStart > 0 ? (
+              <span><strong className="text-pink-700">Faltan {data.daysToStart} {data.daysToStart === 1 ? 'día' : 'días'} para el inicio</strong> ({data.start.day} {data.start.month})</span>
+            ) : (
+              data.terminada ? (
+                <span><strong className="text-green-700">Obra terminada</strong> · todo el presupuesto medido al 100 %</span>
+              ) : data.estimado ? (
+                <span title="Sale del orden que arma «Generar plan» con las duraciones del presupuesto. Generá el plan de trabajos en Planificación para tener el plazo real.">
+                  <strong className="text-slate-700">Plazo estimado</strong> · todavía no hay plan de trabajos
+                </span>
+              ) : (
+                <span><strong className="text-pink-700">{pct(data.todayFrac)} del plazo</strong> · {data.elapsed} días transcurridos</span>
+              )
+            )}
+            <span>{data.terminada ? (data.overdue > 0 ? `terminó ${data.overdue} ${data.overdue === 1 ? 'día' : 'días'} después del plan` : `${data.totalDays - data.elapsed} días antes del fin del plan`) : data.estimado ? `${data.totalDays} días estimados` : data.daysToStart > 0 ? `${data.totalDays} días de obra` : `${data.totalDays - data.elapsed} días restantes`}</span>
           </div>
           <div className="h-2 rounded-full bg-slate-200 relative">
             <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-orange-500 to-pink-600" style={{ width: `${data.todayFrac * 100}%` }} />
           </div>
-          <div className="text-xs text-center text-slate-500"><strong className="text-slate-800">HOY · semana {data.week}</strong> · {data.weeks} semanas · {data.totalDays} días corridos</div>
+          <div className="text-xs text-center text-slate-500">
+            {data.terminada
+              ? <><strong className="text-slate-800">HOY · obra terminada</strong> · plazo del plan: {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>
+              : data.estimado
+              ? <>Estimado con el orden de «Generar plan» y las duraciones del presupuesto · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>
+              : data.overdue > 0
+              ? <><strong className="text-slate-800">HOY · plazo vencido hace {data.overdue} {data.overdue === 1 ? 'día' : 'días'}</strong> · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} de obra</>
+              : data.daysToStart > 0
+              ? <><strong className="text-slate-800">HOY · antes del inicio</strong> · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>
+              : <><strong className="text-slate-800">HOY · semana {data.week}</strong> · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>}
+          </div>
         </div>
         <div className="text-right">
           <div className="text-[11px] font-bold text-slate-500 flex items-center gap-1 justify-end"><Flag size={12} /> FIN</div>
@@ -112,33 +152,42 @@ export const ProjectDashboardHeader: React.FC = () => {
               <div className="text-xs text-slate-500">Avance acumulado en costo · obra completa</div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
-              <span className="px-2 py-1 border border-slate-200 rounded"><span className="text-blue-600">- - -</span> Planeado hoy {pct(data.planToday)}</span>
+              {data.estimado
+                ? <span className="px-2 py-1 border border-dashed border-slate-300 rounded text-slate-500">Sin plan todavía</span>
+                : <span className="px-2 py-1 border border-slate-200 rounded"><span className="text-blue-600">- - -</span> Planeado hoy {pct(data.planToday)}</span>}
               <span className="px-2 py-1 border border-slate-200 rounded"><span className="text-orange-600">●</span> Real físico {pct(data.physical)}</span>
               <span className="px-2 py-1 border border-slate-200 rounded"><span className="text-teal-600">●</span> Costo real {pct(data.financial)}</span>
             </div>
           </div>
-          <svg role="img" aria-label={`Curva S: planeado hoy ${pct(data.planToday)}, real físico ${pct(data.physical)}`} viewBox={`0 0 ${W} ${H + 20}`} className="w-full h-auto">
+          <svg role="img" aria-label={data.estimado ? `Curva S: sin plan de trabajos, real físico ${pct(data.physical)}` : `Curva S: planeado hoy ${pct(data.planToday)}, real físico ${pct(data.physical)}`} viewBox={`0 0 ${W} ${H + 20}`} className="w-full h-auto">
             {[0, 0.25, 0.5, 0.75, 1].map(v => (
               <g key={v}>
                 <line x1={L} x2={W - 10} y1={y(v)} y2={y(v)} stroke="#e2e8f0" />
                 <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="10" fill="#64748b">{v * 100} %</text>
               </g>
             ))}
-            {Array.from({ length: data.weeks + 1 }, (_, w) => w).filter(w => w % step === 0).map(w => (
-              <text key={w} x={x(w)} y={B + 18} textAnchor="middle" fontSize="10" fill="#64748b">S{w}</text>
+            {ticks.map(t => (
+              <text key={t} x={xt(t)} y={B + 18} textAnchor="middle" fontSize="10" fill="#64748b">{tickLabel(t)}</text>
             ))}
-            <polyline points={planPts} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="7 5" />
+            {/* Sin plan, el cronograma por ítem no es un plan: no se dibuja la línea planeada. */}
+            {!data.estimado && <polyline points={planPts} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="7 5" />}
+            {realPts && <polyline points={realPts} fill="none" stroke="#ea580c" strokeWidth="3" strokeLinejoin="round" />}
             <line x1={todayX} x2={todayX} y1={T} y2={B} stroke="#ea580c" strokeDasharray="4 4" />
             <text x={todayX} y={T - 3} textAnchor="middle" fontSize="10" fontWeight="700" fill="#ea580c">HOY</text>
             <circle cx={todayX} cy={y(data.physical)} r="5" fill="#ea580c" />
             <circle cx={todayX} cy={y(data.financial)} r="5" fill="#0d9488" />
           </svg>
-          <p className="text-xs text-slate-500">La curva real se va a dibujar semana a semana a medida que se registren avances; por ahora se marca el punto de hoy.</p>
+          <p className="text-xs text-slate-500">
+            {data.estimado && <>La línea planeada aparece cuando generes el plan de trabajos en Planificación. </>}
+            La línea naranja se arma con el avance cargado con fecha.
+            {sinFecha.length > 0 && ` ${sinFecha.length === 1 ? 'Una tarea tiene' : `${sinFecha.length} tareas tienen`} avance sin fecha y por ahora cuenta${sinFecha.length === 1 ? '' : 'n'} como medida${sinFecha.length === 1 ? '' : 's'} hoy.`}
+            {onNavigate && <> <button onClick={() => { abrirAvanceYControlEn(sinFecha.length > 0 ? 'cargar' : 'resumen'); onNavigate('management'); }} className="font-bold text-blue-700 hover:underline">Ver en Avance y control</button></>}
+          </p>
         </div>
         <div className="space-y-4">
           <Ring value={data.physical} color="#ea580c" label={pct(data.physical)} title="Avance físico"
-            sub={`Plan a hoy: ${pct(data.planToday)}`} delta={deltaPts < 0 ? `${deltaPts} pts vs plan` : undefined} />
-          <Ring value={data.financial} color="#0d9488" label={pct(data.financial)} title="Costo real" sub="Sobre el presupuesto (materiales recibidos y mano de obra)" />
+            sub={data.estimado ? 'Sin plan de trabajos todavía' : `Plan a hoy: ${pct(data.planToday)}`} delta={!data.estimado && deltaPts < 0 ? `${deltaPts} pts vs plan` : undefined} />
+          <Ring value={data.financial} color="#0d9488" label={pct(data.financial)} title="Costo real" sub="Mano de obra del avance cargado más los materiales recibidos en Remitos" />
         </div>
       </div>
     </div>

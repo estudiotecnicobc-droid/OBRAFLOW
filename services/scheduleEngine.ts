@@ -19,7 +19,13 @@ export interface ScheduleInputItem {
   crewSize: number;
   /** Campo legacy, solo para el fallback de resolveDependencies */
   legacyDependencies?: Dependency[];
+  /** Hito: dura 0 días y termina el mismo día que empieza. */
+  isMilestone?: boolean;
+  /** Cuenta días corridos (por ejemplo, una espera de curado), sin días no hábiles ni feriados. */
+  calendarDays?: boolean;
 }
+
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
 export interface ScheduleResult {
   id: string;
@@ -164,7 +170,9 @@ export function computeSchedule(
     if (!item) return;
 
     const hasYield = !!item.dailyYield && item.dailyYield > 0;
-    const duration = item.manualDuration || calculateDuration(item.quantity, item.dailyYield, item.crewSize);
+    const duration = item.isMilestone ? 0 : (item.manualDuration || calculateDuration(item.quantity, item.dailyYield, item.crewSize));
+    const itemWorkingDays = item.calendarDays ? ALL_DAYS : workingDays;
+    const itemNonWorkingDates = item.calendarDays ? [] : nonWorkingDates;
 
     let startDate = item.startDate || projectStartDate;
     // Un ítem cíclico se programa ignorando sus vínculos (fallback seguro):
@@ -181,14 +189,14 @@ export function computeSchedule(
     deps.forEach(dep => {
       const pred = results.get(dep.fromTaskId);
       if (!pred) return; // predecesor fuera del set de ítems o aún sin programar
-      const candidateStart = resolveConstraintStart(dep, pred, duration, workingDays, nonWorkingDates);
+      const candidateStart = resolveConstraintStart(dep, pred, duration, itemWorkingDays, itemNonWorkingDates);
       // Comparación lexicográfica segura: ambas son fechas "YYYY-MM-DD" con padding.
       if (candidateStart > startDate) startDate = candidateStart;
     });
 
     // Encaja en día hábil: si startDate ya es hábil queda igual, si no avanza al próximo.
-    const snappedStart = addWorkingDays(startDate, 1, workingDays, nonWorkingDates);
-    const end = addWorkingDays(snappedStart, duration, workingDays, nonWorkingDates);
+    const snappedStart = addWorkingDays(startDate, 1, itemWorkingDays, itemNonWorkingDates);
+    const end = addWorkingDays(snappedStart, duration, itemWorkingDays, itemNonWorkingDates);
 
     results.set(id, { id, start: snappedStart, end, duration, hasYield, hasCycleError: cyclicSet.has(id) });
   };

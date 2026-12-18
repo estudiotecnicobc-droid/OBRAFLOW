@@ -1,0 +1,322 @@
+{
+  "project_id": "00000000-0000-0000-0000-0000000002c2",
+  "plan": {
+    "p_project_id": "00000000-0000-0000-0000-0000000002c2",
+    "p_expected_revision": null,
+    "p_tasks": [
+      {
+        "id": "00000000-0000-0000-0000-00000000c004",
+        "name": "Losa — encofrado",
+        "kind": "work",
+        "rubro": "05 ESTRUCTURA",
+        "sector": null,
+        "sort_order": 1,
+        "duration_mode": "manual",
+        "duration_days": 2,
+        "calendar": "working",
+        "work_quantity": null,
+        "work_unit": null,
+        "daily_yield": null,
+        "crews": 1,
+        "start_not_before": null,
+        "template_key": "hormigon"
+      },
+      {
+        "id": "00000000-0000-0000-0000-00000000c005",
+        "name": "Losa — armadura",
+        "kind": "work",
+        "rubro": "05 ESTRUCTURA",
+        "sector": null,
+        "sort_order": 2,
+        "duration_mode": "manual",
+        "duration_days": 2,
+        "calendar": "working",
+        "work_quantity": null,
+        "work_unit": null,
+        "daily_yield": null,
+        "crews": 1,
+        "start_not_before": null,
+        "template_key": "hormigon"
+      },
+      {
+        "id": "00000000-0000-0000-0000-00000000c006",
+        "name": "Losa — hormigonado",
+        "kind": "work",
+        "rubro": "05 ESTRUCTURA",
+        "sector": null,
+        "sort_order": 3,
+        "duration_mode": "manual",
+        "duration_days": 1,
+        "calendar": "working",
+        "work_quantity": null,
+        "work_unit": null,
+        "daily_yield": null,
+        "crews": 1,
+        "start_not_before": null,
+        "template_key": "hormigon"
+      },
+      {
+        "id": "00000000-0000-0000-0000-00000000c007",
+        "name": "Losa — curado",
+        "kind": "wait",
+        "rubro": "05 ESTRUCTURA",
+        "sector": null,
+        "sort_order": 4,
+        "duration_mode": "manual",
+        "duration_days": 7,
+        "calendar": "calendar",
+        "work_quantity": null,
+        "work_unit": null,
+        "daily_yield": null,
+        "crews": 1,
+        "start_not_before": null,
+        "template_key": "hormigon"
+      },
+      {
+        "id": "00000000-0000-0000-0000-00000000c008",
+        "name": "Losa — desencofrado",
+        "kind": "work",
+        "rubro": "05 ESTRUCTURA",
+        "sector": null,
+        "sort_order": 5,
+        "duration_mode": "manual",
+        "duration_days": 1,
+        "calendar": "working",
+        "work_quantity": null,
+        "work_unit": null,
+        "daily_yield": null,
+        "crews": 1,
+        "start_not_before": null,
+        "template_key": "hormigon"
+      },
+      {
+        "id": "00000000-0000-0000-0000-00000000c009",
+        "name": "Revoque — sector 1",
+        "kind": "work",
+        "rubro": "08 REVOQUES",
+        "sector": null,
+        "sort_order": 6,
+        "duration_mode": "yield",
+        "duration_days": null,
+        "calendar": "working",
+        "work_quantity": 150,
+        "work_unit": "m2",
+        "daily_yield": 20,
+        "crews": 1,
+        "start_not_before": null,
+        "template_key": "sectores"
+      },
+      {
+        "id": "00000000-0000-0000-0000-00000000c010",
+        "name": "Revoque — sector 2",
+        "kind": "work",
+        "rubro": "08 REVOQUES",
+        "sector": null,
+        "sort_order": 7,
+        "duration_mode": "yield",
+        "duration_days": null,
+        "calendar": "working",
+        "work_quantity": 150,
+        "work_unit": "m2",
+        "daily_yield": 20,
+        "crews": 1,
+        "start_not_before": null,
+        "template_key": "sectores"
+      },
+      {
+        "id": "00000000-0000-0000-0000-00000000c011",
+        "name": "Inspección final",
+        "kind": "milestone",
+        "rubro": "08 REVOQUES",
+        "sector": null,
+        "sort_order": 8,
+        "duration_mode": "manual",
+        "duration_days": 0,
+        "calendar": "working",
+        "work_quantity": null,
+        "work_unit": null,
+        "daily_yield": null,
+        "crews": 1,
+        "start_not_before": null,
+        "template_key": null
+      }
+    ],
+    "p_allocations": [
+      {
+        "task_id": "00000000-0000-0000-0000-00000000c004",
+        "budget_item_id": "00000000-0000-0000-0000-0000000009c1",
+        "cost_weight": 25,
+        "allocated_quantity": null
+      },
+      {
+        "task_id": "00000000-0000-0000-0000-00000000c005",
+        "budget_item_id": "00000000-0000-0000-0000-0000000009c1",
+        "cost_weight": 25,
+        "allocated_quantity": null
+      },
+      {
+        "task_id": "00000000-0000-0000-0000-00000000c006",
+        "budget_item_id": "00000000-0000-0000-0000-0000000009c1",
+        "cost_weight": 45,
+        "allocated_quantity": null
+      },
+      {
+        "task_id": "00000000-0000-0000-0000-00000000c008",
+        "budget_item_id": "00000000-0000-0000-0000-0000000009c1",
+        "cost_weight": 5,
+        "allocated_quantity": null
+      },
+      {
+        "task_id": "00000000-0000-0000-0000-00000000c009",
+        "budget_item_id": "00000000-0000-0000-0000-0000000009c2",
+        "cost_weight": 50,
+        "allocated_quantity": 150
+      },
+      {
+        "task_id": "00000000-0000-0000-0000-00000000c010",
+        "budget_item_id": "00000000-0000-0000-0000-0000000009c2",
+        "cost_weight": 50,
+        "allocated_quantity": 150
+      }
+    ],
+    "p_dependencies": [
+      {
+        "predecessor_id": "00000000-0000-0000-0000-00000000c008",
+        "successor_id": "00000000-0000-0000-0000-00000000c009",
+        "link_type": "FC",
+        "lag_days": 0
+      },
+      {
+        "predecessor_id": "00000000-0000-0000-0000-00000000c004",
+        "successor_id": "00000000-0000-0000-0000-00000000c005",
+        "link_type": "FC",
+        "lag_days": 0
+      },
+      {
+        "predecessor_id": "00000000-0000-0000-0000-00000000c005",
+        "successor_id": "00000000-0000-0000-0000-00000000c006",
+        "link_type": "FC",
+        "lag_days": 0
+      },
+      {
+        "predecessor_id": "00000000-0000-0000-0000-00000000c006",
+        "successor_id": "00000000-0000-0000-0000-00000000c007",
+        "link_type": "FC",
+        "lag_days": 0
+      },
+      {
+        "predecessor_id": "00000000-0000-0000-0000-00000000c007",
+        "successor_id": "00000000-0000-0000-0000-00000000c008",
+        "link_type": "FC",
+        "lag_days": 0
+      },
+      {
+        "predecessor_id": "00000000-0000-0000-0000-00000000c009",
+        "successor_id": "00000000-0000-0000-0000-00000000c010",
+        "link_type": "FC",
+        "lag_days": 0
+      },
+      {
+        "predecessor_id": "00000000-0000-0000-0000-00000000c010",
+        "successor_id": "00000000-0000-0000-0000-00000000c011",
+        "link_type": "FC",
+        "lag_days": 0
+      }
+    ],
+    "p_exclusions": [
+      {
+        "budget_item_id": "00000000-0000-0000-0000-0000000009c3",
+        "reason": "Costo sin tiempo"
+      }
+    ]
+  },
+  "baseline_items": [
+    {
+      "budget_item_id": "00000000-0000-0000-0000-0000000009c1",
+      "task_id": "00000000-0000-0000-0000-0000000007a1",
+      "rubro": "05 ESTRUCTURA",
+      "description": "Losa de H°A°",
+      "unit": "m3",
+      "quantity": 10,
+      "unit_cost": 100000,
+      "total_cost": 1000000,
+      "daily_yield": null,
+      "crews": 1
+    },
+    {
+      "budget_item_id": "00000000-0000-0000-0000-0000000009c2",
+      "task_id": "00000000-0000-0000-0000-0000000007a2",
+      "rubro": "08 REVOQUES",
+      "description": "Revoque grueso",
+      "unit": "m2",
+      "quantity": 300,
+      "unit_cost": 2000,
+      "total_cost": 600000,
+      "daily_yield": null,
+      "crews": 1
+    },
+    {
+      "budget_item_id": "00000000-0000-0000-0000-0000000009c3",
+      "task_id": "00000000-0000-0000-0000-0000000007a3",
+      "rubro": "01 PRELIMINARES",
+      "description": "Seguro de obra",
+      "unit": "gl",
+      "quantity": 1,
+      "unit_cost": 80000,
+      "total_cost": 80000,
+      "daily_yield": null,
+      "crews": 1
+    }
+  ],
+  "baseline_tasks": [
+    {
+      "task_id": "00000000-0000-0000-0000-00000000c004",
+      "start_date": "2026-03-02",
+      "end_date": "2026-03-03",
+      "duration_days": 2
+    },
+    {
+      "task_id": "00000000-0000-0000-0000-00000000c005",
+      "start_date": "2026-03-04",
+      "end_date": "2026-03-05",
+      "duration_days": 2
+    },
+    {
+      "task_id": "00000000-0000-0000-0000-00000000c006",
+      "start_date": "2026-03-06",
+      "end_date": "2026-03-06",
+      "duration_days": 1
+    },
+    {
+      "task_id": "00000000-0000-0000-0000-00000000c007",
+      "start_date": "2026-03-07",
+      "end_date": "2026-03-13",
+      "duration_days": 7
+    },
+    {
+      "task_id": "00000000-0000-0000-0000-00000000c008",
+      "start_date": "2026-03-16",
+      "end_date": "2026-03-16",
+      "duration_days": 1
+    },
+    {
+      "task_id": "00000000-0000-0000-0000-00000000c009",
+      "start_date": "2026-03-17",
+      "end_date": "2026-03-26",
+      "duration_days": 8
+    },
+    {
+      "task_id": "00000000-0000-0000-0000-00000000c010",
+      "start_date": "2026-03-27",
+      "end_date": "2026-04-07",
+      "duration_days": 8
+    },
+    {
+      "task_id": "00000000-0000-0000-0000-00000000c011",
+      "start_date": "2026-04-08",
+      "end_date": "2026-04-08",
+      "duration_days": 0
+    }
+  ],
+  "first_task_id": "00000000-0000-0000-0000-00000000c004"
+}

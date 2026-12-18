@@ -21,6 +21,7 @@ function budgetItemFromRow(row: Record<string, any>): BudgetItem {
     allowancePercent: row.allowance_percent ?? undefined,
     sortOrder: row.sort_order ?? undefined,
     computationItemId: row.computation_item_id ?? undefined,
+    referenceQuantity: row.reference_quantity ?? undefined,
   };
 }
 
@@ -45,6 +46,8 @@ function budgetItemToRow(item: BudgetItem): Record<string, any> {
   if (item.sortOrder != null) row.sort_order = item.sortOrder;
   // computation_item_id solo se incluye si tiene valor — requiere migración 040
   if (item.computationItemId != null) row.computation_item_id = item.computationItemId;
+  // reference_quantity solo se incluye si tiene valor — requiere migración 20261218100000
+  if (item.referenceQuantity != null) row.reference_quantity = item.referenceQuantity;
   return row;
 }
 
