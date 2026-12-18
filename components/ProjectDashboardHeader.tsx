@@ -7,6 +7,8 @@ import { curvaEnPorcentaje } from '../services/obraStatus';
 import { parseCivil } from '../services/evmCurve';
 import { abrirAvanceYControlEn } from '../services/controlNavigation';
 import { schedulePlan, planFinish } from '../services/taskPlan';
+import { estimateFinish } from '../services/planEstimate';
+import { isLoadBearing } from '../services/autoPlan';
 
 const DAY = 86400000;
 const MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
@@ -39,7 +41,7 @@ const Ring: React.FC<{ value: number; color: string; label: string; title: strin
 };
 
 export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => void }> = ({ onNavigate }) => {
-  const { project } = useERP();
+  const { project, tasks } = useERP();
   const { cpmItems, evm, criticalPathStats } = useProjectSchedule();
   // La misma curva que Avance y control: plan (línea base o cronograma) y avance con fecha.
   const { curve, today: hoyCivil, sinFecha, planGuardado } = useObraCurve();
@@ -50,10 +52,18 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
     [planGuardado, project.startDate, project.workingDays, project.nonWorkingDates],
   );
 
+  // Sin plan ni vínculos: estimado con el mismo orden que arma «Generar plan».
+  const sinPlan = !planEnd && !(project.dependencies?.length);
+  const estimatedEnd = useMemo(
+    () => (sinPlan && project.startDate ? estimateFinish(project.items, tasks, project.startDate, project.workingDays ?? [1, 2, 3, 4, 5], project.nonWorkingDates ?? [], { loadBearing: isLoadBearing(project) }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sinPlan, project.items, tasks, project.startDate, project.workingDays, project.nonWorkingDates, project.constructionSystem, project.structureType],
+  );
+
   const data = useMemo(() => {
     if (!project.startDate || (cpmItems.length === 0 && !planEnd)) return null;
     const start = localDay(project.startDate);
-    const end = planEnd ? localDay(planEnd) : criticalPathStats.finishDate.getTime();
+    const end = planEnd ? localDay(planEnd) : estimatedEnd ? localDay(estimatedEnd) : criticalPathStats.finishDate.getTime();
     if (!(end > start)) return null;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const now = today.getTime();
@@ -73,8 +83,8 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
     const t1 = serie.length ? Math.max(serie[serie.length - 1].t, end) : end;
     const daysToStart = Math.round((start - now) / DAY);
     const overdue = Math.max(0, Math.round((now - end) / DAY));
-    return { estimado: !planEnd && !(project.dependencies?.length), overdue, start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, serie, daysToStart, t0, t1, planToday, physical, financial, todayFrac: elapsed / totalDays, now: parseCivil(hoyCivil).getTime() };
-  }, [project.startDate, cpmItems, evm, criticalPathStats, curve, hoyCivil, planEnd, project.dependencies]);
+    return { terminada: physical >= 0.9995, estimado: !planEnd && !(project.dependencies?.length), overdue, start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, serie, daysToStart, t0, t1, planToday, physical, financial, todayFrac: elapsed / totalDays, now: parseCivil(hoyCivil).getTime() };
+  }, [project.startDate, cpmItems, evm, criticalPathStats, curve, hoyCivil, planEnd, estimatedEnd, project.dependencies]);
 
   if (!data) return null;
 
@@ -101,22 +111,26 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
             {data.daysToStart > 0 ? (
               <span><strong className="text-pink-700">Faltan {data.daysToStart} {data.daysToStart === 1 ? 'día' : 'días'} para el inicio</strong> ({data.start.day} {data.start.month})</span>
             ) : (
-              data.estimado ? (
-                <span title="Sale de las duraciones del presupuesto. Generá el plan de trabajos en Planificación para tener el plazo real.">
+              data.terminada ? (
+                <span><strong className="text-green-700">Obra terminada</strong> · todo el presupuesto medido al 100 %</span>
+              ) : data.estimado ? (
+                <span title="Sale del orden que arma «Generar plan» con las duraciones del presupuesto. Generá el plan de trabajos en Planificación para tener el plazo real.">
                   <strong className="text-slate-700">Plazo estimado</strong> · todavía no hay plan de trabajos
                 </span>
               ) : (
                 <span><strong className="text-pink-700">{pct(data.todayFrac)} del plazo</strong> · {data.elapsed} días transcurridos</span>
               )
             )}
-            <span>{data.estimado ? `${data.totalDays} días estimados` : data.daysToStart > 0 ? `${data.totalDays} días de obra` : `${data.totalDays - data.elapsed} días restantes`}</span>
+            <span>{data.terminada ? (data.overdue > 0 ? `terminó ${data.overdue} ${data.overdue === 1 ? 'día' : 'días'} después del plan` : `${data.totalDays - data.elapsed} días antes del fin del plan`) : data.estimado ? `${data.totalDays} días estimados` : data.daysToStart > 0 ? `${data.totalDays} días de obra` : `${data.totalDays - data.elapsed} días restantes`}</span>
           </div>
           <div className="h-2 rounded-full bg-slate-200 relative">
             <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-orange-500 to-pink-600" style={{ width: `${data.todayFrac * 100}%` }} />
           </div>
           <div className="text-xs text-center text-slate-500">
-            {data.estimado
-              ? <>Estimado con las duraciones del presupuesto · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>
+            {data.terminada
+              ? <><strong className="text-slate-800">HOY · obra terminada</strong> · plazo del plan: {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>
+              : data.estimado
+              ? <>Estimado con el orden de «Generar plan» y las duraciones del presupuesto · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} · {data.totalDays} {data.totalDays === 1 ? 'día corrido' : 'días corridos'}</>
               : data.overdue > 0
               ? <><strong className="text-slate-800">HOY · plazo vencido hace {data.overdue} {data.overdue === 1 ? 'día' : 'días'}</strong> · {data.weeks} {data.weeks === 1 ? 'semana' : 'semanas'} de obra</>
               : data.daysToStart > 0

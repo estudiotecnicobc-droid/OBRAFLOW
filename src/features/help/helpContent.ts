@@ -488,6 +488,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { type: 'p', text: 'Durante la obra, cargá el avance real para compararlo con lo planificado.' },
       { type: 'p', text: 'Si en **Ajustes de la obra** el sistema constructivo es de mampostería portante, el plan levanta los muros antes de la losa y deja los revoques para después de la losa.' },
       { type: 'p', text: 'El orden sigue la secuencia de obra: en una remodelación, primero las protecciones y los cortes de gas, agua y luz, después la demolición, y la limpieza final al final de todo.' },
+      { type: 'p', text: 'Si la obra no tiene edificio (ni cubierta, contrapisos, carpetas, pisos, cielorrasos ni revestimientos), las obras exteriores son un frente aparte: una vereda arranca después de la demolición y los preliminares, sin esperar a un muro de la misma obra. Antes de generar el plan, Inicio estima el plazo con ese mismo orden.' },
       { type: 'p', text: 'La vista **Tareas** toma el orden que arma «Generar plan». Si ya guardaste un plan de tareas, al generar te pregunta si querés rearmarlo con el orden nuevo: se pierden las tareas desdobladas, las esperas y los hitos, y lo revisás antes de guardarlo. Si alguna tarea ya tiene avance cargado, el plan de tareas no se rearma y los vínculos se ajustan a mano en Tareas.' },
       { type: 'tip', text: 'Para ver más Gantt, tocá el botón de **pantalla completa** (arriba a la derecha; se sale con Esc). Los colores, las capas, el cursor de fecha, el plan base y exportar están en **Opciones** (el ícono de controles), que se abre solo cuando lo necesitás.' },
       { type: 'tip', text: 'Hasta el primer certificado, el Plan Base se actualiza solo al generar o guardar el plan. Después, si cambiás mucho el plan, podés guardar una línea base nueva con **Opciones → Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
@@ -535,6 +536,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
           'Para certificar, tocá **Emitir certificado**, elegí el período y mirá la vista previa. Se certifica el avance medido hasta la fecha de cierre, a **precio de venta**: los precios de la línea base por el coeficiente K del presupuesto al momento de fijarla. Los emitidos están en la pestaña **Certificados**.',
         ],
       },
+      { type: 'p', text: 'Cuando todo el presupuesto está medido al 100 %, Inicio dice **Obra terminada** y en Próximos pasos aparecen emitir el certificado final y **Finalizar obra**, que la pasa a Finalizada en Mis proyectos sin borrar nada.' },
       { type: 'p', text: 'Antes de la fecha de inicio, Cómo va la obra dice que la obra todavía no empezó. Se puede registrar avance con una fecha anterior al inicio (por ejemplo, un trabajo previo): aparece un aviso, se guarda igual y se informa como avance previo al inicio.' },
       { type: 'p', text: 'El avance se mide en proporción al costo: terminar la estructura mueve la obra más que terminar la limpieza. Por eso «la obra va 5 puntos atrasada» quiere decir 5 % del presupuesto.' },
       { type: 'p', text: 'Si la obra tiene plan de tareas, se mide por tarea y el avance de cada ítem del presupuesto se calcula solo, según el peso de sus tareas. Los ítems que quedaron fuera del plan se miden aparte, al final de la lista.' },
@@ -567,6 +569,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'tip', text: 'El **pedido de cotización** se puede armar por tipo de material, por rubro o por tarea, para mandarle a cada proveedor solo lo que vende. Por tipo, usa la categoría de cada material; si no tiene, la deduce del nombre (áridos y cementos, sanitarios, electricidad, pinturas…).' },
+      { type: 'p', text: 'Los alquileres de equipos y los servicios (placa vibrante, vibrador, volquete) van en su propio grupo, **Alquileres y servicios**. Las tasas y los trámites (aviso de obra, derechos) aparecen en la lista de compras como **Trámites y tasas**, pero no entran en el pedido de cotización. El cemento y la cal, si el material no tiene unidad comercial cargada, se compran en bolsas (cemento portland de 50 kg, de albañilería de 40 kg y cal de 25 kg).' },
+      { type: 'p', text: 'El **reporte ejecutivo** muestra el costo directo, los indirectos con el mismo porcentaje del Cuadro Empresario, el precio de venta con su coeficiente K, el estado de la obra, el avance y lo certificado. La planilla va ordenada por número de rubro. Si lo abrís desde Reportes, al cerrarlo volvés a Reportes.' },
     ],
   },
 
@@ -820,6 +824,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-18-detalles-obra-6',
+    date: '2026-12-18',
+    tag: 'corrección',
+    title: 'Reporte ejecutivo con precio de venta y estado, compras en bolsas y obra terminada',
+    body: 'El reporte ejecutivo muestra los indirectos con el porcentaje del Cuadro Empresario (decía 15 % y cobraba 18 %), el precio de venta con su K, el estado de la obra, el avance y lo certificado, y ordena la planilla por rubro. En la lista de compras y el pedido de cotización, los alquileres de equipos y servicios tienen su grupo, las tasas y los trámites no se le piden al proveedor, y el cemento y la cal salen en bolsas; la explosión de insumos completa la cantidad de compra. Con todo medido al 100 %, Inicio dice «Obra terminada» y propone el certificado final y finalizar la obra. Una vereda ya no espera a un muro en obras sin edificio, y el plazo estimado antes del plan usa el mismo orden. En el presupuesto rápido las medidas aceptan punto o coma decimal, y una obra nueva abre en el presupuesto.',
+    articleId: 'reportes',
+  },
   {
     id: '2026-12-18-detalles-obra-5',
     date: '2026-12-18',

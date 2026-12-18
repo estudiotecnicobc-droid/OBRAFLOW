@@ -6,6 +6,7 @@ import { QUICK_TEMPLATES } from '../src/features/quickBudget/templates';
 import { DURLOCK_TEMPLATE } from '../src/features/quickBudget/durlockTemplate';
 import { buildRows, defaultValues, evaluate, existingRoof, initialValues } from '../src/features/quickBudget/engine';
 import type { QuickRow, QuickTemplate, V } from '../src/features/quickBudget/types';
+import { DecimalInput } from './DecimalInput';
 import { FichaThumb } from '../src/features/catalog-media/TaskTechnicalDetail';
 import { fichaImage, rubroFicha } from '../src/features/catalog-media/catalogMedia';
 
@@ -307,9 +308,12 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                               </div>
                             ) : (
                               <div className="flex items-center gap-2">
-                                <input id={`qb-${t.id}-${inp.key}`} type="number" step="any" min={0} value={vals[inp.key] ?? 0}
-                                  onChange={e => setInput(t.id, inp.key, Number(e.target.value))}
-                                  className="w-28 px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                                {/* Acepta coma o punto decimal: con type="number", «8.66» quedaba en «066» (QA obra 6). */}
+                                <span className="w-28 block">
+                                  <DecimalInput id={`qb-${t.id}-${inp.key}`} value={vals[inp.key] ?? 0} step={inp.unit === 'u' ? 1 : 0.1}
+                                    onValue={n => setInput(t.id, inp.key, n)}
+                                    className="px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                                </span>
                                 <span className="text-xs text-slate-500">{inp.unit}</span>
                               </div>
                             )}
@@ -361,7 +365,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                 return (
                   <details key={g.rubro} open={anyIncluded} className="border border-slate-200 rounded-xl overflow-hidden">
                     <summary className="px-4 py-2 bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer">
-                      {g.rubro} <span className="font-normal text-slate-400">· {g.items.filter(i => i.row.included).length} de {g.items.length}{!anyIncluded ? ' · no corresponde con lo elegido' : ''}</span>
+                      {g.rubro} <span className="font-normal text-slate-400">· {g.items.filter(i => i.row.included).length} de {g.items.length}{!anyIncluded ? (g.items.every(({ row }) => row.already) ? ' · ya está en el presupuesto' : ' · no corresponde con lo elegido') : ''}</span>
                     </summary>
                     <ul className="divide-y divide-slate-100">
                       {g.items.map(({ row, idx }) => (
@@ -395,9 +399,11 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
                             )}
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
-                            <input type="number" step="any" min={0} value={row.quantity} aria-label={`Cantidad de ${row.task.name}`}
-                              onChange={e => setOv(idx, { quantity: Number(e.target.value) })}
-                              className="w-20 px-2 py-1 text-sm text-right border border-slate-200 rounded-lg" />
+                            <span className="w-20 block">
+                              <DecimalInput value={row.quantity} aria-label={`Cantidad de ${row.task.name}`} step={0.1}
+                                onValue={n => setOv(idx, { quantity: n })}
+                                className="px-2 py-1 text-sm text-right border border-slate-200 rounded-lg" />
+                            </span>
                             <span className="text-xs text-slate-500 w-7">{row.task.unit}</span>
                           </div>
                         </li>
