@@ -6,6 +6,7 @@ import { useObraCurve } from '../hooks/useObraCurve';
 import { curvaEnPorcentaje } from '../services/obraStatus';
 import { parseCivil } from '../services/evmCurve';
 import { abrirAvanceYControlEn } from '../services/controlNavigation';
+import { schedulePlan, planFinish } from '../services/taskPlan';
 
 const DAY = 86400000;
 const MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
@@ -41,12 +42,18 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
   const { project } = useERP();
   const { cpmItems, evm, criticalPathStats } = useProjectSchedule();
   // La misma curva que Avance y control: plan (línea base o cronograma) y avance con fecha.
-  const { curve, today: hoyCivil, sinFecha } = useObraCurve();
+  const { curve, today: hoyCivil, sinFecha, planGuardado } = useObraCurve();
+  // Con plan de tareas guardado, el fin es el del plan. Sin plan de tareas ni vínculos entre ítems,
+  // el cronograma por ítem es solo una estimación con las duraciones del presupuesto.
+  const planEnd = useMemo(
+    () => (planGuardado ? planFinish(schedulePlan(planGuardado, project.startDate, project.workingDays ?? [1, 2, 3, 4, 5], project.nonWorkingDates ?? [])) : null),
+    [planGuardado, project.startDate, project.workingDays, project.nonWorkingDates],
+  );
 
   const data = useMemo(() => {
-    if (!project.startDate || cpmItems.length === 0) return null;
+    if (!project.startDate || (cpmItems.length === 0 && !planEnd)) return null;
     const start = localDay(project.startDate);
-    const end = criticalPathStats.finishDate.getTime();
+    const end = planEnd ? localDay(planEnd) : criticalPathStats.finishDate.getTime();
     if (!(end > start)) return null;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const now = today.getTime();
@@ -65,8 +72,8 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
     const t0 = serie.length ? Math.min(serie[0].t, start) : start;
     const t1 = serie.length ? Math.max(serie[serie.length - 1].t, end) : end;
     const daysToStart = Math.round((start - now) / DAY);
-    return { start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, serie, daysToStart, t0, t1, planToday, physical, financial, todayFrac: elapsed / totalDays, now: parseCivil(hoyCivil).getTime() };
-  }, [project.startDate, cpmItems, evm, criticalPathStats, curve, hoyCivil]);
+    return { estimado: !planEnd && !(project.dependencies?.length),  start: fmt(start), end: fmt(end), totalDays, elapsed, weeks, week, serie, daysToStart, t0, t1, planToday, physical, financial, todayFrac: elapsed / totalDays, now: parseCivil(hoyCivil).getTime() };
+  }, [project.startDate, cpmItems, evm, criticalPathStats, curve, hoyCivil, planEnd, project.dependencies]);
 
   if (!data) return null;
 
@@ -93,7 +100,13 @@ export const ProjectDashboardHeader: React.FC<{ onNavigate?: (tab: string) => vo
             {data.daysToStart > 0 ? (
               <span><strong className="text-pink-700">Faltan {data.daysToStart} {data.daysToStart === 1 ? 'día' : 'días'} para el inicio</strong> ({data.start.day} {data.start.month})</span>
             ) : (
-              <span><strong className="text-pink-700">{pct(data.todayFrac)} del plazo</strong> · {data.elapsed} días transcurridos</span>
+              data.estimado ? (
+                <span title="Sale de las duraciones del presupuesto. Generá el plan de trabajos en Planificación para tener el plazo real.">
+                  <strong className="text-slate-700">Plazo estimado</strong> · todavía no hay plan de trabajos
+                </span>
+              ) : (
+                <span><strong className="text-pink-700">{pct(data.todayFrac)} del plazo</strong> · {data.elapsed} días transcurridos</span>
+              )
             )}
             <span>{data.daysToStart > 0 ? `${data.totalDays} días de obra` : `${data.totalDays - data.elapsed} días restantes`}</span>
           </div>

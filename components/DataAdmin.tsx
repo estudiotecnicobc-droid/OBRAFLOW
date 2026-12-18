@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
+import { todayInBuenosAires } from '../services/evmCurve';
 import { useERP } from '../context/ERPContext';
 import { calculateUnitPrice } from '../services/calculationService';
 import {
@@ -265,7 +266,7 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `obraflow_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `obraflow_backup_${todayInBuenosAires()}.json`;
       a.click();
       URL.revokeObjectURL(url);
       setMessage({ type: 'success', text: 'Copia de seguridad descargada exitosamente.' });

@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { todayInBuenosAires } from '../../../services/evmCurve';
 import XLSXStyle from 'xlsx-js-style';
 import { Printer, Download, FileSpreadsheet, ChevronUp, ChevronDown } from 'lucide-react';
 import { useERP } from '../../../context/ERPContext';
@@ -49,7 +50,7 @@ function exportToCSV(lines: RpcResourceLine[], projectName: string, tab: TabKey)
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
-  const date = new Date().toISOString().slice(0, 10);
+  const date = todayInBuenosAires();
   a.href     = url;
   a.download = `explosion_insumos_${projectName.replace(/[^a-z0-9]/gi, '_')}_${tab.replace(/ /g, '_')}_${date}.csv`;
   a.click();
@@ -79,7 +80,7 @@ function xsCell(ws: any, r: number, c: number, s: object, z?: string) {
 function exportToXLSX(lines: RpcResourceLine[], projectName: string, tab: TabKey, costDate: string): void {
   if (lines.length === 0) return;
   const isMat = tab === 'Materiales';
-  const date  = new Date().toISOString().slice(0, 10);
+  const date  = todayInBuenosAires();
   const numCols = isMat ? 9 : 7;
 
   const headers = isMat
@@ -187,7 +188,7 @@ function fmtQty(n: number): string {
 
 export function ConsolidatedProjectReport({ organizationId }: Props) {
   const { projects } = useERP();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInBuenosAires();
 
   const [projectId, setProjectId]   = useState('');
   const [costDate, setCostDate]     = useState(today);

@@ -1,4 +1,5 @@
 import React from 'react';
+import { todayInBuenosAires } from '../../../services/evmCurve';
 import {
   type ApuSheet, type LaborBreakdown, type PurchaseLine, type QuoteSection, WORKDAY_HOURS, groupBy,
 } from './reportData';
@@ -135,7 +136,7 @@ export const QuoteRequestDoc = ({ sections }: { sections: QuoteSection[] }) => {
 export const exportQuoteRequest = (sections: QuoteSection[]) => {
   let n = 0;
   return exportReportXlsx({
-    filename: `pedido_cotizacion_${new Date().toISOString().slice(0, 10)}`,
+    filename: `pedido_cotizacion_${todayInBuenosAires()}`,
     title: 'Pedido de cotización',
     info: [`Fecha: ${today()}`, 'Indicar precio unitario, disponibilidad y costo de envío.'],
     columns: [

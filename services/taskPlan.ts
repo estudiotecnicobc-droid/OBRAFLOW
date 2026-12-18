@@ -15,6 +15,7 @@ import {
   ProjectPlan,
 } from '../types';
 import { computeSchedule, ScheduleInputItem, ScheduleResult, topologicalOrder } from './scheduleEngine';
+import { planNode, OVERHEAD_NODE } from './autoPlan';
 
 /** Ítem del presupuesto con lo que el plan 1:1 necesita para reproducir el cronograma actual. */
 export interface PlanSourceItem {
@@ -105,6 +106,55 @@ export function planDependencyToProject(dep: PlanDependency): ProjectDependency 
     type: dep.linkType,
     lag: dep.lagDays,
   };
+}
+
+/** Fin del plan: la última fecha de fin entre sus tareas (null si no tiene tareas). */
+export function planFinish(schedule: Map<string, ScheduleResult>): string | null {
+  let max: string | null = null;
+  schedule.forEach(r => { if (r.end && (max === null || r.end > max)) max = r.end; });
+  return max;
+}
+
+/**
+ * Los gastos generales (seguro, baño químico, obrador…) acompañan toda la obra: si una tarea de gastos
+ * no tiene vínculos, se estira del inicio al fin del resto del plan. Así no queda corta cuando se
+ * agregan tareas o el plan se alarga. Devuelve el mismo plan si no hay nada que ajustar.
+ */
+export function stretchOverheadTasks(
+  plan: ProjectPlan,
+  projectStartDate: string,
+  workingDays: number[],
+  nonWorkingDates: Holiday[],
+): ProjectPlan {
+  const linked = new Set(plan.dependencies.flatMap(d => [d.predecessorId, d.successorId]));
+  const overhead = new Set(plan.tasks
+    .filter(t => t.kind === 'work' && !linked.has(t.id) && !t.startNotBefore
+      && planNode({ id: t.id, rubro: t.rubro ?? '', name: t.name }) === OVERHEAD_NODE)
+    .map(t => t.id));
+  if (overhead.size === 0 || overhead.size === plan.tasks.length) return plan;
+  const rest = { ...plan, tasks: plan.tasks.filter(t => !overhead.has(t.id)) };
+  const end = planFinish(schedulePlan(rest, projectStartDate, workingDays, nonWorkingDates));
+  if (!end) return plan;
+  const holidays = new Set(nonWorkingDates.map(h => h.date));
+  const countDays = (calendar: PlanTask['calendar']) => {
+    let n = 0;
+    const [y, m, d0] = projectStartDate.slice(0, 10).split('-').map(Number);
+    for (let d = new Date(y, m - 1, d0); ; d.setDate(d.getDate() + 1)) {
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (iso > end) break;
+      if (calendar === 'calendar' || (workingDays.includes(d.getDay()) && !holidays.has(iso))) n++;
+    }
+    return Math.max(1, n);
+  };
+  let changed = false;
+  const tasks = plan.tasks.map(t => {
+    if (!overhead.has(t.id)) return t;
+    const days = countDays(t.calendar);
+    if (t.durationMode === 'manual' && t.durationDays === days) return t;
+    changed = true;
+    return { ...t, durationMode: 'manual' as const, durationDays: days };
+  });
+  return changed ? { ...plan, tasks } : plan;
 }
 
 /** Calcula las fechas de cada tarea con el motor del Gantt. */

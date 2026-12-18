@@ -136,7 +136,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({ orgTasks, onClose, onApply,
         ...r,
         included: overrides[i]?.included ?? (r.included && !already),
         quantity: overrides[i]?.quantity ?? r.quantity,
-        source: resolve(r.task.name, r.task.code),
+        source: resolve(r.task.name, r.task.code, r.task.unit),
         already,
       };
     }),

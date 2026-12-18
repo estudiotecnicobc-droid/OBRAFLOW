@@ -27,7 +27,7 @@ type Pred = string | [string, LinkType, number];
 export const PREVIOS_NODE = '00';
 /** Cierre de obra: va después de todo lo demás. */
 export const FINAL_NODE = 'fin';
-const PREVIOS = /protecci[oó]n|corte (?:y anulaci[oó]n )?(?:provisori[oa] )?de (?:gas|agua|luz|energ)|anulaci[oó]n provisoria|desconexi[oó]n|apuntalamiento|vallado|cerco perimetral/i;
+const PREVIOS = /protecci[oó]n|corte (?:y anulaci[oó]n )?(?:provisori[oa] )?de (?:gas|agua|luz|energ)|anulaci[oó]n provisoria|desconexi[oó]n|apuntalamiento|vallado|cerco perimetral|relevamiento|informe t[eé]cnico|aviso de obra|permiso|silleta|anclaje|l[ií]nea de vida|andamio/i;
 const FINAL = /limpieza final|retiro de protecciones|entrega de obra/i;
 
 const INST = ['22', '23', '24', '25', '26', '27', '28', '29', '36', '37'];

@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
+import { todayInBuenosAires } from '../services/evmCurve';
 import { createPortal } from 'react-dom';
 import XLSXStyle from 'xlsx-js-style';
 import { useERP } from '../context/ERPContext';
@@ -594,7 +595,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
 
   const exportMaterialsXLSX = (data: Array<{name: string; unit: string; totalQty: number; cost: number}>, filename: string) => {
     if (data.length === 0) return;
-    const date     = new Date().toISOString().slice(0, 10);
+    const date     = todayInBuenosAires();
     const total    = data.reduce((s, m) => s + m.totalQty * m.cost, 0);
     const numCols  = 5;
 

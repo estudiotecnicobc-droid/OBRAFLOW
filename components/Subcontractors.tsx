@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { todayInBuenosAires } from '../services/evmCurve';
 import { useERP } from '../context/ERPContext';
 import { generateId } from '../utils/generateId';
 import { useAuth } from '../context/AuthContext';
@@ -40,7 +41,7 @@ export const Subcontractors: React.FC = () => {
 
   // --- STATE FOR CERTIFICATION ---
   const [selectedContractId, setSelectedContractId] = useState<string>('');
-  const [certPeriod, setCertPeriod] = useState(new Date().toISOString().slice(0, 7));
+  const [certPeriod, setCertPeriod] = useState(todayInBuenosAires().slice(0, 7));
   const [currentCertValues, setCurrentCertValues] = useState<Record<string, number>>({});
 
   // --- HELPERS ---

@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { todayInBuenosAires } from '../../../services/evmCurve';
 import { Printer } from 'lucide-react';
 import { useERP } from '../../../context/ERPContext';
 import { supabase } from '../../../services/supabaseClient';
@@ -32,7 +33,7 @@ function fmt(n: number): string {
 
 export function BudgetBreakdownReport({ organizationId }: Props) {
   const { projects } = useERP();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInBuenosAires();
 
   const [projectId, setProjectId]   = useState('');
   const [costDate, setCostDate]     = useState(today);

@@ -501,7 +501,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
           'Entrá a **Planificación → Tareas**. Si la obra todavía no tiene plan, se arma solo: una tarea por ítem, con las mismas fechas de la tabla. Tocá **Guardar plan**.',
           'Tocá una tarea y **Desdoblar**: la plantilla de hormigón armado la parte en encofrado, armadura, hormigonado, curado (7 días corridos) y desencofrado; también hay instalación en dos etapas, mampostería por etapas (replanteo, elevación hasta el nivel de andamio y sobre andamio), revoque grueso y fino con 7 días de oreado, y por sectores. El costo del ítem se reparte entre las partes, sin duplicarse.',
           'Con **Juntar** unís varias tareas que hace la misma cuadrilla. Con **+ Espera** y **+ Hito** agregás tiempos sin trabajo y momentos clave entre dos tareas.',
-          'Los ítems que tienen costo pero no tiempo propio (gastos generales, seguros, honorarios) se sacan con **Sacar del plan**. Los ítems nuevos del presupuesto aparecen en **Pendientes**.',
+          'Los ítems que tienen costo pero no tiempo propio (gastos generales, seguros, honorarios) se sacan con **Sacar del plan**. Si los dejás en el plan sin vínculos, al guardar se estiran a todo el plazo de obra. Los ítems nuevos del presupuesto aparecen en **Pendientes**.',
           'En **Gantt** ves el plan con la ruta crítica en rojo: las tareas que, si se atrasan, atrasan el fin de obra.',
         ],
       },
@@ -532,7 +532,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { type: 'p', text: 'Si cargaste porcentajes en la tabla de Planificación antes de que existiera el registro con fecha, aparece un aviso: mientras tanto se cuentan como medidos hoy. Tocá **Registrar con fecha** para que la curva muestre cuándo se hicieron.' },
       { type: 'p', text: 'El **Gantt de seguimiento** muestra las barras del plan fijado debajo de las actuales, para ver qué se corrió.' },
       { type: 'p', text: 'Durante la beta los certificados son **provisionales**: un documento interno, sin validación contractual.' },
-      { type: 'p', text: 'Un certificado emitido no se modifica. Si después corregís una medición, la diferencia entra en el certificado siguiente (puede ser un importe negativo), y ese certificado lista abajo de los totales qué mediciones se corrigieron, con el porcentaje anterior, el nuevo y el motivo. Un administrador puede aprobarlo o anular el último.' },
+      { type: 'p', text: 'Un certificado emitido no se modifica. Si después corregís una medición, la diferencia entra en el certificado siguiente (puede ser un importe negativo), y ese certificado lista abajo de los totales qué mediciones se corrigieron, con el porcentaje anterior, el nuevo y el motivo. Un administrador puede aprobarlo o anular el último vigente: para anular uno anterior hay que anular primero los posteriores. El anulado queda en la lista con su motivo.' },
       { type: 'p', text: 'Las tareas sin precio en el presupuesto aparecen con la etiqueta **Sin precio**: se puede registrar su avance, pero no suma al avance de la obra ni entra en los certificados hasta que les cargues el precio.' },
       { type: 'p', text: 'Las tareas que agregás con la obra aprobada son **adicionales**: al agregarlas aparece un aviso, en el presupuesto llevan la etiqueta **Adicional** y se certifican aparte, a su precio actual. No cambian el contrato: el Plan Base deja de actualizarse solo. Si querés sumarlas al contrato, fijá una línea base nueva con **Fijar**.' },
       { type: 'tip', text: 'Los términos técnicos (valor ganado, SPI) están en **Detalle técnico**, debajo de la curva. El costo real, el CPI y el estimado a conclusión aparecen cuando se carguen los gastos reales de la obra.' },
@@ -810,6 +810,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-18-detalles-obra-3',
+    date: '2026-12-18',
+    tag: 'corrección',
+    title: 'El fin de obra sale del plan de tareas, y otros detalles',
+    body: 'Con el plan de tareas guardado, el fin de obra de Inicio y de Planificación y la comparación contra la línea base salen de ese plan. Antes de tener plan, Inicio muestra el plazo como estimado. El plan automático pone el relevamiento, el aviso de obra y el andamio o la silleta antes de las demoliciones, y los gastos generales que quedan en el plan se estiran a todo el plazo al guardar. El presupuesto rápido usa la tarea de la plantilla aunque tu catálogo tenga otra con el mismo nombre y otra unidad. Al agregar desde un rubro una tarea de otro, avisa en qué rubro queda. La fecha de hoy es la de Argentina aunque ya sea otro día en UTC. En certificados se ve el motivo de la anulación y por qué no se puede anular uno anterior; la tabla del certificado entra en la hoja, y la tecla Escape cierra la carga de avance.',
+    articleId: 'plan-de-trabajos',
+  },
   {
     id: '2026-12-18-avance-por-item-con-plan-de-tareas',
     date: '2026-12-18',

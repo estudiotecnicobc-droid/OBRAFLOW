@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useRef } from 'react';
+import { todayInBuenosAires } from '../services/evmCurve';
 import { printDocument } from '../utils/printDocument';
 import { generateId } from '../utils/generateId';
 import { useERP } from '../context/ERPContext';
@@ -149,7 +150,7 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
   // previewCert: certificado a mostrar en el modal (null = modal cerrado).
   // Siempre muestra un snapshot guardado; no hay "preview en vivo sin guardar".
   const [previewCert, setPreviewCert] = useState<CertView | null>(null);
-  const [certPeriod, setCertPeriod] = useState(new Date().toISOString().slice(0, 7)); // YYYY-MM
+  const [certPeriod, setCertPeriod] = useState(todayInBuenosAires().slice(0, 7)); // YYYY-MM
   const [certScale, setCertScale] = useState(1);
   const [companyLogo, setCompanyLogo] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -831,7 +832,10 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
                     <tr key={cert.id} className={`hover:bg-slate-50 ${cert.status === 'voided' ? 'opacity-50' : ''}`}>
                       <td className="py-2 pr-4 font-bold text-slate-800">N° {cert.number}</td>
                       <td className="py-2 pr-4 font-mono text-slate-600">{civil(cert.periodStart)} – {civil(cert.periodEnd)}</td>
-                      <td className="py-2 pr-4 text-slate-600" title={cert.voidReason || undefined}>{CERT_STATUS[cert.status]}</td>
+                      <td className="py-2 pr-4 text-slate-600" title={cert.voidReason || undefined}>
+                        {CERT_STATUS[cert.status]}
+                        {cert.status === 'voided' && cert.voidReason && <div className="text-[11px] text-slate-500">Motivo: {cert.voidReason}</div>}
+                      </td>
                       <td className="py-2 pr-4 text-right font-mono font-bold text-slate-800">${cert.cumulativeAmount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       <td className={`py-2 pr-4 text-right font-mono ${cert.periodAmount >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                         {cert.periodAmount >= 0 ? '+' : '−'}${Math.abs(cert.periodAmount).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -845,6 +849,11 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
                         )}
                         {isAdmin && isLastValid && (
                           <button onClick={() => handleVoid(cert)} className="text-xs font-bold text-red-600 hover:underline">Anular</button>
+                        )}
+                        {isAdmin && cert.status !== 'voided' && !isLastValid && (
+                          <span className="text-xs text-slate-400 cursor-help" title="Solo se puede anular el último certificado vigente. Para anular este, primero anulá los posteriores.">
+                            Anular: primero los posteriores
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -1033,39 +1042,39 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
 
                         {/* Certificate Table */}
                         <div className="flex-1">
-                            <table className="w-full text-xs text-left border-collapse">
+                            <table className="w-full text-[10px] leading-tight text-left border-collapse">
                                 <thead className="bg-slate-100 text-slate-600 uppercase">
                                     <tr>
-                                        <th className="p-2 border border-slate-300">Ítem</th>
-                                        <th className="p-2 border border-slate-300">Unidad</th>
-                                        <th className="p-2 border border-slate-300 text-right">Cant. Total</th>
-                                        <th className="p-2 border border-slate-300 text-right">Precio Unit.</th>
-                                        <th className="p-2 border border-slate-300 text-right">Monto Total</th>
-                                        <th className="p-2 border border-slate-300 text-center">% Ant.</th>
-                                        <th className="p-2 border border-slate-300 text-center">% Acum.</th>
-                                        <th className="p-2 border border-slate-300 text-right">Este período</th>
-                                        <th className="p-2 border border-slate-300 text-right bg-slate-200 font-bold">Acumulado</th>
+                                        <th className="px-1.5 py-1.5 border border-slate-300">Ítem</th>
+                                        <th className="px-1.5 py-1.5 border border-slate-300">Unidad</th>
+                                        <th className="px-1.5 py-1.5 border border-slate-300 text-right">Cant. Total</th>
+                                        <th className="px-1.5 py-1.5 border border-slate-300 text-right">Precio Unit.</th>
+                                        <th className="px-1.5 py-1.5 border border-slate-300 text-right">Monto Total</th>
+                                        <th className="px-1.5 py-1.5 border border-slate-300 text-center">% Ant.</th>
+                                        <th className="px-1.5 py-1.5 border border-slate-300 text-center">% Acum.</th>
+                                        <th className="px-1.5 py-1.5 border border-slate-300 text-right">Este período</th>
+                                        <th className="px-1.5 py-1.5 border border-slate-300 text-right bg-slate-200 font-bold">Acumulado</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {previewCert.lines.map((row, i) => (
                                         <tr key={i} className="even:bg-slate-50">
-                                            <td className="p-2 border border-slate-300 font-medium">{row.description}{row.isAdditional && <>{' '}<span className="ml-1 text-[9px] font-bold uppercase text-amber-700">(adicional)</span></>}</td>
-                                            <td className="p-2 border border-slate-300 text-center">{row.unit}</td>
-                                            <td className="p-2 border border-slate-300 text-right">{row.quantity.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
-                                            <td className="p-2 border border-slate-300 text-right">${row.unitPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                                            <td className="p-2 border border-slate-300 text-right">${row.totalAmount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                                            <td className="p-2 border border-slate-300 text-center">{row.previousPercent == null ? '—' : `${row.previousPercent.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`}</td>
-                                            <td className="p-2 border border-slate-300 text-center">{row.cumulativePercent.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%</td>
-                                            <td className="p-2 border border-slate-300 text-right">{row.periodAmount < 0 ? '−' : ''}${Math.abs(row.periodAmount).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                                            <td className="p-2 border border-slate-300 text-right font-bold">${row.cumulativeAmount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                            <td className="px-1.5 py-1.5 border border-slate-300 font-medium">{row.description}{row.isAdditional && <>{' '}<span className="ml-1 text-[9px] font-bold uppercase text-amber-700">(adicional)</span></>}</td>
+                                            <td className="px-1.5 py-1.5 border border-slate-300 text-center">{row.unit}</td>
+                                            <td className="px-1.5 py-1.5 border border-slate-300 text-right">{row.quantity.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
+                                            <td className="px-1.5 py-1.5 border border-slate-300 text-right">${row.unitPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                            <td className="px-1.5 py-1.5 border border-slate-300 text-right">${row.totalAmount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                            <td className="px-1.5 py-1.5 border border-slate-300 text-center">{row.previousPercent == null ? '—' : `${row.previousPercent.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`}</td>
+                                            <td className="px-1.5 py-1.5 border border-slate-300 text-center">{row.cumulativePercent.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%</td>
+                                            <td className="px-1.5 py-1.5 border border-slate-300 text-right">{row.periodAmount < 0 ? '−' : ''}${Math.abs(row.periodAmount).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                            <td className="px-1.5 py-1.5 border border-slate-300 text-right font-bold">${row.cumulativeAmount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                         </tr>
                                     ))}
                                 </tbody>
                                 <tfoot>
                                     <tr className="bg-slate-900 text-white font-bold">
                                         <td colSpan={8} className="p-3 text-right uppercase tracking-wide">Total Certificado Acumulado</td>
-                                        <td className="p-3 text-right text-lg">${previewCert.cumulativeAmount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                        <td className="p-2 text-right text-sm whitespace-nowrap">${previewCert.cumulativeAmount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                     </tr>
                                     <tr className="bg-emerald-50 font-bold text-emerald-800">
                                         <td colSpan={8} className="p-2 text-right uppercase text-[10px]">Certificado anterior</td>

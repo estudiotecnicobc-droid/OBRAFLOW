@@ -2056,6 +2056,18 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                               <AlertCircle size={13} /> Esta tarea ya está en el presupuesto. Editá la cantidad desde el ítem existente.
                                           </p>
                                       )}
+                                      {(() => {
+                                          if (configPanel.mode !== 'add' || !configPanel.selectedTaskId || selectedGlobal) return null;
+                                          const sel = tasks.find(t => t.id === configPanel.selectedTaskId);
+                                          if (!sel) return null;
+                                          const rubroSel = officialRubro(sel.category, sel.name);
+                                          if (!rubroSel || rubroSel === panelRubro) return null;
+                                          return (
+                                              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-center gap-2">
+                                                  <AlertCircle size={13} /> Se agrega en {rubroSel}, que es el rubro de esta tarea en tu catálogo.
+                                              </p>
+                                          );
+                                      })()}
                                       {importingMaster && (
                                           <p className="text-xs text-blue-600 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
                                               Importando del catálogo maestro...
