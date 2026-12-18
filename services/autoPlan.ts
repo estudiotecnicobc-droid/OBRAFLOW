@@ -29,6 +29,15 @@ export const PREVIOS_NODE = '00';
 export const FINAL_NODE = 'fin';
 const PREVIOS = /protecci[oó]n|corte (?:y anulaci[oó]n )?(?:provisori[oa] )?de (?:gas|agua|luz|energ)|anulaci[oó]n provisoria|desconexi[oó]n|apuntalamiento|vallado|cerco perimetral|relevamiento|informe t[eé]cnico|aviso de obra|permiso|silleta|anclaje|l[ií]nea de vida|andamio/i;
 const FINAL = /limpieza final|retiro de protecciones|entrega de obra/i;
+/** Relleno interior: va después de las fundaciones, aunque sea del rubro 03. */
+export const RELLENO_NODE = '03r';
+const RELLENO = /relleno/i;
+/** Capa aisladora horizontal: antes de levantar los muros. */
+export const CAPA_NODE = '07h';
+const CAPA = /capa aisladora|aislaci[oó]n horizontal/i;
+/** Aislación bajo contrapiso: antes del contrapiso. */
+export const BAJO_CONTRAPISO_NODE = '07c';
+const BAJO_CONTRAPISO = /bajo (?:el )?(?:contrapiso|piso)/i;
 
 const INST = ['22', '23', '24', '25', '26', '27', '28', '29', '36', '37'];
 const INST_A = INST.map(r => r + 'a');
@@ -40,7 +49,10 @@ const PREDECESSORS: Record<string, Pred[]> = {
   '03': ['02'],
   '04': ['03'],
   '05': ['04'],
-  '06': ['05'],
+  [RELLENO_NODE]: ['04'],
+  [CAPA_NODE]: ['04'],
+  [BAJO_CONTRAPISO_NODE]: [RELLENO_NODE],
+  '06': ['05', CAPA_NODE],
   '07': [['06', LinkType.SS, 1]],
   '16': ['05', '06'],
   '19': ['06'],
@@ -48,7 +60,7 @@ const PREDECESSORS: Record<string, Pred[]> = {
   '08': ['06', '07', ...INST_A],
   '15': ['06', '26a'],
   '13': ['16', '22a', '23a', '26a', '28a', '29a'],
-  '09': ['08'],
+  '09': ['08', BAJO_CONTRAPISO_NODE],
   '10': ['09'],
   '17': ['08'],
   '18': ['08'],
@@ -75,7 +87,7 @@ const PREDECESSORS: Record<string, Pred[]> = {
 
 /** Cambios a la secuencia cuando los muros son portantes: muros → losa → revoques. */
 const LOAD_BEARING_PREDECESSORS: Record<string, Pred[]> = {
-  '06': ['04'],
+  '06': ['04', CAPA_NODE],
   '05': ['06'],
   '08': ['05', '06', '07', ...INST_A],
 };
@@ -91,7 +103,7 @@ export const isLoadBearing = (project: { constructionSystem?: string; structureT
 
 /** Orden en que se listan los rubros en la vista previa. */
 export const PLAN_ORDER = [
-  PREVIOS_NODE, '01', '02', '03', '04', '05', '06', '07', '16', '19', ...INST_A, '08', '15', '13', '09', '10', '17', '18', '20',
+  PREVIOS_NODE, '01', '02', '03', '04', RELLENO_NODE, CAPA_NODE, BAJO_CONTRAPISO_NODE, '05', '06', '07', '16', '19', ...INST_A, '08', '15', '13', '09', '10', '17', '18', '20',
   '21', '14', '11', '12', '32', '33', '34', ...INST.map(r => r + 'b'), '30', '31', '35', '38', '90', '91', '92', '93', '94', '95', FINAL_NODE,
 ];
 
@@ -110,6 +122,9 @@ export function planNode(item: AutoPlanItem): string {
   if (['01', '02'].includes(num) && PREVIOS.test(item.name)) return PREVIOS_NODE;
   if (OVERHEAD.test(item.name) || ['90', '95'].includes(num)) return OVERHEAD_NODE;
   if (!/^\d\d$/.test(num)) return 'otros';
+  if (num === '03' && RELLENO.test(item.name)) return RELLENO_NODE;
+  if (num === '07' && CAPA.test(item.name)) return CAPA_NODE;
+  if (num === '07' && BAJO_CONTRAPISO.test(item.name)) return BAJO_CONTRAPISO_NODE;
   if (INST.includes(num)) return num + (STAGE_B.test(item.name) && !STAGE_A.test(item.name) ? 'b' : 'a');
   return num;
 }

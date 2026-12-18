@@ -117,6 +117,8 @@ interface BudgetBusinessPanelProps {
   onToggle: () => void;
   /** Llamado al guardar. Recibe la config actual del store para persistir en DB. */
   onSave: (config: BusinessConfig) => Promise<void>;
+  /** Precio de venta que muestran la lista y los impresos (suma de los ítems al centavo). */
+  saleTotal?: number;
 }
 
 export const BudgetBusinessPanel: React.FC<BudgetBusinessPanelProps> = ({
@@ -127,6 +129,7 @@ export const BudgetBusinessPanel: React.FC<BudgetBusinessPanelProps> = ({
   isOpen,
   onToggle,
   onSave,
+  saleTotal,
 }) => {
   const [saveState, setSaveState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -230,7 +233,7 @@ export const BudgetBusinessPanel: React.FC<BudgetBusinessPanelProps> = ({
             K = {fmtK(summary.kFactor)}
           </span>
           <span className="text-[11px] text-slate-400 font-mono">
-            Venta: {fmtMoney(summary.finalSalePrice)}
+            Venta: {fmtMoney(saleTotal ?? summary.finalSalePrice)}
           </span>
         </div>
         {isOpen
@@ -361,7 +364,7 @@ export const BudgetBusinessPanel: React.FC<BudgetBusinessPanelProps> = ({
                       Precio de Venta
                     </span>
                     <span className="font-mono text-xl font-black text-emerald-700 tabular-nums">
-                      {fmtMoney(summary.finalSalePrice)}
+                      {fmtMoney(saleTotal ?? summary.finalSalePrice)}
                     </span>
                   </div>
                 </div>
