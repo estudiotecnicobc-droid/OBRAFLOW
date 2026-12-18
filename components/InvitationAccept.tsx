@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Building2, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { Building2, CheckCircle, XCircle, Loader2, LogOut } from 'lucide-react';
 import { invitationsService, Invitation } from '../services/invitationsService';
 import { useAuth } from '../context/AuthContext';
 
@@ -17,7 +17,7 @@ interface Props {
 }
 
 export const InvitationAccept: React.FC<Props> = ({ token, onComplete, onSkip }) => {
-  const { reloadUserData, setActiveOrganization } = useAuth();
+  const { user, logout, reloadUserData, setActiveOrganization } = useAuth();
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [loadingInvite, setLoadingInvite] = useState(true);
   const [accepting, setAccepting] = useState(false);
@@ -83,6 +83,10 @@ export const InvitationAccept: React.FC<Props> = ({ token, onComplete, onSkip })
   }
 
   const orgName = invitation.organizationName || 'la organización';
+  const invitedEmail = invitation.invitedEmail?.trim().toLowerCase() ?? '';
+  const currentEmail = user?.email?.trim().toLowerCase() ?? '';
+  // La base es la que decide (accept_invitation); esto solo avisa antes de intentar.
+  const wrongAccount = !!invitedEmail && !!currentEmail && invitedEmail !== currentEmail;
   const roleLabel = ROLE_LABELS[invitation.role] ?? invitation.role;
 
   return (
@@ -104,6 +108,22 @@ export const InvitationAccept: React.FC<Props> = ({ token, onComplete, onSkip })
           )}
         </div>
 
+        {wrongAccount && (
+          <div className="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-4 py-3">
+            <p>
+              Estás conectado como <span className="font-semibold">{currentEmail}</span> y la invitación es para{' '}
+              <span className="font-semibold">{invitedEmail}</span>. Para aceptarla, cerrá sesión y entrá con esa cuenta.
+            </p>
+            <button
+              onClick={() => { void logout(); }}
+              className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-amber-900 hover:underline"
+            >
+              <LogOut className="w-4 h-4" />
+              Cerrar sesión y entrar con {invitedEmail}
+            </button>
+          </div>
+        )}
+
         {error && (
           <div className="mb-4 text-sm text-red-700 bg-red-50 border border-red-100 rounded-lg px-4 py-3">
             {error}
@@ -120,7 +140,7 @@ export const InvitationAccept: React.FC<Props> = ({ token, onComplete, onSkip })
           </button>
           <button
             onClick={handleAccept}
-            disabled={accepting}
+            disabled={accepting || wrongAccount}
             className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {accepting ? (

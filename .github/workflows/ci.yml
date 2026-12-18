@@ -57,6 +57,8 @@ jobs:
         run: supabase/tests/planificacion/run.sh
       - name: Funciones privilegiadas contra otra empresa (C-002)
         run: supabase/tests/funciones/run.sh
+      - name: Invitaciones (solo la cuenta del email invitado)
+        run: supabase/tests/invitaciones/run.sh
 
   precios:
     name: Migraciones motor de precios
