@@ -1,10 +1,14 @@
 // Salud del presupuesto: detecta datos faltantes y números que no cierran.
 // Función pura (sin React ni Supabase) para poder testearla.
 
+import { sameWork } from '../src/features/quickBudget/taskFamilies';
+
 export interface HealthRow {
   itemId: string;
   /** Tarea del catálogo (para detectar repetidas). */
   taskId?: string;
+  /** Código de la tarea (para detectar tareas equivalentes con otro nombre). */
+  code?: string;
   /** Rubro donde se muestra el ítem (para comparar precios entre ítems equivalentes). */
   rubro?: string;
   name: string;
@@ -37,6 +41,7 @@ export type HealthIssueId =
   | 'superficie_planta'
   | 'pu_atipico'
   | 'repetida'
+  | 'equivalente'
   | 'sin_mano_obra';
 
 export interface HealthIssue {
@@ -216,6 +221,15 @@ export function analyzeBudgetHealth(
     hint: 'Si es intencional (por ejemplo, por sector), conviene diferenciar el nombre. El calculador no actualiza tareas repetidas.',
   });
 
+  // Dos tareas distintas que hacen el mismo trabajo (otro código u otro nombre): se cobra dos veces.
+  const equivalent = findEquivalentItems(rows);
+  push({
+    id: 'equivalente', level: 'warning',
+    itemIds: ids(r => equivalent.has(r.itemId)),
+    title: n => `${plural(n, 'ítem hace', 'ítems hacen')} el mismo trabajo que otro del presupuesto${equivalentNames(rows, equivalent)}`,
+    hint: 'Por ejemplo, dos limpiezas finales o la pintura de dos plantillas. Dejá uno solo, o ignoralo si son sectores distintos.',
+  });
+
   push({
     id: 'sin_mano_obra', level: 'warning',
     // Con un solo recurso suele ser una provisión, un trámite o un subcontrato (volquete, planos, mesada):
@@ -261,4 +275,30 @@ export function analyzeBudgetHealth(
   }
 
   return issues;
+}
+
+/**
+ * Ítems con otra tarea que hace el mismo trabajo: mismo nombre sin lo que va entre paréntesis o la
+ * misma familia de tareas (por código). Los ítems de una misma tarea ya los marca «repetida».
+ */
+export function findEquivalentItems(rows: HealthRow[]): Set<string> {
+  const out = new Set<string>();
+  for (let i = 0; i < rows.length; i++) {
+    for (let j = i + 1; j < rows.length; j++) {
+      const a = rows[i], b = rows[j];
+      // Sin tarea no se sabe qué trabajo es; con la misma tarea ya avisa «repetida».
+      if (!a.taskId || !b.taskId || a.taskId === b.taskId) continue;
+      if (!(a.quantity > 0) || !(b.quantity > 0)) continue;
+      if (sameWork({ name: a.name, code: a.code }, { name: b.name, code: b.code })) {
+        out.add(a.itemId);
+        out.add(b.itemId);
+      }
+    }
+  }
+  return out;
+}
+
+function equivalentNames(rows: HealthRow[], ids: Set<string>): string {
+  const names = [...new Set(rows.filter(r => ids.has(r.itemId)).map(r => r.name))];
+  return names.length && names.length <= 6 ? `: ${names.join(', ')}` : '';
 }
