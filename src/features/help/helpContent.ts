@@ -825,6 +825,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-detalles-qa-plan',
+    date: '2026-12-18',
+    tag: 'corrección',
+    title: 'Detalles de planificación y avance',
+    body: 'Sin plan de trabajos, la Curva S de Inicio ya no muestra una línea planeada falsa. El selector de líneas base muestra la última versión de cada una. En el historial de avance, una medición que otra del mismo día reemplazó queda tachada. El aviso de avance sin fecha no cuenta ítems sin costo. Con cambios sin guardar en Tareas, el fin del encabezado es el de ese plan. Y una obra sin línea base ofrece fijarla desde Avance y control.',
+    articleId: 'avance-y-certificados',
+  },
+  {
     id: '2026-12-18-detalles-obra-6',
     date: '2026-12-18',
     tag: 'corrección',

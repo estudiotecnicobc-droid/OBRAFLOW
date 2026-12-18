@@ -140,6 +140,23 @@ export function agruparPorRubro(filas: FilaAvance[]): [string, FilaAvance[]][] {
 }
 
 /**
+ * Mediciones que ya no cuentan: las corregidas explícitamente y las que tienen otra posterior
+ * con la misma fecha de medición (la última registrada manda, igual que en la base). Pasa con el
+ * avance que se deriva al ítem al corregir la medición de una tarea.
+ */
+export function medicionesReemplazadas(entries: MedicionBase[]): Map<string, 'corregida' | 'reemplazada'> {
+  const out = new Map<string, 'corregida' | 'reemplazada'>();
+  entries.forEach(e => { if (e.supersedesEntryId) out.set(e.supersedesEntryId, 'corregida'); });
+  const vigentes = entries.filter(e => !out.has(e.id));
+  for (const e of vigentes) {
+    if (vigentes.some(o => o.id !== e.id && o.measuredOn === e.measuredOn && o.recordedAt > e.recordedAt)) {
+      out.set(e.id, 'reemplazada');
+    }
+  }
+  return out;
+}
+
+/**
  * Ítems cuyo avance no tiene respaldo en el historial con fecha: se cargó en la tabla
  * (antes de que existiera el registro con fecha) y no aparece en la curva.
  */
@@ -148,6 +165,8 @@ export function avanceSinFecha(items: ItemParaAvance[], entries: (MedicionBase &
   return items.filter(i => {
     const p = i.progress || 0;
     if (p <= 0) return false;
+    // Un ítem sin costo no mueve la curva ni se certifica: avisar de él confunde.
+    if (i.totalCost !== undefined && !(i.totalCost > 0)) return false;
     const u = ultima.get(i.id);
     return !u || Math.abs(u.cumulativePercent - p) > 0.005;
   });
