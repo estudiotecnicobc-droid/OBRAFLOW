@@ -618,6 +618,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'p', text: 'Para que los análisis tomen la escala UOCRA, tocá **Usar estos valores en mis oficios**: elegís a qué categoría corresponde cada oficio, ves el valor de antes y el nuevo, y confirmás. Si no tenés oficios, crea los cuatro de la UOCRA.' },
+      { type: 'p', text: 'Las empresas nuevas empiezan con las cuatro categorías de la UOCRA, el ayudante de hormigón y los gremios más usados (con tarifa de gremio, sin cargas). Tienen los mismos nombres que usa el Catálogo ObraFlow, así los análisis que copies los encuentran.' },
       { type: 'p', text: 'Quiénes trabajan en cada obra se carga aparte, en **Personal de la obra**.' },
       { type: 'warn', text: 'Si un análisis muestra «Oficio no encontrado», ese oficio no está en tu lista: agregalo en **Oficios y cuadrillas** con su costo para que la tarea no quede subvaluada.' },
     ],
@@ -824,7 +825,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-12-18',
     tag: 'nuevo',
     title: 'Mano de obra: valores UOCRA, con o sin cargas sociales, en un solo lugar',
-    body: 'En Empresa, «Personal y cuadrillas» pasa a llamarse Mano de obra. Su primera pestaña, Valores UOCRA y cargas, muestra el costo por hora de cada categoría según la escala del mes y la zona, con cargas sociales, sin cargas o eligiendo cuáles, y con Usar estos valores en mis oficios los pasás a tus oficios para que los tomen los análisis de precio. La segunda pestaña son tus oficios y cuadrillas, como antes. Personal de la obra queda solo con quiénes trabajan en esa obra, y Ajustes de la obra deja de repetirlo. En Análisis de costos se ve de dónde sale la mano de obra.',
+    body: 'En Empresa, «Personal y cuadrillas» pasa a llamarse Mano de obra. Su primera pestaña, Valores UOCRA y cargas, muestra el costo por hora de cada categoría según la escala del mes y la zona, con cargas sociales, sin cargas o eligiendo cuáles, y con Usar estos valores en mis oficios los pasás a tus oficios para que los tomen los análisis de precio. La segunda pestaña son tus oficios y cuadrillas, como antes. Personal de la obra queda solo con quiénes trabajan en esa obra, y Ajustes de la obra deja de repetirlo. En Análisis de costos se ve de dónde sale la mano de obra. Las empresas nuevas empiezan con las cuatro categorías de la UOCRA, el ayudante de hormigón y los gremios más usados (pintor, gasista y electricista matriculados, durlero, plomero sanitarista y otros), con los mismos nombres que usa el Catálogo ObraFlow. Importar desde Excel, la plantilla JSON y la auditoría quedan en el menú Más.',
     articleId: 'personal-cuadrillas',
   },
   {

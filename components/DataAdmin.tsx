@@ -5,7 +5,8 @@ import { calculateUnitPrice } from '../services/calculationService';
 import {
   Upload, FileText, CheckCircle, AlertTriangle, RefreshCcw,
   Database, Wrench, Package, ListChecks, Plus, Trash2, Edit2, Save, X, Users, Clock, BarChart3, Tags, ClipboardCopy, ArrowRight, Calculator, FileSpreadsheet, Settings, Hammer, AlertCircle, HardHat, Info, Printer, PieChart as PieChartIcon, Activity,
-  ZoomOut, ZoomIn, DollarSign, Percent, LayoutGrid, Truck, CheckSquare, Square, Check, Bot, Sparkles, TrendingUp, Search, Download, ShieldCheck, ChevronDown, ChevronRight, ArrowUp, ArrowDown, BookOpen, Globe, Ruler
+  ZoomOut, ZoomIn, DollarSign, Percent, LayoutGrid, Truck, CheckSquare, Square, Check, Bot, Sparkles, TrendingUp, Search, Download, ShieldCheck, ChevronDown, ChevronRight, ArrowUp, ArrowDown, BookOpen, Globe, Ruler,
+  MoreHorizontal,
 } from 'lucide-react';
 import { INITIAL_MATERIALS, INITIAL_TOOLS, INITIAL_LABOR_CATEGORIES } from '../constants';
 import { generateId } from '../utils/generateId';
@@ -79,6 +80,7 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
     yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskCrewYieldsIndex, crewsMap, taskLaborYieldsIndex
   } = useERP();
   
+  const [showMoreActions, setShowMoreActions] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState<'materials' | 'tasks' | 'tools' | 'labor' | 'rubros' | 'apu' | 'crews' | 'system' | 'master' | 'master-tasks' | 'templates' | 'calculator' | 'chandias' | 'computo' | 'reports' | 'resources'>(initialSubTab ?? 'materials');
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -528,13 +530,6 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
       setIsNewTask(false);
   };
 
-  // --- Global Save Action (Simulation) ---
-  const handleGlobalSave = () => {
-      // Since usePersistentState saves automatically on change, this button acts as a confirmation/trigger
-      // In a real API scenario, this would trigger a batch POST/PUT
-      setMessage({ type: 'success', text: 'Todos los cambios en la Base de Datos Maestra han sido guardados.' });
-  };
-
   // --- Crew Editor Helpers ---
   const handleAddMemberToCrew = () => {
       if(!editingCrew || !crewMemberToAdd || crewMemberCount < 1) return;
@@ -783,66 +778,52 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
           <p className="text-sm text-slate-500">{scope === 'labor' ? 'Cada oficio con su jornal y su % de cargas, y las cuadrillas que arman los análisis de precios.' : scope === 'catalog' ? 'Análisis de precios, insumos, equipos, materiales y plantillas que alimentan sus presupuestos.' : scope === 'system' ? 'Respaldos, importación y datos del sistema.' : 'Gestione los insumos, tareas, equipos y cuadrillas que alimentan sus presupuestos.'}</p>
         </div>
         <div className="flex gap-2 items-center">
-          {/* Global Save Button */}
-          <button 
-            onClick={handleGlobalSave}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-900 hover:bg-black text-white rounded-lg text-sm font-bold transition-all shadow-md mr-2"
-            title="Confirmar y guardar todos los cambios en la base de datos"
-          >
-            <Save size={16} /> Guardar Cambios
-          </button>
-
-          {/* New Bulk Delete Action */}
           {selectedIds.size > 0 && (
               <button 
                 onClick={handleBulkDelete}
-                className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-bold transition-colors shadow-sm animate-in fade-in mr-2"
+                className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-bold transition-colors shadow-sm animate-in fade-in"
               >
                 <Trash2 size={16} /> Eliminar ({selectedIds.size})
               </button>
           )}
 
-          {/* AI Button */}
           {activeSubTab === 'materials' && (
               <button 
                 onClick={() => setShowAIModal(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white rounded-lg text-sm font-bold transition-all shadow-md mr-2"
+                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white rounded-lg text-sm font-bold transition-all shadow-md"
                 title="Actualizar precios con Inteligencia Artificial"
               >
                 <Sparkles size={16} /> IA Precios
               </button>
           )}
 
-          {/* New Report Button */}
-          <button 
-            onClick={() => setShowReport(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-medium transition-colors shadow-sm"
-          >
-            <BarChart3 size={16} /> Auditoría BD
-          </button>
-
-          <button 
-            onClick={() => { setShowSmartImport(true); setRawText(''); }}
-            disabled={activeSubTab === 'crews' || activeSubTab === 'system'}
-            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm shadow-emerald-200 disabled:opacity-50"
-          >
-            <FileSpreadsheet size={16} /> Importar Excel
-          </button>
-          <button 
-            onClick={triggerUpload}
-            disabled={activeSubTab === 'apu' || activeSubTab === 'rubros' || activeSubTab === 'crews' || activeSubTab === 'system'}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
-          >
-            <Upload size={16} /> JSON
-          </button>
-          <button 
-            onClick={handleDownloadTemplate}
-            disabled={activeSubTab === 'system'}
-            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-500 rounded-lg transition-colors disabled:opacity-50"
-            title="Descargar Plantilla JSON"
-          >
-            <FileText size={18} />
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowMoreActions(v => !v)}
+              aria-expanded={showMoreActions}
+              aria-haspopup="menu"
+              className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-sm font-medium"
+            >
+              <MoreHorizontal size={16} aria-hidden="true" /> Más
+            </button>
+            {showMoreActions && (
+              <div role="menu" className="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg" onMouseLeave={() => setShowMoreActions(false)}>
+                <button role="menuitem" type="button" onClick={() => { setShowMoreActions(false); setShowSmartImport(true); setRawText(''); }} disabled={activeSubTab === 'crews' || activeSubTab === 'system'} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                  <FileSpreadsheet size={16} aria-hidden="true" /> Importar desde Excel
+                </button>
+                <button role="menuitem" type="button" onClick={() => { setShowMoreActions(false); triggerUpload(); }} disabled={activeSubTab === 'apu' || activeSubTab === 'rubros' || activeSubTab === 'crews' || activeSubTab === 'system'} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                  <Upload size={16} aria-hidden="true" /> Importar JSON
+                </button>
+                <button role="menuitem" type="button" onClick={() => { setShowMoreActions(false); handleDownloadTemplate(); }} disabled={activeSubTab === 'system'} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                  <FileText size={16} aria-hidden="true" /> Descargar plantilla JSON
+                </button>
+                <button role="menuitem" type="button" onClick={() => { setShowMoreActions(false); setShowReport(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">
+                  <BarChart3 size={16} aria-hidden="true" /> Auditoría de la base
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
