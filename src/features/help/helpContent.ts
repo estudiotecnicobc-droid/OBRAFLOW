@@ -490,6 +490,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { type: 'p', text: 'El orden sigue la secuencia de obra: en una remodelación, primero las protecciones y los cortes de gas, agua y luz, después la demolición, y la limpieza final al final de todo.' },
       { type: 'p', text: 'Si la obra no tiene edificio (ni cubierta, contrapisos, carpetas, pisos, cielorrasos ni revestimientos), las obras exteriores son un frente aparte: una vereda arranca después de la demolición y los preliminares, sin esperar a un muro de la misma obra. Antes de generar el plan, Inicio estima el plazo con ese mismo orden.' },
       { type: 'p', text: 'La vista **Tareas** toma el orden que arma «Generar plan». Si ya guardaste un plan de tareas, al generar te pregunta si querés rearmarlo con el orden nuevo: se pierden las tareas desdobladas, las esperas y los hitos, y lo revisás antes de guardarlo. Si alguna tarea ya tiene avance cargado, el plan de tareas no se rearma y los vínculos se ajustan a mano en Tareas.' },
+      { type: 'tip', text: 'Para repartir el ancho entre la tabla y el Gantt, arrastrá el **divisor** del medio. Sus flechas llevan el divisor a un extremo: con ‹ ves más Gantt y con › ves la tabla entera. Doble clic lo vuelve al ancho inicial. Para recorrer el Gantt, arrastralo con el mouse.' },
       { type: 'tip', text: 'Para ver más Gantt, tocá el botón de **pantalla completa** (arriba a la derecha; se sale con Esc). Los colores, las capas, el cursor de fecha, el plan base y exportar están en **Opciones** (el ícono de controles), que se abre solo cuando lo necesitás.' },
       { type: 'tip', text: 'Hasta el primer certificado, el Plan Base se actualiza solo al generar o guardar el plan. Después, si cambiás mucho el plan, podés guardar una línea base nueva con **Opciones → Plan base → Fijar**. Las anteriores quedan guardadas y las podés elegir para comparar.' },
       { type: 'tip', text: 'Para cambiarle el nombre al plan base elegido (por ejemplo, «Contrato»), tocá el lápiz al lado de **Plan base**. Cambia solo el nombre: las fechas y los costos no se tocan.' },
@@ -824,6 +825,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-18-divisor-gantt',
+    date: '2026-12-18',
+    tag: 'mejora',
+    title: 'Tabla y Gantt del ancho que quieras',
+    body: 'En Planificación, el divisor entre la tabla y el Gantt ahora se ve y se agarra fácil, y la tabla puede ocupar casi toda la pantalla para ver todas sus columnas sin barra de desplazamiento. Las flechas del divisor lo llevan a un extremo y el doble clic lo vuelve al ancho inicial. El Gantt también se mueve arrastrándolo con el mouse.',
+    articleId: 'plan-de-trabajos',
+  },
   {
     id: '2026-12-18-detalles-qa-plan',
     date: '2026-12-18',
