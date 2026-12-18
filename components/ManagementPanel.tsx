@@ -12,6 +12,7 @@ import { nombreEmpresa } from '../utils/companyName';
 import { notifyPlanningHistoryChanged } from '../hooks/usePlanningHistory';
 import { useFixBaseline } from '../hooks/useFixBaseline';
 import { useObraCurve } from '../hooks/useObraCurve';
+import { lineasBaseParaElegir } from '../services/planBase';
 import { Certificate, planningHistoryService } from '../services/planningHistoryService';
 import { CertificateIssueDialog } from './planning/CertificateIssueDialog';
 import { AskDialog } from './AskDialog';
@@ -144,7 +145,7 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
   };
 
   const handleFixBaseline = async () => {
-    try { await fixBaseline(`Línea base ${history.baselines.length + 1}`); }
+    try { await fixBaseline(`Línea base ${lineasBaseParaElegir(history.baselines).length + 1}`); }
     catch (e) { alert(`No se pudo fijar la línea base: ${e instanceof Error ? e.message : e}`); }
   };
   
@@ -508,9 +509,16 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
       </div>
 
       {useDb && !history.activeBaseline && (vista === 'resumen' || vista === 'certificados') && (
-          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl p-4">
-              Esta obra no tiene el plan fijado (línea base). La curva se compara contra el cronograma actual.
-              {canEdit && ' Fijalo con el botón de arriba para poder certificar y seguir el plan original.'}
+          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl p-4 flex flex-wrap items-center gap-3">
+              <p className="flex-1 min-w-[16rem]">
+                  <b>Esta obra no tiene línea base.</b> Sin ella no se puede certificar y la curva se compara contra el cronograma actual, que cambia cada vez que tocás el plan.
+                  {projectCertificates.length > 0 && ' Los certificados de más abajo son de una versión anterior y quedaron guardados solo en este navegador.'}
+              </p>
+              {canEdit && (
+                  <button onClick={handleFixBaseline} className="px-3 py-1.5 text-sm font-bold rounded-lg bg-amber-600 text-white hover:bg-amber-700 whitespace-nowrap">
+                      Fijar línea base ahora
+                  </button>
+              )}
           </div>
       )}
       {useDb && (vista === 'resumen' || vista === 'cargar') && (

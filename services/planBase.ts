@@ -19,3 +19,19 @@ export function planBaseRefresh(
   if (additionals > 0) return null;
   return { name: baselines[0].name || PLAN_BASE_NAME };
 }
+
+/**
+ * Líneas base para elegir: la más nueva de cada nombre. El Plan Base se vuelve a fijar solo
+ * hasta el primer certificado y cada vez queda una fila nueva (las líneas base no se borran);
+ * las versiones anteriores del mismo nombre no se ofrecen. La elegida siempre aparece.
+ * `baselines` viene de la más nueva a la más vieja.
+ */
+export function lineasBaseParaElegir<T extends { id: string; name: string }>(baselines: T[], selectedId?: string | null): T[] {
+  const vistos = new Set<string>();
+  return baselines.filter(b => {
+    const clave = (b.name || PLAN_BASE_NAME).trim().toLocaleLowerCase('es');
+    const primera = !vistos.has(clave);
+    vistos.add(clave);
+    return primera || b.id === selectedId;
+  });
+}
