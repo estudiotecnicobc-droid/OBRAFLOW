@@ -543,6 +543,29 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
   },
   {
+    id: 'bitacora-de-obra',
+    section: 'obra',
+    title: 'Bitácora de obra: notas, demoras y fotos',
+    summary: 'Registrar lo que pasa en la obra, con fotos, y sacar el PDF del período.',
+    tab: 'obra_log',
+    keywords: ['bitácora', 'diario', 'parte', 'fotos', 'demora', 'lluvia', 'días perdidos', 'visita', 'inspección', 'recepción', 'incidente', 'pdf'],
+    blocks: [
+      { type: 'p', text: 'La **Bitácora** (en el menú de la obra) junta en una línea de tiempo lo que escribe la gente de la obra y lo que ObraFlow registra solo: avances cargados, certificados emitidos y líneas base fijadas.' },
+      {
+        type: 'ol',
+        items: [
+          'Tocá **Nueva entrada** (en el celular, el botón azul de abajo). Elegí el tipo: nota, demora, visita o inspección, recepción o incidente.',
+          'Escribí qué pasó. Si es una **demora**, elegí el motivo (lluvia, falta de material, de personal, trámite, pedido del comitente u otro) y los **días perdidos**.',
+          'Si querés, elegí la tarea del plan y agregá hasta **6 fotos**: desde el celular se abre la cámara. Se achican antes de subir.',
+          'Con **Corregir** cambiás una entrada: se guarda una nueva con el motivo y la anterior queda a la vista. Nada se borra.',
+          'Con **PDF del período** elegís el mes o las fechas y sale un documento con las entradas, los días perdidos por motivo y el anexo de fotos.',
+        ],
+      },
+      { type: 'tip', text: 'Una demora con días perdidos tiene el botón **Correr tareas en Planificación**, para mover el plan si hace falta.' },
+      { type: 'tip', text: 'La bitácora es un registro de trabajo de la obra. No reemplaza el libro de órdenes de servicio de un contrato.' },
+    ],
+  },
+  {
     id: 'avance-y-certificados',
     section: 'obra',
     title: 'Cargar el avance y ver cómo va la obra',
@@ -848,6 +871,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-19-bitacora-de-obra',
+    date: '2026-12-19',
+    tag: 'nuevo',
+    title: 'Bitácora de obra con fotos',
+    body: 'Cada obra tiene su Bitácora: notas, demoras con días perdidos y motivo, visitas, recepciones e incidentes, con hasta 6 fotos por entrada, cargadas desde la computadora o el celular. En la misma línea de tiempo aparecen solos los avances, los certificados y las líneas base. Las entradas se corrigen pero no se borran, y el PDF del período sirve para el comitente o para pedir ampliación de plazo.',
+    articleId: 'bitacora-de-obra',
+  },
   {
     id: '2026-12-18-reprogramar-plan',
     date: '2026-12-18',

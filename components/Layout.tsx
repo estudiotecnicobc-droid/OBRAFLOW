@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Calculator, CalendarDays, HardHat, Wrench, SlidersHorizontal, Truck, TrendingUp, Users, LogOut, FileText, ClipboardCheck, Save, CheckCircle2, X, ArrowLeftRight, Building, ChevronDown, ChevronRight, ShieldCheck, Lock, BookOpen, BarChart3, Settings2, PanelLeftClose, PanelLeftOpen, Menu, LifeBuoy, LucideIcon } from 'lucide-react';
+import { LayoutDashboard, Calculator, CalendarDays, HardHat, Wrench, SlidersHorizontal, Truck, TrendingUp, Users, LogOut, FileText, ClipboardCheck, Save, CheckCircle2, X, ArrowLeftRight, Building, ChevronDown, ChevronRight, ShieldCheck, Lock, BookOpen, BarChart3, Settings2, PanelLeftClose, PanelLeftOpen, Menu, LifeBuoy, LucideIcon, NotebookPen } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Role } from '../types';
 import { useERP } from '../context/ERPContext';
@@ -93,6 +93,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   const worksItems = ([
     { id: 'planning', label: 'Planificación', icon: CalendarDays, roles: ['admin', 'project_manager', 'worker'] },
     { id: 'management', label: 'Avance y control', icon: TrendingUp, roles: ['admin', 'project_manager', 'client'] },
+    { id: 'obra_log', label: 'Bitácora', icon: NotebookPen, roles: ['admin', 'project_manager', 'client'] },
   ] as NavItem[]).filter(i => can(i.roles));
   const projectItems = ([
     { id: 'project_labor', label: 'Personal de la obra', icon: HardHat, roles: ['admin'] },
