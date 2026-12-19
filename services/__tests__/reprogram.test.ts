@@ -87,7 +87,7 @@ describe('reprogramWithActuals', () => {
     expect(r.adjustedLinks).toEqual([]);
   });
   it('con la duración planeada, la en curso mantiene sus 10 días', () => {
-    const p = reprogramWithActuals(plan, [entry('B', '2026-11-25', 60)], '2026-11-27', START, CAL, 'planned');
+    const p = reprogramWithActuals(plan, [entry('B', '2026-11-25', 60)], '2026-11-27', START, CAL, { mode: 'planned' });
     // 60 % de 10 días → empezó 6 días hábiles antes del 25-nov.
     expect(schedulePlan(p.plan, START, CAL.workingDays, CAL.holidays).get('B')).toMatchObject({ start: '2026-11-18', end: '2026-12-01' });
     // A no tiene avance, pero B (que va después) ya empezó: A queda como estaba y se avisa.
@@ -98,11 +98,31 @@ describe('reprogramWithActuals', () => {
     const p = reprogramWithActuals(plan, [entry('A', '2026-11-03', 90)], '2026-11-27', START, CAL);
     expect(schedulePlan(p.plan, START, CAL.workingDays, CAL.holidays).get('A')?.end).toBe('2026-11-30');
   });
-  it('si en obra se solapó, ajusta el desfasaje del vínculo para que quede donde empezó', () => {
+  describe('si en obra se solapó más de lo planeado', () => {
     const solape: ProjectPlan = { ...plan, tasks: [...plan.tasks, task('F', 5)], dependencies: [...plan.dependencies, fs('A', 'F')] };
-    const p = reprogramWithActuals(solape, [entry('A', '2026-11-09', 100), entry('F', '2026-11-06', 20)], '2026-11-27', START, CAL);
-    expect(schedulePlan(p.plan, START, CAL.workingDays, CAL.holidays).get('F')?.start).toBe('2026-11-06');
-    expect(p.adjustedLinks).toEqual([expect.objectContaining({ predecessorId: 'A', successorId: 'F', lagBefore: 0, lagAfter: -4 })]);
+    const medidas = [entry('A', '2026-11-09', 100), entry('F', '2026-11-06', 20)];
+    it('sin confirmación no toca los vínculos y avisa el conflicto', () => {
+      const p = reprogramWithActuals(solape, medidas, '2026-11-27', START, CAL);
+      expect(p.adjustedLinks).toEqual([]);
+      expect(p.plan.dependencies).toEqual(solape.dependencies);
+      expect(p.conflicts).toEqual([expect.objectContaining({ taskId: 'F', actualStart: '2026-11-06', scheduledStart: '2026-11-10' })]);
+    });
+    it('con confirmación ajusta el desfasaje para que quede donde empezó', () => {
+      const p = reprogramWithActuals(solape, medidas, '2026-11-27', START, CAL, { adjustLinks: true });
+      expect(schedulePlan(p.plan, START, CAL.workingDays, CAL.holidays).get('F')?.start).toBe('2026-11-06');
+      expect(p.adjustedLinks).toEqual([expect.objectContaining({ predecessorId: 'A', successorId: 'F', lagBefore: 0, lagAfter: -4 })]);
+      expect(p.conflicts).toEqual([]);
+    });
+  });
+  it('el inicio estimado no se corre en la actualización siguiente', () => {
+    const first = reprogramWithActuals(plan, [entry('B', '2026-11-25', 30)], '2026-11-27', START, CAL);
+    const startB = schedulePlan(first.plan, START, CAL.workingDays, CAL.holidays).get('B')!.start;
+    const second = reprogramWithActuals(first.plan, [entry('B', '2026-11-25', 30), entry('B', '2026-12-02', 50)], '2026-12-04', START, CAL);
+    expect(schedulePlan(second.plan, START, CAL.workingDays, CAL.holidays).get('B')!.start).toBe(startB);
+  });
+  it('una medición con fecha futura no cuenta', () => {
+    const r = reprogramWithActuals(plan, [entry('A', '2026-12-20', 100)], '2026-11-27', START, CAL);
+    expect(r.counts.done).toBe(0);
   });
   it('no cambia la revisión ni toca la línea base', () => {
     expect(r.plan.revision).toBe(3);
@@ -119,6 +139,10 @@ describe('shiftTasks', () => {
     expect(r.changes.map(c => c.taskId)).toEqual(['B', 'C', 'D']);
     expect(r.changes[0]).toMatchObject({ reason: 'shifted', days: 3 });
   });
+  it('avisa si movería una tarea que ya empezó', () => {
+    const r = shiftTasks(plan, ['B'], { days: 3 }, START, CAL, new Set(['C']));
+    expect(r.movesStarted).toEqual(['C']);
+  });
   it('no empezar antes de una fecha', () => {
     const r = shiftTasks(plan, ['D'], { date: '2026-12-10' }, START, CAL);
     expect(schedulePlan(r.plan, START, CAL.workingDays, CAL.holidays).get('D')).toMatchObject({ start: '2026-12-10', end: '2026-12-16' });
@@ -129,7 +153,11 @@ describe('gastos generales', () => {
   it('no se corren ni se anclan: acompañan toda la obra', () => {
     const conGastos: ProjectPlan = { ...plan, tasks: [...plan.tasks, task('G', 20, { rubro: '01 TRABAJOS PRELIMINARES', name: 'Seguro de obra' })] };
     const r = reprogramWithActuals(conGastos, [entry('G', '2026-11-20', 40)], '2026-11-27', START, CAL);
-    expect(r.plan.tasks.find(t => t.id === 'G')).toEqual(conGastos.tasks.find(t => t.id === 'G'));
+    const g = r.plan.tasks.find(t => t.id === 'G')!;
+    expect(g.startNotBefore).toBeUndefined();
+    // Se estira a todo el plazo, igual que al guardar.
+    const s = schedulePlan(r.plan, START, CAL.workingDays, CAL.holidays);
+    expect(s.get('G')).toMatchObject({ start: START, end: r.endAfter });
   });
 });
 
@@ -139,5 +167,20 @@ describe('idempotencia', () => {
     const first = reprogramWithActuals(plan, entries, '2026-11-27', START, CAL);
     const second = reprogramWithActuals(first.plan, entries, '2026-11-27', START, CAL);
     expect(second.changes).toEqual([]);
+  });
+});
+
+describe('obra grande', () => {
+  it('800 tareas encadenadas, la mitad con avance, se resuelve en menos de 2 s', () => {
+    const tasks = Array.from({ length: 800 }, (_, i) => task(`T${i}`, 2 + (i % 4)));
+    const dependencies = tasks.slice(1).map((t, i) => fs(tasks[i].id, t.id, i % 7 === 0 ? -1 : 0));
+    const big: ProjectPlan = { revision: 1, tasks, allocations: [], dependencies, exclusions: [] };
+    const medidas = tasks.slice(0, 400).map((t, i) => entry(t.id, '2026-11-20', i < 399 ? 100 : 40));
+    const t0 = performance.now();
+    const r = reprogramWithActuals(big, medidas, '2026-11-27', START, CAL);
+    shiftTasks(r.plan, ['T500'], { days: 3 }, START, CAL, new Set(tasks.slice(0, 400).map(t => t.id)));
+    const ms = performance.now() - t0;
+    expect(r.changes.length).toBeGreaterThan(0);
+    expect(ms).toBeLessThan(2000);
   });
 });

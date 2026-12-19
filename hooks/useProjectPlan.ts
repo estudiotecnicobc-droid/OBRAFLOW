@@ -29,7 +29,8 @@ export interface UseProjectPlan {
   /** Aplica una edición; devuelve el mensaje de error si la operación no se pudo hacer. */
   apply: (op: (plan: ProjectPlan) => ProjectPlan) => string | null;
   /** Guarda el plan; `prepare` ajusta el plan justo antes (por ejemplo, estirar los gastos generales). */
-  save: (prepare?: (plan: ProjectPlan) => ProjectPlan) => Promise<boolean>;
+  /** `keepBaseline`: el cambio es una reprogramación; el Plan Base no se vuelve a fijar (lo usa Planificación). */
+  save: (prepare?: (plan: ProjectPlan) => ProjectPlan, options?: { keepBaseline?: boolean }) => Promise<boolean>;
   /** Rearma el borrador 1:1 desde el presupuesto y su orden actual (pierde desdoblados, esperas e hitos). */
   rebuildFromBudget: () => void;
   discard: () => void;

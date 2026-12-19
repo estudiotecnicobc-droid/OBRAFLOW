@@ -22,7 +22,7 @@ import { PlanItemInfo } from '../services/planItems';
 import { TaskProgressEntry, planningHistoryService } from '../services/planningHistoryService';
 import { ProgressDialog } from './planning/ProgressDialog';
 import { ReprogramDialog, ShiftDialog, longDay } from './planning/ReprogramDialogs';
-import { PlanUpdate, RemainingMode, ShiftBy, reprogramWithActuals, shiftTasks, taskActuals } from '../services/reprogram';
+import { PlanUpdate, ReprogramOptions, ShiftBy, reprogramWithActuals, shiftTasks, taskActuals } from '../services/reprogram';
 export type { PlanItemInfo } from '../services/planItems';
 
 interface Props {
@@ -70,7 +70,7 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
   const [shifting, setShifting] = useState(false);
   const [reprogramming, setReprogramming] = useState(false);
   /** Último cambio de fechas guardado desde acá, para poder deshacerlo. */
-  const [lastChange, setLastChange] = useState<{ prev: ProjectPlan; text: string } | null>(null);
+  const [lastChange, setLastChange] = useState<{ prev: ProjectPlan; text: string; revision?: number | null } | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -82,7 +82,7 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
   const today = useMemo(todayIso, []);
   const cal = useMemo(() => ({ workingDays, holidays }), [workingDays, holidays]);
   const entries = progress?.entries;
-  const actuals = useMemo(() => taskActuals(entries ?? []), [entries]);
+  const actuals = useMemo(() => taskActuals(entries ?? [], today), [entries, today]);
 
   const itemsById = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
   const itemIds = useMemo(() => items.map(i => i.id), [items]);
@@ -127,15 +127,24 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
     [plan, savedClean, progress?.available, entries, today, startDate, cal],
   );
   const computeReprogram = useCallback(
-    (mode: RemainingMode) => reprogramWithActuals(plan!, entries ?? [], today, startDate, cal, mode),
+    (opts: ReprogramOptions) => reprogramWithActuals(plan!, entries ?? [], today, startDate, cal, opts),
     [plan, entries, today, startDate, cal],
   );
   const shiftIds = useMemo(() => [...selected], [selected]);
+  const startedIds = useMemo(() => new Set(actuals.keys()), [actuals]);
   const computeShift = useCallback(
-    (by: ShiftBy) => shiftTasks(plan!, shiftIds, by, startDate, cal),
-    [plan, shiftIds, startDate, cal],
+    (by: ShiftBy) => shiftTasks(plan!, shiftIds, by, startDate, cal, startedIds),
+    [plan, shiftIds, startDate, cal, startedIds],
   );
-  useEffect(() => { if (planState.dirty) setLastChange(null); }, [planState.dirty]);
+  // Deshacer solo vale sobre el plan que dejó ese cambio: si se editó, se recargó o lo guardó otra
+  // persona (cambió la revisión), deja de ofrecerse para no pisar nada.
+  const planRevision = plan?.revision ?? null;
+  useEffect(() => {
+    if (!lastChange) return;
+    if (planState.dirty || planState.conflict) { setLastChange(null); return; }
+    if (lastChange.revision === undefined) setLastChange(c => (c ? { ...c, revision: planRevision } : c));
+    else if (lastChange.revision !== planRevision) setLastChange(null);
+  }, [lastChange, planRevision, planState.dirty, planState.conflict]);
 
   const splitItemOf = useMemo(() => {
     const m = new Map<string, string>();
@@ -165,14 +174,14 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
   const taskName = (id: string) => plan.tasks.find(t => t.id === id)?.name ?? '';
   const saveUpdate = async (update: PlanUpdate, text: string) => {
     const prev = plan;
-    const ok = await planState.save(() => update.plan);
+    const ok = await planState.save(() => update.plan, { keepBaseline: true });
     if (ok) setLastChange({ prev, text });
     return ok;
   };
   const undoLastChange = async () => {
-    if (!lastChange) return;
+    if (!lastChange || lastChange.revision !== plan.revision) return;
     setUndoing(true);
-    const ok = await planState.save(p => ({ ...lastChange.prev, revision: p.revision }));
+    const ok = await planState.save(p => ({ ...lastChange.prev, revision: p.revision }), { keepBaseline: true });
     setUndoing(false);
     if (ok) setLastChange(null);
   };

@@ -2,7 +2,7 @@
 // Todo es un cambio del plan vigente (save_project_plan): la línea base no se toca.
 import { Holiday, PlanTask, ProjectPlan } from '../types';
 import { ScheduleResult, resolveConstraintStart } from './scheduleEngine';
-import { planDependencyToProject, planFinish, schedulePlan } from './taskPlan';
+import { planDependencyToProject, planFinish, schedulePlan, stretchOverheadTasks } from './taskPlan';
 import { OVERHEAD_NODE, planNode } from './autoPlan';
 import { addDays, addWorkingDays, subtractWorkingDays, toLocalDate } from './calculationService';
 
@@ -55,13 +55,14 @@ type EntryLike = {
 /**
  * Avance real de cada tarea. Usa las mediciones vigentes: sin las reemplazadas por una corrección
  * y, si hay dos del mismo día, la última cargada (la misma regla que `currentTaskProgress`).
- * Las tareas sin avance mayor a 0 no aparecen.
+ * Las tareas sin avance mayor a 0 no aparecen. Con `today`, las mediciones posteriores no cuentan.
  */
-export function taskActuals(entries: EntryLike[]): Map<string, TaskActual> {
+export function taskActuals(entries: EntryLike[], today?: string): Map<string, TaskActual> {
   const superseded = new Set(entries.map(e => e.supersedesEntryId).filter(Boolean));
   const byDay = new Map<string, EntryLike>();
   entries.forEach(e => {
     if (superseded.has(e.id)) return;
+    if (today && e.measuredOn > today) return; // una medición con fecha futura no cuenta todavía
     const key = `${e.taskId}|${e.measuredOn}`;
     const prev = byDay.get(key);
     if (!prev || e.recordedAt > prev.recordedAt) byDay.set(key, e);
@@ -121,6 +122,13 @@ export interface PlanUpdate {
   adjustedLinks: LinkAdjustment[];
   /** Tareas sin avance cargado que quedan como estaban porque otras que van después ya empezaron. */
   unmeasured: string[];
+  /**
+   * Tareas empezadas que un vínculo corre más tarde de cuando empezaron de verdad (en obra se solaparon).
+   * Sin `adjustLinks` quedan así y se avisa; con `adjustLinks` se ajusta el desfasaje (ver adjustedLinks).
+   */
+  conflicts: { taskId: string; name: string; actualStart: string; scheduledStart: string }[];
+  /** Tareas ya empezadas que este cambio movería (Correr no lo permite). */
+  movesStarted: string[];
 }
 
 function comparePlans(
@@ -151,6 +159,8 @@ function summarize(
   reasons: Map<string, ChangeReason>, percents: Map<string, number>, adjustedLinks: LinkAdjustment[],
   before = schedulePlan(oldPlan, startDate, cal.workingDays, cal.holidays),
 ): PlanUpdate {
+  // Al guardar se estiran los gastos generales: la vista previa ya los muestra así.
+  newPlan = stretchOverheadTasks(newPlan, startDate, cal.workingDays, cal.holidays);
   const after = schedulePlan(newPlan, startDate, cal.workingDays, cal.holidays);
   const changes = comparePlans(before, after, newPlan, reasons, percents, cal);
   const endBefore = planFinish(before);
@@ -168,12 +178,20 @@ function summarize(
     },
     adjustedLinks,
     unmeasured: [],
+    conflicts: [],
+    movesStarted: [],
   };
 }
 
 // ── Actualizar el plan con lo real ──────────────────────────────────────────
 
 export type RemainingMode = 'pace' | 'planned';
+
+export interface ReprogramOptions {
+  mode?: RemainingMode;
+  /** Ajustar el desfasaje de los vínculos que correrían una tarea empezada. Solo con confirmación expresa. */
+  adjustLinks?: boolean;
+}
 
 /**
  * Pasa al plan lo que pasó en obra:
@@ -183,8 +201,10 @@ export type RemainingMode = 'pace' | 'planned';
  * - tareas de ejecución sin avance que debían haber empezado: no antes de hoy;
  * - las que dependen de ellas se corren con el motor.
  * El inicio real se estima con la primera medición: si el 20 % de una tarea de 10 días se midió
- * el 5-dic, empezó 2 días hábiles antes. Si un vínculo empujaría una tarea empezada más tarde de lo
- * que empezó de verdad (se solapó en obra), se ajusta el desfasaje de ese vínculo y se informa.
+ * el 5-dic, empezó 2 días hábiles antes. Si la tarea ya tiene «no antes de» anterior a esa medición
+ * (por ejemplo, de una actualización anterior), se usa esa fecha: así el inicio no se corre de una
+ * actualización a la otra. Si un vínculo empujaría una tarea empezada más tarde de lo que empezó de
+ * verdad (se solapó en obra), se informa en `conflicts`; el desfasaje se ajusta solo con `adjustLinks`.
  */
 export function reprogramWithActuals(
   plan: ProjectPlan,
@@ -192,10 +212,11 @@ export function reprogramWithActuals(
   today: string,
   startDate: string,
   cal: Calendar,
-  mode: RemainingMode = 'pace',
+  options: ReprogramOptions = {},
 ): PlanUpdate {
+  const mode = options.mode ?? 'pace';
   const before = schedulePlan(plan, startDate, cal.workingDays, cal.holidays);
-  const actuals = taskActuals(entries);
+  const actuals = taskActuals(entries, today);
   const reasons = new Map<string, ChangeReason>();
   const percents = new Map<string, number>();
   const anchors = new Map<string, string>();
@@ -210,7 +231,9 @@ export function reprogramWithActuals(
     const c = taskCalendar(task, cal);
     const planned = Math.max(1, before.get(task.id)?.duration ?? task.durationDays ?? 1);
     const doneBefore = Math.round(planned * Math.min(100, a.firstPercent) / 100);
-    let start = doneBefore > 1 ? subtractWorkingDays(a.firstMeasuredOn, doneBefore, c.workingDays, c.holidays) : a.firstMeasuredOn;
+    let start = task.startNotBefore && task.startNotBefore <= a.firstMeasuredOn
+      ? task.startNotBefore
+      : doneBefore > 1 ? subtractWorkingDays(a.firstMeasuredOn, doneBefore, c.workingDays, c.holidays) : a.firstMeasuredOn;
     if (start < startDate) start = startDate;
     start = addWorkingDays(start, 1, c.workingDays, c.holidays);
     let days: number;
@@ -260,8 +283,9 @@ export function reprogramWithActuals(
   const adjustedLinks: LinkAdjustment[] = [];
   const nameOf = new Map(plan.tasks.map(t => [t.id, t.name]));
 
-  // Las empezadas quedan donde empezaron: si un vínculo las corre, se achica su desfasaje.
-  for (let round = 0; round < 8; round++) {
+  // Con confirmación expresa, las empezadas quedan donde empezaron: si un vínculo las corre, se
+  // achica su desfasaje. Sin ella, los vínculos no se tocan y se informa el conflicto.
+  for (let round = 0; options.adjustLinks && round < 8; round++) {
     const sched = schedulePlan(next, startDate, cal.workingDays, cal.holidays);
     let changed = false;
     const deps = next.dependencies.map(dep => {
@@ -289,7 +313,13 @@ export function reprogramWithActuals(
     });
   });
 
-  return { ...summarize(plan, next, startDate, cal, reasons, percents, adjustedLinks, before), unmeasured };
+  const finalSchedule = schedulePlan(next, startDate, cal.workingDays, cal.holidays);
+  const conflicts: PlanUpdate['conflicts'] = [];
+  anchors.forEach((actualStart, taskId) => {
+    const s = finalSchedule.get(taskId);
+    if (s && s.start > actualStart) conflicts.push({ taskId, name: nameOf.get(taskId) ?? '', actualStart, scheduledStart: s.start });
+  });
+  return { ...summarize(plan, next, startDate, cal, reasons, percents, adjustedLinks, before), unmeasured, conflicts };
 }
 
 // ── Correr tareas a mano ────────────────────────────────────────────────────
@@ -306,6 +336,7 @@ export function shiftTasks(
   by: ShiftBy,
   startDate: string,
   cal: Calendar,
+  startedIds: Set<string> = new Set(),
 ): PlanUpdate {
   const before = schedulePlan(plan, startDate, cal.workingDays, cal.holidays);
   const ids = new Set(taskIds);
@@ -321,5 +352,8 @@ export function shiftTasks(
     reasons.set(task.id, 'shifted');
     return { ...task, startNotBefore };
   });
-  return summarize(plan, { ...plan, tasks }, startDate, cal, reasons, new Map(), [], before);
+  const result = summarize(plan, { ...plan, tasks }, startDate, cal, reasons, new Map(), [], before);
+  // Lo que ya empezó no se mueve: si el cambio corre alguna tarea empezada, se informa y no se aplica.
+  const movesStarted = result.changes.filter(c => startedIds.has(c.taskId) && c.after.start !== c.before.start).map(c => c.name);
+  return { ...result, movesStarted };
 }

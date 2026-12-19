@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { X, RefreshCw, ArrowRight, MoveRight, Loader2, AlertTriangle, Minus, Plus } from 'lucide-react';
 import { PlanTask } from '../../types';
 import { toLocalDate } from '../../services/calculationService';
-import type { PlanChange, PlanUpdate, RemainingMode, ShiftBy } from '../../services/reprogram';
+import type { PlanChange, PlanUpdate, RemainingMode, ReprogramOptions, ShiftBy } from '../../services/reprogram';
 
 export const shortDay = (s: string) => toLocalDate(s).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '');
 export const longDay = (s: string) => toLocalDate(s).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '');
@@ -74,7 +74,10 @@ export const ChangesTable: React.FC<{ changes: PlanChange[] }> = ({ changes }) =
                   {c.name}{tag && <span className={`ml-1 font-medium ${c.reason === 'done' ? 'text-emerald-700' : c.reason === 'late-start' ? 'text-amber-700' : 'text-blue-700'}`}>· {tag}</span>}
                 </th>
                 <td className="px-2 py-1.5 text-slate-500 whitespace-nowrap hidden sm:table-cell">{shortDay(c.before.start)} → {shortDay(c.before.end)}</td>
-                <td className="px-2 py-1.5 whitespace-nowrap">{shortDay(c.after.start)} → {shortDay(c.after.end)}</td>
+                <td className="px-2 py-1.5 whitespace-nowrap">
+                  {shortDay(c.after.start)} → {shortDay(c.after.end)}
+                  <span className="sm:hidden block text-[10px] text-slate-500">antes {shortDay(c.before.start)} → {shortDay(c.before.end)}</span>
+                </td>
                 <td className={`px-3 py-1.5 text-right font-bold whitespace-nowrap ${c.days > 0 ? 'text-amber-700' : c.days < 0 ? 'text-emerald-700' : 'text-slate-500'}`}>{signed(c.days)} d</td>
               </tr>
             );
@@ -97,13 +100,16 @@ const secondary = 'px-4 py-2.5 text-xs font-bold text-slate-600 bg-white border 
 
 export const ReprogramDialog: React.FC<{
   today: string;
-  compute: (mode: RemainingMode) => PlanUpdate;
+  compute: (options: ReprogramOptions) => PlanUpdate;
   onConfirm: (update: PlanUpdate) => Promise<boolean>;
   onClose: () => void;
 }> = ({ today, compute, onConfirm, onClose }) => {
   const [mode, setMode] = useState<RemainingMode>('pace');
+  const [adjustLinks, setAdjustLinks] = useState(false);
   const [saving, setSaving] = useState(false);
-  const update = useMemo(() => compute(mode), [compute, mode]);
+  const update = useMemo(() => compute({ mode, adjustLinks }), [compute, mode, adjustLinks]);
+  // Los conflictos se calculan sin ajustar: así la opción sigue a la vista después de marcarla.
+  const conflicts = useMemo(() => (adjustLinks ? compute({ mode }).conflicts : update.conflicts), [adjustLinks, compute, mode, update.conflicts]);
   const { counts } = update;
   const submit = async () => {
     setSaving(true);
@@ -153,10 +159,20 @@ export const ReprogramDialog: React.FC<{
           </label>
         </fieldset>
       )}
-      {update.adjustedLinks.length > 0 && (
-        <div className="text-[11px] leading-snug text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-          <b className="text-slate-800">Vínculos que se ajustan:</b> en obra estas tareas se solaparon más de lo planeado, así que se ajusta el desfasaje para que cada una quede donde empezó:{' '}
-          {update.adjustedLinks.map(l => `«${l.predecessorName}» → «${l.successorName}» (${signed(l.lagBefore)} a ${signed(l.lagAfter)} días)`).join('; ')}.
+      {conflicts.length > 0 && (
+        <div className="space-y-2 text-[11px] leading-snug text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
+          <p className="flex gap-2">
+            <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              <b>En obra se solaparon más de lo planeado:</b>{' '}
+              {conflicts.map(c => `«${c.name}» empezó el ${shortDay(c.actualStart)}`).join('; ')}.
+              {' '}Con los vínculos como están, el plan {conflicts.length === 1 ? 'la muestra' : 'las muestra'} empezando después.
+            </span>
+          </p>
+          <label className="flex items-start gap-2 pl-5">
+            <input type="checkbox" className="mt-0.5" checked={adjustLinks} onChange={e => setAdjustLinks(e.target.checked)} />
+            <span>Ajustar el desfasaje de esos vínculos para que cada tarea quede donde empezó.{adjustLinks && update.adjustedLinks.length > 0 && <> Cambia: {update.adjustedLinks.map(l => `«${l.predecessorName}» → «${l.successorName}» (${signed(l.lagBefore)} a ${signed(l.lagAfter)} días)`).join('; ')}.</>}</span>
+          </label>
         </div>
       )}
       {update.unmeasured.length > 0 && (
@@ -207,7 +223,7 @@ export const ShiftDialog: React.FC<{
       onClose={onClose}
       footer={<>
         <button onClick={onClose} className={secondary}>Cancelar</button>
-        <button onClick={submit} disabled={saving || update.changes.length === 0} className={primary}>
+        <button onClick={submit} disabled={saving || update.changes.length === 0 || update.movesStarted.length > 0} className={primary}>
           {saving ? <Loader2 size={14} className="animate-spin" /> : <MoveRight size={14} />} Correr {tasks.length === 1 ? 'la tarea' : `${tasks.length} tareas`}
         </button>
       </>}
@@ -240,6 +256,12 @@ export const ShiftDialog: React.FC<{
           {update.endShift === 0 && update.changes.length > 0 ? ' No están en la ruta crítica: el fin no cambia.' : ''}
         </span>}
       />
+      {update.movesStarted.length > 0 && (
+        <div className="flex gap-2 text-[11px] leading-snug text-red-800 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+          <AlertTriangle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+          <p>Esto movería tareas que ya empezaron: {update.movesStarted.join(', ')}. Lo que ya empezó no se corre: elegí menos días, otras tareas, o actualizá primero el plan con lo real.</p>
+        </div>
+      )}
       <ChangesTable changes={update.changes} />
       <p className="text-[11px] leading-snug text-slate-500">Queda como «no empezar antes de» en cada tarea elegida. La línea base no cambia y después lo podés deshacer.</p>
     </Shell>

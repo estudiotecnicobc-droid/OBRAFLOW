@@ -407,9 +407,10 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   }, [planBasePending, refreshPlanBase]);
   const planStateWithBase = useMemo(() => ({
       ...planState,
-      save: async (prepare?: (plan: ProjectPlan) => ProjectPlan) => {
+      save: async (prepare?: (plan: ProjectPlan) => ProjectPlan, options?: { keepBaseline?: boolean }) => {
           const ok = await planState.save(p => stretchOverheadTasks(prepare ? prepare(p) : p, project.startDate, workingDays, project.nonWorkingDates || []));
-          if (ok) await refreshPlanBase();
+          // Una reprogramación (actualizar con lo real, correr tareas) nunca vuelve a fijar el Plan Base.
+          if (ok && !options?.keepBaseline) await refreshPlanBase();
           return ok;
       },
   }), [planState, refreshPlanBase, project.startDate, workingDays, project.nonWorkingDates]);
