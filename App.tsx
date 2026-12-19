@@ -19,6 +19,7 @@ import { ManagementPanel } from './components/ManagementPanel';
 import { Subcontractors } from './components/Subcontractors';
 import { DocumentManager } from './components/DocumentManager';
 import { QualityControl } from './components/QualityControl';
+import { ObraLog } from './components/ObraLog';
 import { ProjectHub } from './components/ProjectHub';
 import { DemoSeeder } from './components/DemoSeeder';
 import { APUBuilder } from './components/APUBuilder';
@@ -90,7 +91,7 @@ const AppContent = () => {
   useEffect(() => {
     if (lastProjectRef.current === activeProjectId || project.id !== activeProjectId) return;
     lastProjectRef.current = activeProjectId;
-    if (getProjectStage(project.status) === 'budget' && (activeTab === 'management' || activeTab === 'planning')) setActiveTab('budget');
+    if (getProjectStage(project.status) === 'budget' && (activeTab === 'management' || activeTab === 'planning' || activeTab === 'obra_log')) setActiveTab('budget');
   }, [activeProjectId, project.id, project.status, activeTab]);
 
   // Leer token de invitación de la URL al montar y limpiarla inmediatamente
@@ -187,6 +188,8 @@ const AppContent = () => {
     switch (activeTab) {
       case 'dashboard':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker', 'client']}><Dashboard key="dashboard" onNavigate={setActiveTab} /></ProtectedRoute>;
+      case 'obra_log':
+        return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'client']}>{gate('obra_log', 'Bitácora', <ObraLog onNavigate={setActiveTab} />)}</ProtectedRoute>;
       case 'management': 
         return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'client']}>{gate('management', 'Avance y control', <ManagementPanel onNavigate={setActiveTab} />)}</ProtectedRoute>;
       case 'subcontractors': 
