@@ -263,3 +263,36 @@ describe('autoPlan · obras exteriores sin edificio (QA obra 6)', () => {
     expect(into).toEqual(['col', 'mur']);
   });
 });
+
+describe('autoPlan en el cambio de piso de un living (QA obra P1)', () => {
+  const p1 = [
+    { id: 'mue', rubro: '02 TRABAJOS PRELIMINARES', name: 'Retiro y reubicación de muebles', days: 1 },
+    { id: 'pro', rubro: '02 TRABAJOS PRELIMINARES', name: 'Protección de locales lindantes', days: 1 },
+    { id: 'rzo', rubro: '01 DEMOLICIONES', name: 'Retiro de zócalos', days: 1 },
+    { id: 'ppi', rubro: '01 DEMOLICIONES', name: 'Picado de piso existente', days: 2 },
+    { id: 'pco', rubro: '01 DEMOLICIONES', name: 'Picado de contrapiso', days: 3 },
+    { id: 'esc', rubro: '01 DEMOLICIONES', name: 'Retiro de escombros', days: 1 },
+    { id: 'con', rubro: '09 CONTRAPISOS', name: 'Contrapiso de cascote', days: 2 },
+    { id: 'car', rubro: '10 CARPETAS', name: 'Carpeta de nivelación', days: 1 },
+    { id: 'pis', rubro: '11 PISOS', name: 'Colocación de piso cerámico o porcelanato', days: 2 },
+    { id: 'umb', rubro: '11 PISOS', name: 'Umbrales o perfiles de transición', days: 1 },
+    { id: 'zoc', rubro: '12 ZOCALOS', name: 'Colocación de zócalos', days: 1 },
+    { id: 'pue', rubro: '18 CARPINTERÍA DE MADERA', name: 'Rebaje y ajuste de puertas', days: 1 },
+    { id: 'lim', rubro: '90 AUXILIARES', name: 'Limpieza final de obra', days: 1 },
+  ];
+
+  it('sigue el orden de obra: vaciar y proteger, demoler, contrapiso, carpeta, piso, puertas y limpieza', () => {
+    const deps = buildAutoPlan(p1, id);
+    const s = computeSchedule(p1.map(i => ({ id: i.id, quantity: i.days, dailyYield: 1, crewSize: 1 })), deps, '2026-12-21', [1, 2, 3, 4, 5], []);
+    const start = (x: string) => s.get(x)!.start;
+    const end = (x: string) => s.get(x)!.end;
+    expect(planNode(p1[0])).toBe(PREVIOS_NODE);
+    expect(start('mue')).toBe('2026-12-21');
+    expect(end('pro') < start('rzo')).toBe(true);
+    expect(end('esc') < start('con')).toBe(true);
+    expect(end('con') < start('car')).toBe(true);
+    expect(end('car') < start('pis')).toBe(true);
+    expect(end('umb') < start('pue')).toBe(true);
+    for (const x of p1.filter(i => i.id !== 'lim')) expect(end(x.id) < start('lim')).toBe(true);
+  });
+});
