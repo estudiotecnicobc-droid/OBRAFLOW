@@ -145,7 +145,7 @@ export const PLAN_ORDER = [
   '21', '14', '11', '12', AJUSTE_PUERTAS_NODE, '32', '33', '34', ...INST.map(r => r + 'b'), '30', '31', '35', '38', '90', '91', '92', '93', '94', '95', FINAL_NODE,
 ];
 
-const STAGE_B = /coloc|artefact|grifer|tablero|luminar|aplique|timbre|ventilador|equipo|prueba|termotanque|calef[oó]n|caldera|calefactor|estufa|termostato|split|radiador|bomba|motor|grupo electr|panel|ascensor|puesta en marcha|portero|c[aá]maras? de seguridad|sensor|central|rack|punto de acceso|grabador|dom[oó]tica|control de acceso|ensayo|habilitaci|inodoro|bidet|lavatorio|plato de ducha|ba[ñn]era|pileta de lavar|mampara|canilla|accesorios|matafuego|luz de emergencia|cartel|detector|rejilla/i;
+const STAGE_B = /coloc|artefact|grifer|tablero|luminar|aplique|timbre|ventilador|equipo|prueba|termotanque|calef[oó]n|caldera|calefactor|estufa|termostato|split|radiador|bomba|motor|grupo electr|panel|ascensor|puesta en marcha|portero|c[aá]maras? de seguridad|sensor|central|rack|punto de acceso|grabador|dom[oó]tica|control de acceso|ensayo|habilitaci|inodoro|bidet|lavatorio|plato de ducha|ba[ñn]era|pileta de lavar|mampara|canilla|accesorios|matafuego|luz de emergencia|cartel|detector|rejilla|mingitorio|ducha accesible|sirena|cable canal|sobretensi|cargador|iluminaci[oó]n exterior|montacargas|plataforma elevadora|levadizo|cortina de aire/i;
 /** Lo que se hace con la obra gruesa aunque el nombre parezca de terminación. */
 const STAGE_A = /preinstalaci|conducto|ca[ñn]er[ií]a|desag[uü]e|distribuci|boca|c[aá]mara de inspecci|c[aá]mara s[eé]ptica|pozo/i;
 
