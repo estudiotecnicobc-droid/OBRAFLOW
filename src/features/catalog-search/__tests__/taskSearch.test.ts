@@ -27,6 +27,9 @@ const CATALOGO = [
   T('OF-SAN-210', 'Inodoro y barrales accesibles', '23 INSTALACIÓN SANITARIA', 'Barral fijo y barral rebatible para baño accesible.'),
   T('OF-INC-201', 'Rociadores automáticos', '24 INSTALACIÓN CONTRA INCENDIO'),
   T('OF-ELE-211', 'Cargador de vehículo eléctrico', '26 INSTALACIÓN ELÉCTRICA'),
+  T('OF-PRE-203', 'Casilla o contenedor obrador en alquiler', '02 TRABAJOS PRELIMINARES'),
+  T('OF-CMA-203', 'Puerta plegadiza', '18 CARPINTERÍA DE MADERA'),
+  T('OF-EQU-206', 'Lockers metálicos', '30 EQUIPAMIENTO'),
 ];
 const codes = (q: string) => searchTasks(CATALOGO, q).map(t => t.code);
 
@@ -75,6 +78,12 @@ describe('buscador de tareas', () => {
     expect(codes('baño discapacitados')).toEqual(['OF-SAN-210']);
     expect(codes('sprinkler')).toEqual(['OF-INC-201']);
     expect(codes('cargador auto')).toEqual(['OF-ELE-211']);
+  });
+
+  it('entiende los pedidos de locales y edificios', () => {
+    expect(codes('container obra')).toEqual(['OF-PRE-203']);
+    expect(codes('puerta plegable')).toEqual(['OF-CMA-203']);
+    expect(codes('guardarropa')).toEqual(['OF-EQU-206']);
   });
 
   it('lo que la tarea dice que no incluye no cuenta como coincidencia', () => {

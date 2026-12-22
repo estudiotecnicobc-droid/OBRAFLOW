@@ -856,6 +856,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-22-locales-edificios',
+    date: '2026-12-22',
+    tag: 'nuevo',
+    title: 'Más tareas para locales, edificios y exteriores',
+    body: 'El Catálogo ObraFlow suma 47 tareas con su análisis de precio: silletas, pantallas de fachada y obrador en alquiler, vidrieras y cerramientos de balcón, puertas corredizas y plegadizas, escaleras de incendio, galpones y cercos, equipamiento de baños públicos y cocinas comerciales, toldos, carteles, quincho completo, pavimento de cochera, rampas accesibles, muro perimetral y mensura, entre otras. El buscador también entiende pedidos como «container», «blindex», «puerta plegable» o «guardarropa». Los precios sin fuente comercial figuran como estimados: revisalos con tu proveedor.',
+    articleId: 'catalogos',
+  },
+  {
     id: '2026-12-22-instalaciones',
     date: '2026-12-22',
     tag: 'nuevo',
