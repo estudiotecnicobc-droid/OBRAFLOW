@@ -853,7 +853,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-12-22',
     tag: 'corrección',
     title: 'Tres tareas del catálogo tenían un insumo equivocado',
-    body: 'En el Catálogo ObraFlow, «Puerta placa con marco», «Canaleta y bajada pluvial» y «Cajas de pase» ahora llevan la puerta, la canaleta y la caja que corresponden, con su precio. Los presupuestos ya cargados no cambian. Si tu empresa ya usó alguna de estas tareas, revisá sus insumos en tu catálogo: esa copia no se corrige sola.',
+    body: 'En el Catálogo ObraFlow, «Puerta placa con marco», «Canaleta y bajada pluvial» y «Cajas de pase» ahora llevan la puerta, la canaleta y la caja que corresponden, con su precio. Los presupuestos ya cargados no cambian. También se corrigieron las copias de las empresas que las usaban sin cambios. Si modificaste alguna de estas tareas en tu catálogo, quedó como la dejaste: revisá sus insumos.',
     articleId: 'catalogos',
   },
   {

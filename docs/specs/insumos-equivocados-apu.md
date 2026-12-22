@@ -12,6 +12,9 @@ Migración `20261222130000_corregir_insumos_apu.sql`, idempotente y con reversi�
 | OF-CUB-016 Canaleta y bajada pluvial (ml) | Canilla de servicio | Canaleta de chapa galvanizada, $ 9.400 | $ 44.348 | $ 27.968 |
 | OF-ELE-107 Cajas de pase (u) | Césped en panes | Caja de pase 10 x 10 cm, $ 5.000 | $ 9.000 | $ 8.000 |
 
+## Copias de empresas
+`clone_master_task_to_org` devuelve la copia existente, así que la corrección general no les llega. `20261222130100_corregir_insumos_apu_empresas.sql` corrige solo las copias idénticas al original: mismos nombre, unidad, rendimiento, insumos y cantidades, sin composición editada y con el insumo equivocado al precio de origen. El insumo anterior queda en el catálogo de la empresa, sin usar.
+
 ## Fuera de alcance
-- Las copias que ya hicieron las empresas: `clone_master_task_to_org` devuelve la copia existente, así que esas empresas siguen con el insumo anterior hasta que lo cambien.
-- Los presupuestos cargados.
+- Las copias que la empresa modificó.
+- Los presupuestos cargados: guardan sus propios insumos y no cambian. El reporte de explosión de una obra que no es la abierta sí lee el catálogo de la empresa y va a mostrar el insumo correcto.

@@ -7,3 +7,4 @@ Necesita la migración aplicada y una empresa que no haya usado antes estas tare
 - [ ] «Cajas de pase»: muestra «Caja de pase de embutir 10 x 10 cm con tapa».
 - [ ] «Pintura de pileta», «Canilla de servicio» y «Césped en panes» siguen iguales.
 - [ ] Una obra anterior que ya tenía «Puerta placa con marco» conserva su total.
+- [ ] En una empresa que ya usaba «Puerta placa con marco» sin cambios: agregarla de nuevo trae la puerta.
