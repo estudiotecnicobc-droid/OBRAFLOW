@@ -24,6 +24,8 @@ import { useQuickBudgetApply } from '../hooks/useQuickBudgetApply';
 import { buildRubroImportPayloads } from '../services/importMasterRubro';
 import { buildImportPayload } from '../services/importMasterTask';
 import { QuickBudgetWizard, QuickSelection } from './QuickBudgetWizard';
+import { loadAnswers, saveAnswers } from '../src/features/startWizard/pendingBudget';
+import { isDemoRunning, useDemoProgress } from '../src/features/demo/demoProgress';
 import { officialRubro, isLegacyRubro } from '../src/features/budgets/rubroMap';
 import type { QuickTemplate } from '../src/features/quickBudget/types';
 import { masterTasksService } from '../services/masterTasksSupabaseService';
@@ -174,6 +176,8 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   // --- MASTER TASKS & TEMPLATES ---
   const { add: addToMaster, tasks: masterTasks, refetch: refetchMasterTasks } = useMasterTasks(project.organizationId);
   const [quickOpen, setQuickOpen] = useState(false);
+  const initialLoad = useDemoProgress();
+  const loadingInitialBudget = project.items.length === 0 && initialLoad.projectId === project.id && isDemoRunning(initialLoad);
   const [quickRubro, setQuickRubro] = useState<string | undefined>(undefined);
   const [globalTasks, setGlobalTasks] = useState<MasterTask[] | null>(null);
   const [globalError, setGlobalError] = useState('');
@@ -1088,9 +1092,24 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
 
   const quickModal = quickOpen ? (
     <QuickBudgetWizard orgTasks={masterTasks} initialRubro={quickRubro} existing={budgetExisting} surface={project.surface}
+      constructionSystem={project.constructionSystem} answers={loadAnswers(project.id)}
+      onObra={(data, a) => { saveAnswers(project.id, a); if (!project.surface) updateProjectSettings(data); }}
       onClose={() => { setQuickOpen(false); setQuickRubro(undefined); }}
       onApply={(rows, template, onProgress) => handleQuickApply(rows, template, onProgress, true)} />
   ) : null;
+
+  if (loadingInitialBudget) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full gap-2 p-8 text-center" role="status">
+        <p className="text-base font-bold text-slate-800">Armando tu presupuesto</p>
+        <p className="text-sm text-slate-500 max-w-sm">
+          {initialLoad.phase === 'catalog'
+            ? `Copiando los análisis de precio: ${initialLoad.done} de ${initialLoad.total}.`
+            : 'Las tareas van a aparecer acá a medida que se cargan.'} Podés recorrer la obra mientras tanto; solo no cierres la pestaña.
+        </p>
+      </div>
+    );
+  }
 
   if (project.items.length === 0 && !wizardDismissed) {
     return (
@@ -1214,7 +1233,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                 </div>
                 <div>
                   <p className="font-bold text-sm text-slate-800">Presupuesto rápido</p>
-                  <p className="text-xs text-slate-500 mt-0.5">Cocina, muro, pintura, pisos, terraza, ampliación y más: cargás las medidas y se arma el listado de tareas.</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Una casa, una reforma, una cocina o un rubro suelto: cargás las medidas y se arma el listado de tareas.</p>
                 </div>
               </button>
 

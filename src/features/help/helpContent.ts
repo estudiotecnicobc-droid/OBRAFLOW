@@ -136,18 +136,22 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: 'crear-obra',
     section: 'primeros-pasos',
     title: 'Crear tu primera obra',
-    summary: 'Desde Mis proyectos, con el asistente de tres pasos.',
-    keywords: ['nuevo proyecto', 'nueva obra', 'asistente', 'crear'],
+    summary: 'Desde Mis proyectos: la obra y su presupuesto en el mismo asistente.',
+    keywords: ['nuevo proyecto', 'nueva obra', 'asistente', 'crear', 'superficie', 'sistema constructivo'],
     blocks: [
       {
         type: 'ol',
         items: [
           'En **Mis proyectos**, tocá **Nuevo Proyecto** (o **Crear mi obra** si todavía no tenés ninguna).',
-          'Completá el asistente: los datos de la obra (el nombre es obligatorio), la ficha técnica y, si querés, una plantilla para arrancar.',
-          'Al terminar se abre la obra. Para cargar las tareas, entrá a **Presupuesto**.',
+          'Poné el nombre de la obra. El cliente y la dirección son opcionales.',
+          'Elegí qué vas a presupuestar: una obra completa (casa nueva, ampliación, reforma integral, o local u oficina), un trabajo puntual o uno o varios rubros.',
+          'Cargá las medidas y elegí las opciones. En la obra completa, el costo directo estimado y las cantidades principales cambian con cada dato.',
+          'Revisá las tareas y tocá **Crear la obra**. El presupuesto se carga solo en uno o dos minutos; mientras tanto podés recorrer la obra, sin cerrar la pestaña.',
         ],
       },
-      { type: 'p', text: 'Si el presupuesto está vacío, ObraFlow te ofrece varias formas de empezar. La más rápida es **Presupuesto rápido**: elegís un rubro o una plantilla, cargás unas pocas medidas y se arma la lista de tareas.' },
+      { type: 'p', text: 'En una obra completa, la superficie, la planta, los dormitorios, los baños y el sistema constructivo definen las cantidades de todos los rubros. En **Medidas que calculamos por vos** están el perímetro, los muros interiores, las aberturas y el plazo: si tenés el plano, corregilos ahí y se recalcula todo.' },
+      { type: 'warn', text: 'Es un anteproyecto. Las fundaciones y la estructura se estiman con proporciones habituales: ajustalas con el cálculo estructural y el estudio de suelos.' },
+      { type: 'p', text: 'Si preferís arrancar de cero, tocá **Crear la obra sin presupuesto**. Después podés cargarla desde **Presupuesto rápido**.' },
       { type: 'tip', text: 'Cargá la superficie de la obra en sus datos: ObraFlow la usa para avisarte si alguna cantidad es excesiva para el tamaño de la obra.' },
     ],
   },
@@ -200,7 +204,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: 'presupuesto-rapido',
     section: 'presupuesto',
     title: 'Presupuesto rápido',
-    summary: 'Armar la lista de tareas de un rubro con pocas medidas.',
+    summary: 'Armar la lista de tareas de una obra, un trabajo o un rubro con pocas medidas.',
     tab: 'budget',
     keywords: ['rápido', 'plantillas', 'durlock', 'pintura', 'cocina'],
     blocks: [
@@ -208,11 +212,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
         type: 'ol',
         items: [
           'En **Ítems y presupuesto**, tocá **Presupuesto rápido** (en pantallas chicas es el botón ⚡).',
-          'Elegí el rubro o la plantilla: hay rubros desde demolición hasta instalaciones, y sistemas en seco tipo Durlock.',
+          'Elegí una obra completa, un trabajo puntual o uno o varios rubros: hay desde demolición hasta instalaciones, y sistemas en seco tipo Durlock.',
           'Cargá las medidas que te pide.',
           'Revisá las tareas que propone y agregalas al presupuesto.',
         ],
       },
+      { type: 'p', text: 'Las medidas iniciales de cada rubro salen de lo que cargaste al crear la obra o, si no, de su superficie. Sin superficie, son las de una vivienda tipo de 70 m².' },
       { type: 'p', text: 'Cada tarea llega con su análisis de precio. Después las podés editar como cualquier otro ítem.' },
       { type: 'p', text: 'Si el presupuesto ya tiene una tarea que hace el mismo trabajo, la propuesta llega destildada con la etiqueta **Ya incluida** y dice cuál es: por ejemplo, la limpieza final de otra plantilla, o el látex de paredes cuando ya está la «Pintura látex» de Durlock, que trae fijador y látex. Si cargás dos plantillas juntas, la segunda no repite lo que ya trae la primera (**Repetida en esta carga**).' },
       { type: 'p', text: 'En Durlock, si pedís lana de vidrio y el sistema de tabique elegido ya la trae, te lo avisa y no la agrega aparte. Los refuerzos para colgar se cargan por cantidad de muebles o TV: cada uno se computa como 1,2 ml. La plantilla de pintura toma la superficie de la obra, arranca sin exterior y acepta los m² de paredes medidos en lugar del cálculo estimado.' },
@@ -848,6 +853,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-21-asistente-inicio',
+    date: '2026-12-21',
+    tag: 'nuevo',
+    title: 'La obra se crea con su presupuesto',
+    body: 'El asistente de Nuevo Proyecto ahora incluye el presupuesto rápido. Para una casa nueva, una ampliación, una reforma integral o un local, cargás la superficie, los ambientes, el sistema constructivo y las terminaciones, y se calculan las cantidades de todos los rubros, con el costo directo estimado a la vista mientras elegís. Antes de crear la obra revisás cada tarea. Los rubros que agregues después parten de esas mismas medidas, y no de una vivienda tipo de 70 m². También se corrigió que, en empresas con muchas tareas en su catálogo, algunas llegaran sin insumos.',
+    articleId: 'crear-obra',
+  },
   {
     id: '2026-12-20-presupuesto-rapido-completo',
     date: '2026-12-20',
