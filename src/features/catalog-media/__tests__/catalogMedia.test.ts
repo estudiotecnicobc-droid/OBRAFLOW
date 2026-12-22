@@ -36,6 +36,8 @@ describe('catalogMedia', () => {
     expect(f('Demolición de tabique de placa de yeso', '01 DEMOLICIONES')).toBeNull();
     expect(f('Membrana de PVC o TPO', '16 CUBIERTAS')).toBeNull();
     expect(f('Contrapiso de arcilla expandida', '09 CONTRAPISOS')).toBeNull();
+    expect(f('Detector de gas y monóxido', '25 INSTALACIÓN DE GAS')).toBeNull();
+    expect(f('Captación de agua de lluvia', '23 INSTALACIÓN SANITARIA')).toBeNull();
     expect(f('Tabique de ladrillo común de canto (panderete)', '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS')).toBeNull();
   });
 

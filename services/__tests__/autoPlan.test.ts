@@ -99,6 +99,15 @@ describe('autoPlan con mampostería portante', () => {
     expect(planNode({ id: 'm', rubro: '07 AISLACIONES EN MUROS', name: 'Membrana drenante con geotextil' })).toBe('07');
   });
 
+  it('los equipos nuevos de instalaciones van con las terminaciones y sus cañerías, con la obra gruesa', () => {
+    const node = (rubro: string, name: string) => planNode({ id: 'x', rubro, name });
+    expect(node('23 INSTALACIÓN SANITARIA', 'Mingitorio con válvula')).toBe('23b');
+    expect(node('26 INSTALACIÓN ELÉCTRICA', 'Cargador de vehículo eléctrico')).toBe('26b');
+    expect(node('27 INSTALACIONES ELECTROMECÁNICAS', 'Montacargas')).toBe('27b');
+    expect(node('23 INSTALACIÓN SANITARIA', 'Baño completo: agua y desagües')).toBe('23a');
+    expect(node('26 INSTALACIÓN ELÉCTRICA', 'Montante eléctrica')).toBe('26a');
+  });
+
   it('la vista previa lista mampostería antes que estructura', () => {
     const order = planOrderFor({ loadBearing: true });
     expect(order.indexOf('06')).toBeLessThan(order.indexOf('05'));

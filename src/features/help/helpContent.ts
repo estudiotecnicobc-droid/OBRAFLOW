@@ -856,6 +856,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-22-instalaciones',
+    date: '2026-12-22',
+    tag: 'nuevo',
+    title: 'Más tareas de instalaciones',
+    body: 'El Catálogo ObraFlow suma 61 tareas con su análisis de precio: baño y cocina completos, montantes de edificio, artefactos accesibles, destapes y pérdidas, rociadores y bomba de incendio, tablero trifásico, recableado, cargador de auto eléctrico, ascensores y plataformas, bomba de calor, colocación y servicio de split, y cableado de red, entre otras. El buscador también entiende pedidos como «grasera», «sprinkler», «baño discapacitados» o «cargador auto». Los precios sin fuente comercial figuran como estimados: revisalos con tu proveedor.',
+    articleId: 'catalogos',
+  },
+  {
     id: '2026-12-22-refacciones',
     date: '2026-12-22',
     tag: 'nuevo',
