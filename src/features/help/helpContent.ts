@@ -610,7 +610,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: 'Catálogo ObraFlow y Catálogo maestro',
     summary: 'La diferencia entre el catálogo de referencia y el de tu empresa.',
     tab: 'admin_apu',
-    keywords: ['catálogo', 'maestro', 'global', 'APU', 'importar', 'copiar'],
+    keywords: ['catálogo', 'maestro', 'global', 'APU', 'importar', 'copiar', 'buscar', 'buscador'],
     blocks: [
       {
         type: 'ul',
@@ -620,6 +620,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'p', text: 'Cuando agregás al presupuesto una tarea del Catálogo ObraFlow, se copia a tu empresa con sus materiales y su mano de obra.' },
+      { type: 'p', text: 'Para encontrar una tarea, escribí palabras sueltas en cualquier orden, con o sin acentos: **muro hueco 18**, **enchufe**, **techo de chapa**. El buscador mira el nombre, la descripción, el rubro y el código, y entiende los nombres de obra más comunes.' },
+      { type: 'tip', text: 'Los rendimientos del catálogo son de referencia. En tareas especiales, como submuraciones, pilotes o refuerzos, revisalos con tu cuadrilla y con el cálculo estructural antes de cotizar.' },
       { type: 'tip', text: 'Si querés usar tu propio precio para un material, importalo del Catálogo ObraFlow y cambiale el precio en tu catálogo: así el cómputo reconoce que es el mismo material.' },
     ],
   },
@@ -853,6 +855,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-22-obra-gruesa',
+    date: '2026-12-22',
+    tag: 'nuevo',
+    title: 'Más tareas de obra gruesa y un buscador que entiende los nombres de obra',
+    body: 'El Catálogo ObraFlow suma 70 tareas con su análisis de precio: submuración, pilotes, tabiques, losas especiales, refuerzos estructurales, bloques de hormigón, HCCA, cajón hidrófugo y drenajes, entre otras. El buscador de tareas acepta palabras sueltas en cualquier orden y sinónimos: «muro hueco 18», «enchufe», «azulejo», «columna HA», y también busca en la descripción. Las tareas repetidas del catálogo se muestran una sola vez. Los presupuestos y los catálogos de cada empresa no cambian.',
+    articleId: 'catalogos',
+  },
   {
     id: '2026-12-22-asistente-imagenes',
     date: '2026-12-22',

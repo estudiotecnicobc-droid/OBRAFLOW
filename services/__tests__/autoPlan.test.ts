@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildAutoPlan, suggestCrews, planNode, planOrderFor, isLoadBearing, PREVIOS_NODE, FINAL_NODE } from '../autoPlan';
+import { buildAutoPlan, suggestCrews, planNode, planOrderFor, isLoadBearing, PREVIOS_NODE, FINAL_NODE, CAPA_NODE } from '../autoPlan';
 import { computeSchedule, topologicalOrder } from '../scheduleEngine';
 import { LinkType } from '../../types';
 
@@ -92,6 +92,11 @@ describe('autoPlan con mampostería portante', () => {
     const deps = buildAutoPlan(casa, id);
     expect(has(deps, 'losa', 'muro')).toBe(true);
     expect(has(deps, 'muro', 'losa')).toBe(false);
+  });
+
+  it('el cajón hidrófugo va antes de los muros, como la capa aisladora', () => {
+    expect(planNode({ id: 'c', rubro: '07 AISLACIONES EN MUROS', name: 'Cajón hidrófugo completo' })).toBe(CAPA_NODE);
+    expect(planNode({ id: 'm', rubro: '07 AISLACIONES EN MUROS', name: 'Membrana drenante con geotextil' })).toBe('07');
   });
 
   it('la vista previa lista mampostería antes que estructura', () => {
