@@ -849,6 +849,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-22-insumos-apu',
+    date: '2026-12-22',
+    tag: 'corrección',
+    title: 'Tres tareas del catálogo tenían un insumo equivocado',
+    body: 'En el Catálogo ObraFlow, «Puerta placa con marco», «Canaleta y bajada pluvial» y «Cajas de pase» ahora llevan la puerta, la canaleta y la caja que corresponden, con su precio. Los presupuestos ya cargados no cambian. Si tu empresa ya usó alguna de estas tareas, revisá sus insumos en tu catálogo: esa copia no se corrige sola.',
+    articleId: 'catalogos',
+  },
+  {
     id: '2026-12-18-reprogramar-plan',
     date: '2026-12-18',
     tag: 'nuevo',
