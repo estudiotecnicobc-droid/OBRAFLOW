@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { todayInBuenosAires } from '../services/evmCurve';
 import { X, Sparkles, Check, AlertCircle, Loader2, Users } from 'lucide-react';
 import { useERP } from '../context/ERPContext';
-import { buildAutoPlan, suggestCrews, planNode, planOrderFor, isLoadBearing, OVERHEAD_NODE, PREVIOS_NODE, FINAL_NODE, RELLENO_NODE, CAPA_NODE, BAJO_CONTRAPISO_NODE, AutoPlanItem } from '../services/autoPlan';
+import { buildAutoPlan, suggestCrews, planNode, planOrderFor, isLoadBearing, OVERHEAD_NODE, PREVIOS_NODE, FINAL_NODE, RELLENO_NODE, CAPA_NODE, BAJO_CONTRAPISO_NODE, AJUSTE_PUERTAS_NODE, AutoPlanItem } from '../services/autoPlan';
 import { computeSchedule } from '../services/scheduleEngine';
 import { calculateDuration, toLocalDate } from '../services/calculationService';
 import { officialRubro } from '../src/features/budgets/rubroMap';
@@ -20,6 +20,7 @@ const fmtDate = (s: string) => toLocalDate(s).toLocaleDateString('es-AR', { day:
 const nodeLabel = (node: string) => {
   if (node === PREVIOS_NODE) return 'Trabajos previos: protecciones y cortes de servicios';
   if (node === FINAL_NODE) return 'Cierre de obra: limpieza final';
+  if (node === AJUSTE_PUERTAS_NODE) return '18 CARPINTERÍA DE MADERA · ajuste de puertas al piso nuevo';
   const rubro = INITIAL_RUBROS.find(r => r.startsWith(node.slice(0, 2) + ' ')) ?? node;
   if (node.endsWith('a') && node.length === 3) return `${rubro} · instalación gruesa`;
   if (node.endsWith('b') && node.length === 3) return `${rubro} · terminación`;

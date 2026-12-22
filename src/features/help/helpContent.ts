@@ -857,6 +857,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     articleId: 'catalogos',
   },
   {
+    id: '2026-12-20-presupuesto-rapido-completo',
+    date: '2026-12-20',
+    tag: 'corrección',
+    title: 'El presupuesto rápido trae el análisis de precio de todas las tareas',
+    body: 'Al agregar una plantilla de Presupuesto rápido, algunas tareas podían llegar en $ 0 con el aviso «No se pudieron copiar del catálogo general». Ahora todas llegan con su análisis de precio, también al enviar el cómputo al presupuesto. En Generar plan de trabajos, el retiro y la reubicación de muebles van antes de demoler, junto con las protecciones, y el rebaje de puertas va después de colocar el piso nuevo.',
+  },
+  {
     id: '2026-12-18-reprogramar-plan',
     date: '2026-12-18',
     tag: 'nuevo',
