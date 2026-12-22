@@ -33,6 +33,9 @@ SELECT t.id AS task_id, y.id AS yield_id, t.organization_id AS org_id, bad.catal
      = (SELECT array_agg(r.code || '=' || trim_scale(cy.quantity) ORDER BY r.code || '=' || trim_scale(cy.quantity))
           FROM public.catalog_task_yields cy JOIN public.resources r ON r.id = cy.resource_id WHERE cy.master_task_id = g.id);
 
+-- Al volver a aplicarla después de una reversión, los insumos existen pero quedaron inactivos.
+UPDATE public.resources r SET is_active = true
+  FROM _of_fix_org f WHERE r.organization_id = f.org_id AND r.code = f.code AND NOT r.is_active;
 INSERT INTO public.resources (catalog_id, organization_id, code, name, unit, type, base_cost, pricing_notes, commercial_unit, conversion_factor, is_active)
 SELECT DISTINCT f.catalog_id, f.org_id, f.code, f.name, f.unit, 'MATERIAL', f.base_cost, f.pricing_notes, f.unit, 1, true
   FROM _of_fix_org f
