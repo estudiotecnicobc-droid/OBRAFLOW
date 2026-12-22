@@ -19,6 +19,10 @@ const CATALOGO = [
   T('OF-MAM-206', 'Muro de ladrillo HCCA de 15', '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS', 'Pared de hormigón celular de 15 cm.'),
   T('OF-RVE-101', 'Revestimiento cerámico (provisión y colocación)', '14 REVESTIMIENTOS'),
   T('OF-PIN-009', 'Látex interior en paredes', '34 PINTURA'),
+  T('OF-DEM-208', 'Retiro de inodoro, bidet y lavatorio', '01 DEMOLICIONES', 'Sacar los tres artefactos. No incluye bañera ni retiro de cañerías.'),
+  T('OF-CUB-201', 'Reparación puntual de membrana', '16 CUBIERTAS'),
+  T('OF-CUB-210', 'Techo de galería de madera completo', '16 CUBIERTAS'),
+  T('OF-PIN-207', 'Protección antigrafiti', '34 PINTURA'),
 ];
 const codes = (q: string) => searchTasks(CATALOGO, q).map(t => t.code);
 
@@ -53,6 +57,17 @@ describe('buscador de tareas', () => {
   it('un número no encuentra otro que lo contiene', () => {
     expect(codes('muro 1')).toEqual([]);
     expect(codes('muro 12')).toEqual(['OF-MAM-105']);
+  });
+
+  it('entiende los pedidos de una refacción', () => {
+    expect(codes('goteras')).toEqual(['OF-CUB-201']);
+    expect(codes('techo quincho')).toEqual(['OF-CUB-210']);
+    expect(codes('grafiti')).toEqual(['OF-PIN-207']);
+    expect(codes('sacar inodoro')).toEqual(['OF-DEM-208']);
+  });
+
+  it('lo que la tarea dice que no incluye no cuenta como coincidencia', () => {
+    expect(codes('bañera')).toEqual([]);
   });
 
   it('busca por código y no inventa resultados', () => {

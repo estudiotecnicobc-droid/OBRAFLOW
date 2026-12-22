@@ -81,6 +81,25 @@ const SYNONYMS: Record<string, string[]> = {
   picar: ['picado'],
   tirar: ['demolicion'],
   poner: ['colocacion'],
+  cambi: ['reemplazo', 'recambio'],
+  arregl: ['reparacion', 'ajuste'],
+  roto: ['reparacion'],
+  rota: ['reparacion'],
+  agujer: ['perforacion', 'apertura'],
+  goter: ['reparacion puntual', 'reparacion de techo'],
+  salitr: ['humedad'],
+  moho: ['antihongo', 'fungicida'],
+  hongo: ['antihongo', 'fungicida'],
+  casa: ['vivienda'],
+  leca: ['arcilla expandida'],
+  telgopor: ['poliestireno', 'eps'],
+  quinch: ['galeria', 'parrilla'],
+  zingueri: ['limahoya', 'canaleta', 'babeta'],
+  cenef: ['alero'],
+  alucobond: ['panel compuesto'],
+  grafiti: ['antigrafiti'],
+  graffiti: ['antigrafiti'],
+  ciego: ['podotactil'],
 };
 
 interface Haystack { name: string; nameWords: string[]; rest: string; restWords: string[]; cat: string[]; code: string }
@@ -89,7 +108,8 @@ const cache = new WeakMap<SearchableTask, Haystack>();
 function haystack(t: SearchableTask): Haystack {
   let h = cache.get(t);
   if (!h) {
-    const nameWords = words(t.name), restWords = words(t.description ?? '');
+    // Lo que la tarea aclara que no incluye no cuenta como coincidencia.
+    const nameWords = words(t.name), restWords = words((t.description ?? '').replace(/no incluye[^.]*/gi, ''));
     h = { name: nameWords.join(' '), nameWords, rest: restWords.join(' '), restWords, cat: words(t.category ?? ''), code: plain(t.code ?? '') };
     cache.set(t, h);
   }

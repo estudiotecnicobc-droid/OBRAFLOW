@@ -856,6 +856,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-22-refacciones',
+    date: '2026-12-22',
+    tag: 'nuevo',
+    title: 'Más tareas para refacciones y terminaciones',
+    body: 'El Catálogo ObraFlow suma 63 tareas con su análisis de precio: demolición de tabiques y retiros, revoques completos, contrapisos livianos, pisos de goma, alfombra, parquet y calcáreo, gargantas y cajones de placa de yeso, subway y piedra natural, reparaciones de techo, cubiertas completas y pintura de vivienda habitada, entre otras. El buscador también entiende pedidos como «goteras», «cambiar chapas» o «arreglar piso».',
+    articleId: 'catalogos',
+  },
+  {
     id: '2026-12-22-obra-gruesa',
     date: '2026-12-22',
     tag: 'nuevo',

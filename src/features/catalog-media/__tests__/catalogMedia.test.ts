@@ -33,6 +33,9 @@ describe('catalogMedia', () => {
     expect(f('Pintura látex interior', '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS')).toBeNull();
     expect(f('Losa alveolar pretensada', '05 ESTRUCTURAS RESISTENTES')).toBeNull();
     expect(f('Encamisado de columnas', '05 ESTRUCTURAS RESISTENTES')).toBeNull();
+    expect(f('Demolición de tabique de placa de yeso', '01 DEMOLICIONES')).toBeNull();
+    expect(f('Membrana de PVC o TPO', '16 CUBIERTAS')).toBeNull();
+    expect(f('Contrapiso de arcilla expandida', '09 CONTRAPISOS')).toBeNull();
     expect(f('Tabique de ladrillo común de canto (panderete)', '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS')).toBeNull();
   });
 
