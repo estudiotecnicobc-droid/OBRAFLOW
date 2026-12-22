@@ -854,6 +854,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-22-asistente-imagenes',
+    date: '2026-12-22',
+    tag: 'mejora',
+    title: 'Imágenes para elegir sin ser del rubro',
+    body: 'Al crear una obra, cada opción de sistema constructivo, fundación, paredes, techo, pisos, ventanas, gas o calefacción muestra su imagen y una explicación en una línea. En las medidas, una casa marca en naranja qué es el frente, el fondo, la altura, la superficie o los tabiques. Los trabajos puntuales de Presupuesto rápido también tienen imágenes nuevas.',
+    articleId: 'crear-obra',
+  },
+  {
     id: '2026-12-21-asistente-inicio',
     date: '2026-12-21',
     tag: 'nuevo',
