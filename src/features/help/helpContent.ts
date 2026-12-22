@@ -854,6 +854,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-22-asistente-dibujos',
+    date: '2026-12-22',
+    tag: 'mejora',
+    title: 'Dibujos para elegir sin ser del rubro',
+    body: 'En la obra completa, un dibujo de la casa cambia con las medidas que cargás y marca en naranja la parte de la que se habla. Podés verla por fuera o por dentro. Cada opción de sistema constructivo, fundación, paredes, techo, pisos, ventanas o calefacción tiene su esquema y una explicación en una línea.',
+    articleId: 'crear-obra',
+  },
+  {
     id: '2026-12-21-asistente-inicio',
     date: '2026-12-21',
     tag: 'nuevo',

@@ -12,6 +12,12 @@
 - La carga corre en segundo plano (`StartBudgetSeeder`) con la misma tarjeta de la obra de ejemplo. No se modifica `ERPContext`.
 - Las respuestas quedan en `localStorage` por obra, para que un rubro agregado después use la misma geometría. En otro navegador se parte de la superficie y el sistema guardados en la obra.
 
+## Dibujos y ayuda para quien no es del rubro
+
+- `ObraSketch.tsx`: la obra por fuera (a escala con frente, fondo, altura, plantas, sistema, techo y fundación) y por dentro (planta esquemática con los ambientes). Resalta en naranja el campo que se está cargando y cambia de vista sola según el campo. No es un plano y lo dice.
+- `optionArt.tsx`: un esquema por opción, clave `campo` + `valor`. Una opción nueva en `obraModel.ts` necesita su esquema; lo controla `optionArt.test.ts`.
+- `plainHelp.ts`: qué es cada opción y cada campo difícil, en una línea.
+
 ## Criterios de estimación
 | Dato | Criterio |
 |---|---|

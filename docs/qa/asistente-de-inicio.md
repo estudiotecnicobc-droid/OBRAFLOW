@@ -17,3 +17,12 @@ Empresa «test», obras «QA · …».
 - [ ] Reforma con solo pintura: no trae pisos, baños ni cocina.
 - [ ] Celular: pasos completos, total visible al pie en Medidas.
 - [ ] Con la migración de steel frame aplicada: aparece la opción y ninguna tarea queda sin precio.
+
+## Dibujos y explicaciones
+
+- [ ] Las cuatro obras completas muestran su dibujo en la tarjeta.
+- [ ] Al tocar Frente, Fondo o Altura, la medida se marca en naranja y el dibujo cambia con el valor.
+- [ ] Al pasar a dos plantas, chapa o teja, muros portantes o steel frame, la casa dibujada cambia.
+- [ ] Al tocar Dormitorios, Baños o Tabiques, el dibujo pasa a «Por dentro».
+- [ ] Cada opción con dibujo tiene su nombre y una explicación corta.
+- [ ] En celular el dibujo queda arriba al desplazarse y no tapa el campo que se está cargando.
