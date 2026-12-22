@@ -11,7 +11,9 @@ where t.source_metadata->>'version' = '2026-12-locales-edificios' group by t.id,
 do $$
 declare c text;
 begin
-  assert (select count(*) from public.master_tasks where source_metadata->>'version' = '2026-12-locales-edificios' and organization_id is null and is_active) = 50, 'son 50 APU y no se duplican al repetir';
+  assert (select count(*) from public.master_tasks where source_metadata->>'version' = '2026-12-locales-edificios' and organization_id is null) = 50, 'son 50 APU y no se duplican al repetir';
+  assert (select string_agg(code, ', ' order by code) from public.master_tasks where source_metadata->>'version' = '2026-12-locales-edificios' and not is_active) = 'OF-DOC-201, OF-DOC-202, OF-DOC-203', 'solo quedan ocultas las tres de honorarios';
+  assert (select string_agg(code, ', ' order by code) from public.resources where code like 'OF-LE-%' and not is_active) = 'OF-LE-S10, OF-LE-S11, OF-LE-S12', 'solo quedan ocultos los tres honorarios';
   assert (select count(*) from public.resources where code like 'OF-LE-%') = 50, 'son 50 insumos y no se duplican al repetir';
   assert (select count(*) from public.resources where code like 'OF-LE-%' and coalesce(pricing_notes, '') = '') = 0, 'cada precio dice de dónde sale';
   assert (select count(*) from costos_le where costo > 0 and (oficios > 0 or code like 'OF-DOC-%')) = 50, 'todas tienen costo, y mano de obra salvo las profesionales';

@@ -10,6 +10,7 @@ Los locales comerciales, los edificios y las obras exteriores usan tareas que no
 - `catalogMedia.ts`: las tareas nuevas que no corresponden a una ficha parecida quedan sin ficha.
 - `autoPlan.ts`: la coordinación de gremios, los ensayos y la escalera provisoria se estiran a toda la obra; los cateos van con los trabajos previos. Ninguna tarea anterior cambia de etapa.
 - No se modifican presupuestos ni catálogos de empresas.
+- Dirección de obra, coordinación de gremios e informe técnico de patologías (`OF-DOC-201` a `203`, insumos `OF-LE-S10` a `S12`) se cargan ocultos (`is_active = false`): los honorarios no están validados. Se ofrecen 47 tareas. Para mostrarlos hay que cargar el valor y activar la tarea y su insumo.
 
 ## Criterios
 | Dato | Criterio |

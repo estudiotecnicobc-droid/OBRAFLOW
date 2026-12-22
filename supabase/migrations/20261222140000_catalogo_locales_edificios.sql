@@ -5,6 +5,8 @@
 --     dicen «Estimado» no tienen fuente comercial y hay que verificarlos.
 --   · 50 APU: preliminares (7), aberturas (7), carpintería de madera (4), herrería (7), equipamiento (6),
 --     terminaciones especiales (5), exteriores (10) y profesionales (4).
+--   · Dirección de obra, coordinación de gremios e informe técnico (OF-DOC-201 a 203, insumos OF-LE-S10 a
+--     S12) se cargan ocultos (is_active = false) hasta tener honorarios validados. Se ofrecen 47.
 --
 -- source_metadata.rendimiento: «derivado» = sale de APU que ya estaban en el catálogo;
 -- «estimado» = criterio de ObraFlow, a validar en obra.
@@ -172,6 +174,9 @@ INSERT INTO _of_tasks VALUES
   ('OF-DOC-204', 'Mensura', 'u', '38 DOCUMENTOS CONFORME A OBRA', 'Mensura de un lote urbano con plano registrado, a cargo de un agrimensor.',
    'Los aranceles y plazos cambian según la jurisdicción. Pedí cotización: el valor es solo una previsión.', 1, 'estimado');
 
+CREATE TEMP TABLE _of_ocultos (code text) ON COMMIT DROP;
+INSERT INTO _of_ocultos VALUES ('OF-DOC-201'), ('OF-DOC-202'), ('OF-DOC-203'), ('OF-LE-S10'), ('OF-LE-S11'), ('OF-LE-S12');
+
 CREATE TEMP TABLE _of_yields (task_code text, res_code text, qty numeric) ON COMMIT DROP;
 INSERT INTO _of_yields VALUES
   ('OF-PRE-201', 'OF-MO-OF', 1), ('OF-PRE-201', 'OF-MO-AY', 1), ('OF-PRE-201', 'OF-S-SIL', 0.004),
@@ -239,10 +244,10 @@ BEGIN
   END IF;
 
   UPDATE public.resources r SET name = s.name, unit = s.unit, type = s.type, base_cost = s.cost,
-         pricing_notes = s.notes, commercial_unit = s.unit, conversion_factor = 1, is_active = true
+         pricing_notes = s.notes, commercial_unit = s.unit, conversion_factor = 1, is_active = s.code NOT IN (SELECT code FROM _of_ocultos)
     FROM _of_res s WHERE r.catalog_id = v_cat AND r.code = s.code;
   INSERT INTO public.resources (catalog_id, organization_id, code, name, unit, type, base_cost, pricing_notes, commercial_unit, conversion_factor, is_active)
-  SELECT v_cat, NULL, s.code, s.name, s.unit, s.type, s.cost, s.notes, s.unit, 1, true
+  SELECT v_cat, NULL, s.code, s.name, s.unit, s.type, s.cost, s.notes, s.unit, 1, s.code NOT IN (SELECT code FROM _of_ocultos)
     FROM _of_res s
    WHERE NOT EXISTS (SELECT 1 FROM public.resources r WHERE r.catalog_id = v_cat AND r.code = s.code);
 
@@ -261,12 +266,12 @@ BEGIN
                                        daily_yield, fixed_cost, tags, source_metadata, is_active)
       VALUES (NULL, t.code, t.name, t.unit, t.category, t.description, t.specifications, t.daily_yield, 0,
               '["base-maestra","locales-edificios"]'::jsonb,
-              jsonb_build_object('source', 'catalogo-obraflow', 'version', '2026-12-locales-edificios', 'rendimiento', t.basis), true)
+              jsonb_build_object('source', 'catalogo-obraflow', 'version', '2026-12-locales-edificios', 'rendimiento', t.basis), t.code NOT IN (SELECT code FROM _of_ocultos))
       RETURNING id INTO v_id;
     ELSE
       UPDATE public.master_tasks SET
         name = t.name, unit = t.unit, category = t.category, description = t.description,
-        specifications = t.specifications, daily_yield = t.daily_yield, is_active = true, updated_at = now()
+        specifications = t.specifications, daily_yield = t.daily_yield, is_active = t.code NOT IN (SELECT code FROM _of_ocultos), updated_at = now()
       WHERE id = v_id;
     END IF;
     DELETE FROM public.catalog_task_yields WHERE master_task_id = v_id;
