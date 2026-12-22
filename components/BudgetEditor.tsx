@@ -47,6 +47,8 @@ import { analyzeBudgetHealth, ignoreKey, type HealthIssueId, type HealthRow } fr
 import { BudgetHealthBar } from './BudgetHealthBar';
 import { getProjectStage } from './ProjectStage';
 import { usePlanningHistory } from '../hooks/usePlanningHistory';
+import { searchTasks } from '../src/features/catalog-search/taskSearch';
+import { withoutRepeated } from '../src/features/quickBudget/taskFamilies';
 
 interface BudgetEditorProps {
   onNavigate?: (tab: string) => void;
@@ -1805,8 +1807,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                               // Normalize: strip accents, lowercase, trim
                               const normCat = (s: string) =>
                                   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-                              // Sin acentos: «latex» encuentra «Látex».
-                              const search = normCat(taskSearch);
+                              const search = taskSearch.trim();
                               const normPanel = normCat(configPanel.category);
 
                               const activeMasterTasks = masterTasks.filter(mt => mt.isActive);
@@ -1819,27 +1820,22 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                   return n === normPanel || n.includes(normPanel) || normPanel.includes(n);
                               };
 
-                              const sameCatMaster = activeMasterTasks.filter(mt =>
-                                  isSameCat(mt.category) &&
-                                  (!search || normCat(mt.name).includes(search))
-                              );
-                              const otherCatMaster = activeMasterTasks.filter(mt =>
-                                  !isSameCat(mt.category) &&
-                                  (!search || normCat(mt.name).includes(search))
-                              );
+                              const foundMaster = searchTasks(activeMasterTasks, search);
+                              const sameCatMaster = foundMaster.filter(mt => isSameCat(mt.category));
+                              const otherCatMaster = foundMaster.filter(mt => !isSameCat(mt.category));
 
                               const allMasterIds = new Set(activeMasterTasks.map(mt => mt.id));
-                              const catProjectTasks = tasks.filter(t =>
+                              const catProjectTasks = searchTasks<Task>(tasks.filter(t =>
                                   t.category === configPanel.category &&
-                                  (!t.masterTaskId || !allMasterIds.has(t.masterTaskId)) &&
-                                  (!search || normCat(t.name).includes(search))
-                              );
+                                  (!t.masterTaskId || !allMasterIds.has(t.masterTaskId))
+                              ), search);
 
                               const orgCodes = new Set(activeMasterTasks.filter(mt => mt.code).map(mt => normCat(mt.code!)));
                               const panelRubro = officialRubro(configPanel.category);
-                              const freeGlobals = (configPanel.mode === 'add' ? globalTasks ?? [] : []).filter(g =>
-                                  !(g.code && orgCodes.has(normCat(g.code))) &&
-                                  (!search || normCat(g.name).includes(normCat(search))));
+                              const freeGlobals = searchTasks(
+                                  withoutRepeated<MasterTask>(configPanel.mode === 'add' ? globalTasks ?? [] : [])
+                                      .filter(g => !(g.code && orgCodes.has(normCat(g.code)))),
+                                  search);
                               const sameCatGlobal = freeGlobals.filter(g => officialRubro(g.category, g.name) === panelRubro);
                               const otherCatGlobal = search
                                   ? freeGlobals.filter(g => officialRubro(g.category, g.name) !== panelRubro).slice(0, 40)
@@ -1905,7 +1901,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                                           <input
                                               className="w-full pl-8 pr-7 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                                              placeholder="Buscar en todas las APUs..."
+                                              placeholder="Buscar tarea: muro hueco 18, pileta de patio, H°A°…"
                                               value={taskSearch}
                                               onChange={e => { setTaskSearch(e.target.value); setDuplicateWarning(false); }}
                                           />

@@ -37,7 +37,7 @@ export const RELLENO_NODE = '03r';
 const RELLENO = /relleno/i;
 /** Capa aisladora horizontal: antes de levantar los muros. */
 export const CAPA_NODE = '07h';
-const CAPA = /capa aisladora|aislaci[oó]n horizontal/i;
+const CAPA = /capa aisladora|aislaci[oó]n horizontal|caj[oó]n hidr[oó]fugo/i;
 /** Aislación bajo contrapiso: antes del contrapiso. */
 export const BAJO_CONTRAPISO_NODE = '07c';
 const BAJO_CONTRAPISO = /bajo (?:el )?(?:contrapiso|piso)/i;

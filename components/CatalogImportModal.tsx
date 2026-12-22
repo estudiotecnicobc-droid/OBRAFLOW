@@ -44,12 +44,14 @@ export function CatalogImportModal({ organizationId, globalTasks, onClose, onSuc
     setLoading(true);
     setError(null);
     try {
+      // Por código: así no entran las tareas repetidas, que no están en globalTasks.
+      const codes = mode === 'selection' ? selCodes
+        : globalTasks.filter(t => mode === 'full' || selCategories.includes(t.category ?? '')).flatMap(t => t.code ? [t.code] : []);
       const params: ImportCatalogParams = {
         organizationId,
-        mode,
+        mode: mode === 'prices_only' ? mode : 'selection',
         priceStrategy,
-        categories:      mode === 'category'  ? selCategories : undefined,
-        masterTaskCodes: mode === 'selection' ? selCodes      : undefined,
+        masterTaskCodes: mode === 'prices_only' ? undefined : codes,
       };
       const res = await importGlobalCatalogToOrg(params);
       setResult(res);

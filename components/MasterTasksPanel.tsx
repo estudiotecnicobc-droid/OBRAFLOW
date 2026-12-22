@@ -19,6 +19,8 @@ import { MasterTask, MasterTaskMaterial, MasterTaskLabor, MasterTaskEquipment } 
 import { APUTechnicalReportDrawer } from '../src/features/reports/APUTechnicalReportDrawer';
 import { generateId } from '../utils/generateId';
 import { suggestTaskCode } from '../utils/codeGenerator';
+import { searchTasks } from '../src/features/catalog-search/taskSearch';
+import { withoutRepeated } from '../src/features/quickBudget/taskFamilies';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -554,7 +556,7 @@ export const MasterTasksPanel: React.FC = () => {
     if (catalog !== 'global') return;
     setGlobalLoading(true);
     masterTasksService.listGlobal()
-      .then(setGlobalTasks)
+      .then(ts => setGlobalTasks(withoutRepeated(ts)))
       .catch((e: any) => showMsg('error', e.message ?? 'Error al cargar el catálogo global.'))
       .finally(() => setGlobalLoading(false));
   }, [catalog]);
@@ -757,21 +759,12 @@ export const MasterTasksPanel: React.FC = () => {
     return ['ALL', ...rubros, ...taskCats];
   }, [rubros, tasks]);
 
-  const filtered = useMemo(() => {
-    const q = search.toLowerCase();
-    return tasks.filter(t => {
-      const matchCat = filterCat === 'ALL' || t.category === filterCat;
-      const matchSearch = !q || t.name.toLowerCase().includes(q) || (t.code ?? '').toLowerCase().includes(q);
-      return matchCat && matchSearch;
-    });
-  }, [tasks, search, filterCat]);
+  const filtered = useMemo(
+    () => searchTasks(tasks.filter(t => filterCat === 'ALL' || t.category === filterCat), search),
+    [tasks, search, filterCat],
+  );
 
-  const filteredGlobal = useMemo(() => {
-    const q = search.toLowerCase();
-    return globalTasks.filter(t =>
-      !q || t.name.toLowerCase().includes(q) || (t.code ?? '').toLowerCase().includes(q),
-    );
-  }, [globalTasks, search]);
+  const filteredGlobal = useMemo(() => searchTasks(globalTasks, search), [globalTasks, search]);
 
   // Fix: "ya en presupuesto" — verificar contra project.items (budget_items reales),
   // no contra tasks completo. Evita falsos positivos con tasks huérfanas (creadas

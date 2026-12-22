@@ -31,6 +31,9 @@ describe('catalogMedia', () => {
   it('no inventa ficha si no hay coincidencia', () => {
     expect(f('Limpieza final de obra', '02 TRABAJOS PRELIMINARES')).toBeNull();
     expect(f('Pintura látex interior', '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS')).toBeNull();
+    expect(f('Losa alveolar pretensada', '05 ESTRUCTURAS RESISTENTES')).toBeNull();
+    expect(f('Encamisado de columnas', '05 ESTRUCTURAS RESISTENTES')).toBeNull();
+    expect(f('Tabique de ladrillo común de canto (panderete)', '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS')).toBeNull();
   });
 
   it('tiene imagen representativa por rubro', () => {
