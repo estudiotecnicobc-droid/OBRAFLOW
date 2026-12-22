@@ -72,7 +72,7 @@ const RULES: { slug: string; rubros: string[]; re: RegExp; seco?: boolean }[] = 
 ];
 
 // Se parecen por el nombre a otra tarea, pero la ficha de esa otra no les corresponde.
-const SIN_FICHA = /alveolar|nervurad|casetonad|aligerante|viguetas y bloques de poliestireno|encamisad|panderete|cantilever|cementicia de subsuelo|pilar de/;
+const SIN_FICHA = /alveolar|nervurad|casetonad|aligerante|viguetas y bloques de poliestireno|encamisad|panderete|cantilever|cementicia de subsuelo|pilar de|demolicion de tabique de placa|bunas en revoque|arcilla expandida|hormigon celular|pvc o tpo|geotextil transitable|alero de/;
 
 // Imagen representativa de cada rubro.
 const RUBRO_FICHA: Record<string, string> = {
