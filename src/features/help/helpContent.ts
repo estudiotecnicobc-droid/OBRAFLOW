@@ -872,6 +872,22 @@ export const CHANGELOG: ChangelogEntry[] = [
     articleId: 'catalogos',
   },
   {
+    id: '2026-12-22-asistente-imagenes',
+    date: '2026-12-22',
+    tag: 'mejora',
+    title: 'Imágenes para elegir sin ser del rubro',
+    body: 'Al crear una obra, cada opción de sistema constructivo, fundación, paredes, techo, pisos, ventanas, gas o calefacción muestra su imagen y una explicación en una línea. En las medidas, una casa marca en naranja qué es el frente, el fondo, la altura, la superficie o los tabiques. Los trabajos puntuales de Presupuesto rápido también tienen imágenes nuevas.',
+    articleId: 'crear-obra',
+  },
+  {
+    id: '2026-12-22-insumos-apu',
+    date: '2026-12-22',
+    tag: 'corrección',
+    title: 'Tres tareas del catálogo tenían un insumo equivocado',
+    body: 'En el Catálogo ObraFlow, «Puerta placa con marco», «Canaleta y bajada pluvial» y «Cajas de pase» ahora llevan la puerta, la canaleta y la caja que corresponden, con su precio. Los presupuestos ya cargados no cambian. También se corrigieron las copias de las empresas que las usaban sin cambios. Si modificaste alguna de estas tareas en tu catálogo, quedó como la dejaste: revisá sus insumos.',
+    articleId: 'catalogos',
+  },
+  {
     id: '2026-12-21-asistente-inicio',
     date: '2026-12-21',
     tag: 'nuevo',

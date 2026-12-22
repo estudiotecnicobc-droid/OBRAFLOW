@@ -17,3 +17,12 @@ Empresa «test», obras «QA · …».
 - [ ] Reforma con solo pintura: no trae pisos, baños ni cocina.
 - [ ] Celular: pasos completos, total visible al pie en Medidas.
 - [ ] Con la migración de steel frame aplicada: aparece la opción y ninguna tarea queda sin precio.
+
+## Imágenes y explicaciones
+
+- [ ] Los cuatro tipos de obra y los trabajos puntuales muestran su imagen.
+- [ ] Cada opción con imagen tiene su nombre, una explicación corta y la marca de elegida.
+- [ ] Superficie, frente, fondo, altura, perímetro y tabiques muestran la casa con esa parte en naranja.
+- [ ] Al pasar de muros portantes a steel frame cambian las terminaciones exteriores y sus imágenes.
+- [ ] «No lleva» y «Queda el actual» se ven sin imagen, con un ícono.
+- [ ] En celular las opciones se ven de a dos y no hay desplazamiento horizontal.

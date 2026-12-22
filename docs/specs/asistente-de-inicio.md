@@ -12,6 +12,13 @@
 - La carga corre en segundo plano (`StartBudgetSeeder`) con la misma tarjeta de la obra de ejemplo. No se modifica `ERPContext`.
 - Las respuestas quedan en `localStorage` por obra, para que un rubro agregado después use la misma geometría. En otro navegador se parte de la superficie y el sistema guardados en la obra.
 
+## Imágenes y ayuda para quien no es del rubro
+
+- `public/catalogo/asistente/*.webp`: 88 imágenes (600 × 400) generadas con IA (GPT y Gemini) a partir del pedido `claude/prompt-imagenes-asistente.md` del proyecto. Nombre: `<campo>-<valor>`, `medida-<nombre>`, `obra-<tipo>` y `trabajo-<plantilla>`.
+- `optionImage.ts`: qué imagen le toca a cada opción, medida, tipo de obra y trabajo puntual. Una opción nueva en `obraModel.ts` necesita su imagen; lo controla `optionImage.test.ts`, que también avisa si sobra o falta un archivo.
+- `plainHelp.ts`: qué es cada opción y cada campo difícil, en una línea.
+- Son ilustrativas: no representan detalles constructivos ni conexiones reales.
+
 ## Criterios de estimación
 | Dato | Criterio |
 |---|---|
