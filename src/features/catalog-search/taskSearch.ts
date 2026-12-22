@@ -125,6 +125,19 @@ const SYNONYMS: Record<string, string[]> = {
   instal: ['colocacion'],
   wifi: ['datos', 'cableado estructurado'],
   descarg: ['puesta a tierra'],
+  contain: ['contenedor'],
+  blindex: ['vidrio templado', 'vidriera'],
+  plegabl: ['plegadiz'],
+  correder: ['corrediz'],
+  gato: ['marinera'],
+  alambrad: ['alambre', 'malla electrosoldada'],
+  guardarrop: ['locker', 'vestidor'],
+  letrer: ['cartel'],
+  marquesin: ['cartel luminoso'],
+  bajad: ['vado', 'rampa'],
+  estacionamient: ['cochera'],
+  honorari: ['direccion de obra', 'coordinacion de gremios'],
+  coordinador: ['coordinacion'],
 };
 
 interface Haystack { name: string; nameWords: string[]; rest: string; restWords: string[]; cat: string[]; code: string }

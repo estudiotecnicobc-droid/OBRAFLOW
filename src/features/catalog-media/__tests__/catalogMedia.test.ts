@@ -38,6 +38,7 @@ describe('catalogMedia', () => {
     expect(f('Contrapiso de arcilla expandida', '09 CONTRAPISOS')).toBeNull();
     expect(f('Detector de gas y monóxido', '25 INSTALACIÓN DE GAS')).toBeNull();
     expect(f('Captación de agua de lluvia', '23 INSTALACIÓN SANITARIA')).toBeNull();
+    expect(f('Puerta corrediza tipo granero', '18 CARPINTERÍA DE MADERA')).toBeNull();
     expect(f('Tabique de ladrillo común de canto (panderete)', '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS')).toBeNull();
   });
 

@@ -57,7 +57,7 @@ jobs:
         run: supabase/tests/planificacion/run.sh
       - name: Funciones privilegiadas contra otra empresa (C-002)
         run: supabase/tests/funciones/run.sh
-      - name: Catálogo (APU de steel frame, obra gruesa, refacciones e instalaciones)
+      - name: Catálogo (APU de steel frame, obra gruesa, refacciones, instalaciones y locales y edificios)
         run: supabase/tests/catalogo/run.sh
 
   precios:

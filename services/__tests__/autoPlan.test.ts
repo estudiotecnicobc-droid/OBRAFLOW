@@ -108,6 +108,13 @@ describe('autoPlan con mampostería portante', () => {
     expect(node('26 INSTALACIÓN ELÉCTRICA', 'Montante eléctrica')).toBe('26a');
   });
 
+  it('los servicios de toda la obra no se encadenan y los cateos van antes de demoler', () => {
+    const node = (rubro: string, name: string) => planNode({ id: 'x', rubro, name });
+    expect(node('38 DOCUMENTOS CONFORME A OBRA', 'Coordinación de gremios')).toBe('gen');
+    expect(node('02 TRABAJOS PRELIMINARES', 'Ensayo de probetas de hormigón')).toBe('gen');
+    expect(node('02 TRABAJOS PRELIMINARES', 'Cateo de estructura existente')).toBe(PREVIOS_NODE);
+  });
+
   it('la vista previa lista mampostería antes que estructura', () => {
     const order = planOrderFor({ loadBearing: true });
     expect(order.indexOf('06')).toBeLessThan(order.indexOf('05'));

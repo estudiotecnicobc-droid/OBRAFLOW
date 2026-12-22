@@ -30,7 +30,7 @@ type Pred = string | [string, LinkType, number];
 export const PREVIOS_NODE = '00';
 /** Cierre de obra: va después de todo lo demás. */
 export const FINAL_NODE = 'fin';
-const PREVIOS = /protecci[oó]n|retiro y reubicaci[oó]n de muebles|vaciado del ambiente|corte (?:y anulaci[oó]n )?(?:provisori[oa] )?de (?:gas|agua|luz|energ)|anulaci[oó]n provisoria|desconexi[oó]n|apuntalamiento|vallado|cerco perimetral|relevamiento|informe t[eé]cnico|aviso de obra|permiso|silleta|anclaje|l[ií]nea de vida|andamio/i;
+const PREVIOS = /protecci[oó]n|retiro y reubicaci[oó]n de muebles|vaciado del ambiente|corte (?:y anulaci[oó]n )?(?:provisori[oa] )?de (?:gas|agua|luz|energ)|anulaci[oó]n provisoria|desconexi[oó]n|apuntalamiento|vallado|cerco perimetral|relevamiento|informe t[eé]cnico|aviso de obra|permiso|silleta|cateo|anclaje|l[ií]nea de vida|andamio/i;
 const FINAL = /limpieza final|retiro de protecciones|entrega de obra/i;
 /** Relleno interior: va después de las fundaciones, aunque sea del rubro 03. */
 export const RELLENO_NODE = '03r';
@@ -150,7 +150,7 @@ const STAGE_B = /coloc|artefact|grifer|tablero|luminar|aplique|timbre|ventilador
 const STAGE_A = /preinstalaci|conducto|ca[ñn]er[ií]a|desag[uü]e|distribuci|boca|c[aá]mara de inspecci|c[aá]mara s[eé]ptica|pozo/i;
 
 /** Gastos que duran toda la obra: no se encadenan y se estiran a todo el plazo. */
-const OVERHEAD = /seguro|seguridad e higiene|ba[ñn]o qu[ií]mico|alquiler|vigilancia|sereno|limpieza peri[oó]dica|agua y energ[ií]a|direcci[oó]n de obra|conducci[oó]n|jefe de obra|cartel de obra|obrador/i;
+const OVERHEAD = /seguro|seguridad e higiene|ba[ñn]o qu[ií]mico|alquiler|vigilancia|sereno|limpieza peri[oó]dica|agua y energ[ií]a|direcci[oó]n de obra|conducci[oó]n|jefe de obra|cartel de obra|obrador|coordinaci[oó]n de gremios|probetas|escalera provisoria/i;
 export const OVERHEAD_NODE = 'gen';
 
 /** Nodo del plan al que pertenece una tarea: "23a", "23b", "gen" o el número de rubro. */
