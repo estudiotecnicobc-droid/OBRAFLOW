@@ -57,6 +57,8 @@ jobs:
         run: supabase/tests/planificacion/run.sh
       - name: Funciones privilegiadas contra otra empresa (C-002)
         run: supabase/tests/funciones/run.sh
+      - name: Insumos corregidos del Catálogo ObraFlow
+        run: supabase/tests/catalogo_insumos/run.sh
 
   precios:
     name: Migraciones motor de precios
