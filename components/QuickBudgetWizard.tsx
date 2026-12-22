@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, ArrowLeft, ArrowRight, Check, Zap, Loader2, Info, Search, Layers, Home, Hammer, Store, PlusSquare } from 'lucide-react';
+import { X, ArrowLeft, ArrowRight, Check, Zap, Loader2, Info, Search, Layers, Ban, BedDouble, Bath, DoorClosed, DoorOpen, AppWindow, CalendarDays } from 'lucide-react';
 import type { MasterTask, Project } from '../types';
 import { todayInBuenosAires } from '../services/evmCurve';
 import { masterTasksService } from '../services/masterTasksSupabaseService';
@@ -12,6 +12,8 @@ import {
   buildObraRows, GROUP_LABEL, OBRA_TYPES, obraProjectData, obraType, resolveObra, rubroValues, systemFromName,
   type ObraGroup, type ObraInput, type ObraTipo,
 } from '../src/features/startWizard/obraModel';
+import { hasOptionImages, measureImage, obraTypeImage, optionImage, workImage } from '../src/features/startWizard/optionImage';
+import { FIELD_HELP, OPTION_HELP } from '../src/features/startWizard/plainHelp';
 import { STEEL_MARKER_CODE } from '../src/features/startWizard/steelTemplate';
 import type { ObraAnswers } from '../src/features/startWizard/pendingBudget';
 import { DecimalInput } from './DecimalInput';
@@ -58,8 +60,9 @@ const norm = (s?: string) => (s ?? '').trim().toLowerCase();
 const fmt = (x: number) => x.toLocaleString('es-AR', { maximumFractionDigits: 2 });
 const money = (x: number) => `$ ${Math.round(x).toLocaleString('es-AR')}`;
 
-const OBRA_ICON: Record<ObraTipo, React.ReactNode> = {
-  casa: <Home size={20} />, ampliacion: <PlusSquare size={20} />, reforma: <Hammer size={20} />, local: <Store size={20} />,
+const FIELD_ICON: Record<string, React.ReactNode> = {
+  dorm: <BedDouble size={15} />, ban: <Bath size={15} />, toi: <Bath size={15} />, priv: <DoorClosed size={15} />,
+  nven: <AppWindow size={15} />, sven: <AppWindow size={15} />, pint: <DoorClosed size={15} />, pext: <DoorOpen size={15} />, mes: <CalendarDays size={15} />,
 };
 const GROUPS: ObraGroup[] = ['medidas', 'alcance', 'sistema', 'terminaciones', 'instalaciones', 'estimado'];
 
@@ -83,10 +86,41 @@ const KEY_QUANTITIES: { label: string; unit: string; of: (rows: QuickSelection[]
 const WizardField: React.FC<{
   id: string; input: QuickInput | ObraInput; value: number; options?: { value: number; label: string }[];
   onChange: (n: number) => void; hint?: string; onReset?: () => void;
-}> = ({ id, input: inp, value, options, onChange, hint, onReset }) => (
-  <div className="space-y-1">
-    <label htmlFor={id} className="text-sm font-semibold text-slate-700 block">{inp.label}</label>
-    {inp.kind === 'option' && options ? (
+  /** Con imágenes y explicaciones simples (obra completa). */
+  illustrated?: boolean;
+}> = ({ id, input: inp, value, options, onChange, hint, onReset, illustrated }) => {
+  const measure = illustrated && inp.kind === 'number' ? measureImage(inp.key) : null;
+  return (
+  <div className={measure ? 'flex items-start gap-3' : undefined}>
+  {measure && <img src={measure} alt="" width={600} height={400} loading="lazy" className="w-28 h-auto rounded-lg shrink-0" />}
+  <div className="space-y-1 min-w-0">
+    <label htmlFor={id} className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+      {illustrated && !measure && FIELD_ICON[inp.key] && <span className="text-slate-400" aria-hidden="true">{FIELD_ICON[inp.key]}</span>}
+      {inp.label}
+    </label>
+    {illustrated && FIELD_HELP[inp.key] && <p className="text-xs text-slate-500">{FIELD_HELP[inp.key]}</p>}
+    {inp.kind === 'option' && options && illustrated && hasOptionImages(inp.key) ? (
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1" role="radiogroup" aria-label={inp.label}>
+        {options.map(o => {
+          const on = value === o.value, image = optionImage(inp.key, o.value);
+          return (
+            <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
+              className={`text-left rounded-lg border overflow-hidden flex flex-col ${on ? 'border-orange-500 ring-1 ring-orange-500 bg-orange-50' : 'border-slate-200 hover:border-slate-400'}`}>
+              <span className="relative block w-full">
+                {image
+                  ? <img src={image} alt="" width={600} height={400} loading="lazy" className="w-full h-auto block" />
+                  : <span className="flex aspect-[3/2] items-center justify-center bg-slate-100 text-slate-400"><Ban size={28} /></span>}
+                {on && <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-orange-600 text-white flex items-center justify-center"><Check size={13} /></span>}
+              </span>
+              <span className="block px-2.5 py-2">
+                <span className={`block text-xs font-semibold ${on ? 'text-orange-900' : 'text-slate-800'}`}>{o.label}</span>
+                {OPTION_HELP[inp.key]?.[o.value] && <span className="block text-xs text-slate-600 mt-0.5 leading-snug">{OPTION_HELP[inp.key][o.value]}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    ) : inp.kind === 'option' && options ? (
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label={inp.label}>
         {options.map(o => (
           <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
@@ -120,7 +154,9 @@ const WizardField: React.FC<{
     {inp.note && <p className="text-xs text-slate-500">{inp.note}</p>}
     {hint && <p role="status" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">{hint}</p>}
   </div>
-);
+  </div>
+  );
+};
 
 const SOURCE_BADGE: Record<QuickSource['kind'], { label: string; cls: string; title: string }> = {
   org: { label: 'En tu catálogo', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', title: 'Se usa el análisis de precio de tu catálogo.' },
@@ -129,11 +165,9 @@ const SOURCE_BADGE: Record<QuickSource['kind'], { label: string; cls: string; ti
 };
 
 // La plantilla de placa de yeso se reemplaza por la de sistemas Durlock.
-const OBRA_IMAGES = new Set(['cocina', 'muro', 'pintura', 'piso', 'terraza', 'durlock', 'frente', 'vereda', 'electrica', 'ampliacion']);
-const obraImage = (id: string) => (OBRA_IMAGES.has(id) ? `/catalogo/obras/${id}.svg` : null);
 /** Imagen del paso de datos: la de la obra completa o, si es un rubro, su esquema representativo. */
 const stepImage = (t: QuickTemplate) => {
-  const obra = obraImage(t.id);
+  const obra = workImage(t.id);
   if (obra) return obra;
   const f = rubroFicha(t.rubros[0]?.rubro);
   return f ? fichaImage(f) : null;
@@ -419,7 +453,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({
                   {OBRA_TYPES.map(t => (
                     <button key={t.id} onClick={() => pickObra(t.id)} disabled={rubroTemplates.length === 0}
                       className="text-left p-4 border border-slate-200 rounded-xl hover:border-orange-400 hover:shadow-sm transition-all flex gap-3 items-start disabled:opacity-50">
-                      <span className="w-10 h-10 rounded-lg bg-orange-50 text-orange-700 flex items-center justify-center shrink-0">{OBRA_ICON[t.id]}</span>
+                      <img src={obraTypeImage(t.id)} alt="" width={600} height={400} className="w-32 h-auto rounded-lg shrink-0" />
                       <span className="min-w-0">
                         <span className="block font-bold text-sm text-slate-800">{t.name}</span>
                         <span className="block text-xs text-slate-500 mt-1 leading-relaxed">{t.description}</span>
@@ -437,7 +471,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({
                     return (
                       <button key={t.id} onClick={() => pick([t])}
                         className="text-left p-4 border border-slate-200 rounded-xl hover:border-orange-400 hover:shadow-sm transition-all flex gap-3 items-start">
-                        {obraImage(t.id) && <img src={obraImage(t.id)!} alt="" className="w-24 h-16 object-cover rounded-lg shrink-0" loading="lazy" />}
+                        {workImage(t.id) && <img src={workImage(t.id)!} alt="" className="w-24 h-16 object-cover rounded-lg shrink-0" loading="lazy" />}
                         <span className="min-w-0">
                           <span className="block font-bold text-sm text-slate-800">{t.name}</span>
                           <span className="block text-xs text-slate-500 mt-1 leading-relaxed">{t.description}</span>
@@ -510,9 +544,11 @@ export const QuickBudgetWizard: React.FC<Props> = ({
                             const allowed = i.allowed?.(obraV);
                             const options = i.options?.filter(o => (!allowed || allowed.includes(o.value)) && !(i.key === 'sis' && o.value === 3 && !hasSteel));
                             return (
-                              <WizardField key={i.key} id={`qb-obra-${i.key}`} input={i} value={obraV[i.key]} options={options}
-                                onChange={n => setAnswer(i.key, n)} hint={i.hint?.(obraV)}
-                                onReset={i.auto && i.kind === 'number' && touched[i.key] !== undefined ? () => resetAnswer(i.key) : undefined} />
+                              <div key={i.key} className={(g === 'medidas' || g === 'alcance') && i.kind === 'option' ? 'sm:col-span-2' : undefined}>
+                                <WizardField illustrated id={`qb-obra-${i.key}`} input={i} value={obraV[i.key]} options={options}
+                                  onChange={n => setAnswer(i.key, n)} hint={i.hint?.(obraV)}
+                                  onReset={i.auto && i.kind === 'number' && touched[i.key] !== undefined ? () => resetAnswer(i.key) : undefined} />
+                              </div>
                             );
                           })}
                         </div>
@@ -700,7 +736,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({
           )}
           {step === 3 && <div className="flex-1 sm:hidden" />}
           {step === 2 && obra && pricesReady && (
-            <p className="lg:hidden text-sm font-bold text-slate-900 flex-1">{money(estimate.total)}<span className="block text-xs font-normal text-slate-500">costo directo estimado</span></p>
+            <p className="lg:hidden text-sm font-bold text-slate-900 flex-1"><span className="whitespace-nowrap">{money(estimate.total)}</span><span className="block text-xs font-normal text-slate-500">costo directo estimado</span></p>
           )}
           {step !== 3 && <div className={`flex-1 ${step === 2 && obra ? 'hidden lg:block' : ''}`} />}
           {creating && step <= 1 && (
