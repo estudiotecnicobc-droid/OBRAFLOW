@@ -21,6 +21,7 @@ import { DocumentManager } from './components/DocumentManager';
 import { QualityControl } from './components/QualityControl';
 import { ProjectHub } from './components/ProjectHub';
 import { DemoSeeder } from './components/DemoSeeder';
+import { StartBudgetSeeder } from './components/StartBudgetSeeder';
 import { APUBuilder } from './components/APUBuilder';
 import { isAdminPath, leaveAdminPanel, openAdminPanel } from './src/features/admin/adminRoute';
 import { UpdatePassword } from './components/UpdatePassword';
@@ -242,6 +243,7 @@ const AppContent = () => {
     <Layout activeTab={activeTab} setActiveTab={setActiveTab}>
       {renderContent()}
       <DemoSeeder onDone={setActiveTab} />
+      <StartBudgetSeeder onStart={() => setActiveTab('budget')} />
     </Layout>
   );
 };
