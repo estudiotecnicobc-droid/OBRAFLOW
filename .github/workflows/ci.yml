@@ -57,6 +57,8 @@ jobs:
         run: supabase/tests/planificacion/run.sh
       - name: Funciones privilegiadas contra otra empresa (C-002)
         run: supabase/tests/funciones/run.sh
+      - name: Invitaciones (solo la cuenta del email invitado)
+        run: supabase/tests/invitaciones/run.sh
       - name: Catálogo (APU de steel frame, obra gruesa, refacciones, instalaciones y locales y edificios)
         run: supabase/tests/catalogo/run.sh
       - name: Insumos corregidos del Catálogo ObraFlow

@@ -27,15 +27,27 @@ function mapRow(r: Record<string, any>): Invitation {
   };
 }
 
+/** Email de invitación en minúsculas y sin espacios (la base compara sin distinguir mayúsculas). */
+export function normalizeInviteEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/** Misma forma que exige la base (invitations_invited_email_format). */
+export function isValidInviteEmail(email: string): boolean {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
+}
+
 export const invitationsService = {
-  async create(orgId: string, role: OrgRole, email?: string): Promise<Invitation> {
+  async create(orgId: string, role: OrgRole, email: string): Promise<Invitation> {
+    const invitedEmail = normalizeInviteEmail(email);
+    if (!isValidInviteEmail(invitedEmail)) throw new Error('Ingresá un email válido para la invitación.');
     const { data: { user } } = await supabase.auth.getUser();
     const { data, error } = await supabase
       .from('invitations')
       .insert({
         organization_id: orgId,
         role,
-        invited_email: email ?? null,
+        invited_email: invitedEmail,
         created_by: user?.id,
       })
       .select()
