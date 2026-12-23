@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildAutoPlan, suggestCrews, planNode, planOrderFor, isLoadBearing, PREVIOS_NODE, FINAL_NODE } from '../autoPlan';
+import { buildAutoPlan, suggestCrews, planNode, planOrderFor, isLoadBearing, PREVIOS_NODE, FINAL_NODE, CAPA_NODE } from '../autoPlan';
 import { computeSchedule, topologicalOrder } from '../scheduleEngine';
 import { LinkType } from '../../types';
 
@@ -92,6 +92,27 @@ describe('autoPlan con mampostería portante', () => {
     const deps = buildAutoPlan(casa, id);
     expect(has(deps, 'losa', 'muro')).toBe(true);
     expect(has(deps, 'muro', 'losa')).toBe(false);
+  });
+
+  it('el cajón hidrófugo va antes de los muros, como la capa aisladora', () => {
+    expect(planNode({ id: 'c', rubro: '07 AISLACIONES EN MUROS', name: 'Cajón hidrófugo completo' })).toBe(CAPA_NODE);
+    expect(planNode({ id: 'm', rubro: '07 AISLACIONES EN MUROS', name: 'Membrana drenante con geotextil' })).toBe('07');
+  });
+
+  it('los equipos nuevos de instalaciones van con las terminaciones y sus cañerías, con la obra gruesa', () => {
+    const node = (rubro: string, name: string) => planNode({ id: 'x', rubro, name });
+    expect(node('23 INSTALACIÓN SANITARIA', 'Mingitorio con válvula')).toBe('23b');
+    expect(node('26 INSTALACIÓN ELÉCTRICA', 'Cargador de vehículo eléctrico')).toBe('26b');
+    expect(node('27 INSTALACIONES ELECTROMECÁNICAS', 'Montacargas')).toBe('27b');
+    expect(node('23 INSTALACIÓN SANITARIA', 'Baño completo: agua y desagües')).toBe('23a');
+    expect(node('26 INSTALACIÓN ELÉCTRICA', 'Montante eléctrica')).toBe('26a');
+  });
+
+  it('los servicios de toda la obra no se encadenan y los cateos van antes de demoler', () => {
+    const node = (rubro: string, name: string) => planNode({ id: 'x', rubro, name });
+    expect(node('38 DOCUMENTOS CONFORME A OBRA', 'Coordinación de gremios')).toBe('gen');
+    expect(node('02 TRABAJOS PRELIMINARES', 'Ensayo de probetas de hormigón')).toBe('gen');
+    expect(node('02 TRABAJOS PRELIMINARES', 'Cateo de estructura existente')).toBe(PREVIOS_NODE);
   });
 
   it('la vista previa lista mampostería antes que estructura', () => {
@@ -238,5 +259,61 @@ describe('autoPlan · solapes y frentes (QA obra 5)', () => {
       ['lat', 17, 3, 6],
       ['cie', 12, 3, 4],
     ]);
+  });
+});
+
+describe('autoPlan · obras exteriores sin edificio (QA obra 6)', () => {
+  let n = 0;
+  const id = () => `x${n++}`;
+  const items = [
+    { id: 'dem', rubro: '01 DEMOLICIONES', name: 'Demolición de vereda existente' },
+    { id: 'rep', rubro: '02 TRABAJOS PRELIMINARES', name: 'Replanteo y nivelación' },
+    { id: 'col', rubro: '05 ESTRUCTURAS RESISTENTES', name: 'Columnas de H°A°' },
+    { id: 'mur', rubro: '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS', name: 'Muro de ladrillo cerámico hueco' },
+    { id: 'ver', rubro: '35 OBRAS EXTERIORES', name: 'Vereda de hormigón con baldosa' },
+  ];
+
+  it('la vereda arranca después de la demolición y los preliminares, sin esperar al muro', () => {
+    const into = buildAutoPlan(items, id).filter(d => d.toTaskId === 'ver').map(d => d.fromTaskId).sort();
+    expect(into).toEqual(['dem', 'rep']);
+  });
+
+  it('en una casa (con pisos) las obras exteriores siguen esperando a la estructura y los muros', () => {
+    const casa = [...items, { id: 'pis', rubro: '11 PISOS', name: 'Porcelanato' }];
+    const into = buildAutoPlan(casa, id).filter(d => d.toTaskId === 'ver').map(d => d.fromTaskId).sort();
+    expect(into).toEqual(['col', 'mur']);
+  });
+});
+
+describe('autoPlan en el cambio de piso de un living (QA obra P1)', () => {
+  const p1 = [
+    { id: 'mue', rubro: '02 TRABAJOS PRELIMINARES', name: 'Retiro y reubicación de muebles', days: 1 },
+    { id: 'pro', rubro: '02 TRABAJOS PRELIMINARES', name: 'Protección de locales lindantes', days: 1 },
+    { id: 'rzo', rubro: '01 DEMOLICIONES', name: 'Retiro de zócalos', days: 1 },
+    { id: 'ppi', rubro: '01 DEMOLICIONES', name: 'Picado de piso existente', days: 2 },
+    { id: 'pco', rubro: '01 DEMOLICIONES', name: 'Picado de contrapiso', days: 3 },
+    { id: 'esc', rubro: '01 DEMOLICIONES', name: 'Retiro de escombros', days: 1 },
+    { id: 'con', rubro: '09 CONTRAPISOS', name: 'Contrapiso de cascote', days: 2 },
+    { id: 'car', rubro: '10 CARPETAS', name: 'Carpeta de nivelación', days: 1 },
+    { id: 'pis', rubro: '11 PISOS', name: 'Colocación de piso cerámico o porcelanato', days: 2 },
+    { id: 'umb', rubro: '11 PISOS', name: 'Umbrales o perfiles de transición', days: 1 },
+    { id: 'zoc', rubro: '12 ZOCALOS', name: 'Colocación de zócalos', days: 1 },
+    { id: 'pue', rubro: '18 CARPINTERÍA DE MADERA', name: 'Rebaje y ajuste de puertas', days: 1 },
+    { id: 'lim', rubro: '90 AUXILIARES', name: 'Limpieza final de obra', days: 1 },
+  ];
+
+  it('sigue el orden de obra: vaciar y proteger, demoler, contrapiso, carpeta, piso, puertas y limpieza', () => {
+    const deps = buildAutoPlan(p1, id);
+    const s = computeSchedule(p1.map(i => ({ id: i.id, quantity: i.days, dailyYield: 1, crewSize: 1 })), deps, '2026-12-21', [1, 2, 3, 4, 5], []);
+    const start = (x: string) => s.get(x)!.start;
+    const end = (x: string) => s.get(x)!.end;
+    expect(planNode(p1[0])).toBe(PREVIOS_NODE);
+    expect(start('mue')).toBe('2026-12-21');
+    expect(end('pro') < start('rzo')).toBe(true);
+    expect(end('esc') < start('con')).toBe(true);
+    expect(end('con') < start('car')).toBe(true);
+    expect(end('car') < start('pis')).toBe(true);
+    expect(end('umb') < start('pue')).toBe(true);
+    for (const x of p1.filter(i => i.id !== 'lim')) expect(end(x.id) < start('lim')).toBe(true);
   });
 });

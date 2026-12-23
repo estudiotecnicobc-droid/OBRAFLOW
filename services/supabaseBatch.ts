@@ -17,7 +17,8 @@ export async function selectInChunks(
     pageSize = 1000,
     orderBy = ['id'],
     concurrency = 4,
-  }: { chunkSize?: number; pageSize?: number; orderBy?: string[]; concurrency?: number } = {}
+    columns = '*',
+  }: { chunkSize?: number; pageSize?: number; orderBy?: string[]; concurrency?: number; columns?: string } = {}
 ): Promise<{ data: Record<string, any>[]; error: { message: string } | null }> {
   const unique = Array.from(new Set(ids.filter(Boolean)));
   const chunks: string[][] = [];
@@ -29,11 +30,11 @@ export async function selectInChunks(
     const rows: Record<string, any>[] = [];
     for (let from = 0; ; from += pageSize) {
       // Orden estable para que la paginación no repita ni saltee filas.
-      let query = supabase.from(table).select('*').in(column, chunk);
+      let query = supabase.from(table).select(columns).in(column, chunk);
       for (const col of orderBy) query = query.order(col, { ascending: true });
       const { data, error } = await query.range(from, from + pageSize - 1);
       if (error) return { rows, error };
-      rows.push(...(data ?? []));
+      rows.push(...((data ?? []) as unknown as Record<string, any>[]));
       if (!data || data.length < pageSize) break;
     }
     return { rows, error: null as { message: string } | null };

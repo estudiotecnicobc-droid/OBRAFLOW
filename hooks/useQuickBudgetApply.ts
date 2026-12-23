@@ -2,13 +2,10 @@ import { useERP } from '../context/ERPContext';
 import { buildImportPayload } from '../services/importMasterTask';
 import { masterTasksService } from '../services/masterTasksSupabaseService';
 import { laborCategoriesService } from '../services/laborCategoriesService';
-import { supabase } from '../services/supabaseClient';
+import { cloneCatalogTasks } from '../services/cloneCatalogTasks';
 import { rubroCategory } from '../src/features/quickBudget/engine';
 import type { QuickSelection } from '../components/QuickBudgetWizard';
 import type { LaborCategory, MasterMaterial, MasterTask } from '../types';
-
-/** Copias simultáneas del Catálogo ObraFlow a la empresa. */
-const CLONE_CONCURRENCY = 6;
 
 export interface QuickApplyResult {
   /** Resumen para mostrar al usuario. */
@@ -71,21 +68,14 @@ export function useQuickBudgetApply({ masterTasks, refetchMasterTasks, masterMat
 
     // 1. Copiar a la empresa los APU que solo están en el catálogo general.
     const globals = rows.filter(r => r.source.kind === 'global');
-    const cloneFailed: string[] = [];
-    const uniqueGlobals = Array.from(new Map(globals.map(r => [r.source.kind === 'global' ? r.source.task.id : '', r])).values());
-    // En lotes paralelos: la copia es idempotente y bloquea por (empresa, tarea).
+    const globalId = (r: QuickSelection) => (r.source.kind === 'global' ? r.source.task.id : '');
+    const uniqueGlobals = Array.from(new Map(globals.map(r => [globalId(r), r])).values());
     let cloned = 0;
-    for (let i = 0; i < uniqueGlobals.length; i += CLONE_CONCURRENCY) {
-      await Promise.all(uniqueGlobals.slice(i, i + CLONE_CONCURRENCY).map(async g => {
-        if (g.source.kind !== 'global') return;
-        const { error } = await supabase.rpc('clone_master_task_to_org', {
-          p_master_task_id: g.source.task.id,
-          p_organization_id: orgId,
-        });
-        if (error) cloneFailed.push(g.task.name);
-        onProgress?.(++cloned, uniqueGlobals.length, 'catalog');
-      }));
-    }
+    const failedIds = await cloneCatalogTasks(
+      uniqueGlobals.map(globalId), orgId,
+      () => onProgress?.(++cloned, uniqueGlobals.length, 'catalog'),
+    );
+    const cloneFailed = uniqueGlobals.filter(g => failedIds.has(globalId(g))).map(g => g.task.name);
     const orgTasks = globals.length > 0 ? await masterTasksService.list(orgId) : masterTasks;
     if (globals.length > 0) refetchMasterTasks();
 

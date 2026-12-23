@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Hammer, Hourglass, Flag, Scissors, Combine, Undo2, Ban, Trash2, Plus, Save, RotateCcw,
   AlertTriangle, Info, CheckCircle2, Loader2, Pencil, ChevronDown, List, GanttChartSquare, TrendingUp,
+  RefreshCw, MoveRight,
 } from 'lucide-react';
-import { Holiday, PlanTask, PlanTaskKind } from '../types';
+import { Holiday, PlanTask, PlanTaskKind, ProjectPlan } from '../types';
 import {
   criticalTasks, currentTaskProgress, itemPlanStatus, planCostTotals, schedulePlan, taskCosts, validatePlan,
 } from '../services/taskPlan';
@@ -20,6 +21,8 @@ import { PlanTasksGantt } from './PlanTasksGantt';
 import { PlanItemInfo } from '../services/planItems';
 import { TaskProgressEntry, planningHistoryService } from '../services/planningHistoryService';
 import { ProgressDialog } from './planning/ProgressDialog';
+import { ReprogramDialog, ShiftDialog, longDay } from './planning/ReprogramDialogs';
+import { PlanUpdate, ReprogramOptions, ShiftBy, reprogramWithActuals, shiftTasks, taskActuals } from '../services/reprogram';
 export type { PlanItemInfo } from '../services/planItems';
 
 interface Props {
@@ -46,6 +49,8 @@ interface Props {
 const money = (n: number) => `$ ${Math.round(n).toLocaleString('es-AR')}`;
 const shortDate = (s: string) => toLocalDate(s).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
 const pct = (n: number) => `${Math.round(n * 100) / 100} %`;
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const habiles = (n: number) => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'día hábil' : 'días hábiles'}`;
 const KIND_ICON: Record<PlanTaskKind, React.ReactNode> = {
   work: <Hammer size={14} className="text-blue-600" />,
   wait: <Hourglass size={14} className="text-amber-600" />,
@@ -61,6 +66,12 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
   const [splitting, setSplitting] = useState<PlanTask | null>(null);
   const [adding, setAdding] = useState<PlanTaskKind | null>(null);
   const [joining, setJoining] = useState(false);
+  const [shiftMode, setShiftMode] = useState(false);
+  const [shifting, setShifting] = useState(false);
+  const [reprogramming, setReprogramming] = useState(false);
+  /** Último cambio de fechas guardado desde acá, para poder deshacerlo. */
+  const [lastChange, setLastChange] = useState<{ prev: ProjectPlan; text: string; revision?: number | null } | null>(null);
+  const [undoing, setUndoing] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [view, setView] = useState<'list' | 'gantt'>('list');
@@ -68,6 +79,10 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
   const [measuring, setMeasuring] = useState<PlanTask | null>(null);
   const taskPct = useMemo(() => currentTaskProgress(progress?.entries ?? []), [progress?.entries]);
   const [actionError, setActionError] = useState<string | null>(null);
+  const today = useMemo(todayIso, []);
+  const cal = useMemo(() => ({ workingDays, holidays }), [workingDays, holidays]);
+  const entries = progress?.entries;
+  const actuals = useMemo(() => taskActuals(entries ?? [], today), [entries, today]);
 
   const itemsById = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
   const itemIds = useMemo(() => items.map(i => i.id), [items]);
@@ -104,6 +119,33 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
     () => (plan && derived && view === 'gantt' ? criticalTasks(plan, startDate, workingDays, holidays, derived.schedule) : new Set<string>()),
     [plan, derived, view, startDate, workingDays, holidays],
   );
+  // Con avance cargado y el plan guardado: cómo quedaría el plan con lo que pasó en obra.
+  const savedClean = !!plan && plan.revision !== null && !planState.dirty;
+  const forecast = useMemo(
+    () => (plan && savedClean && progress?.available && (entries?.length ?? 0) > 0
+      ? reprogramWithActuals(plan, entries!, today, startDate, cal) : null),
+    [plan, savedClean, progress?.available, entries, today, startDate, cal],
+  );
+  const computeReprogram = useCallback(
+    (opts: ReprogramOptions) => reprogramWithActuals(plan!, entries ?? [], today, startDate, cal, opts),
+    [plan, entries, today, startDate, cal],
+  );
+  const shiftIds = useMemo(() => [...selected], [selected]);
+  const startedIds = useMemo(() => new Set(actuals.keys()), [actuals]);
+  const computeShift = useCallback(
+    (by: ShiftBy) => shiftTasks(plan!, shiftIds, by, startDate, cal, startedIds),
+    [plan, shiftIds, startDate, cal, startedIds],
+  );
+  // Deshacer solo vale sobre el plan que dejó ese cambio: si se editó, se recargó o lo guardó otra
+  // persona (cambió la revisión), deja de ofrecerse para no pisar nada.
+  const planRevision = plan?.revision ?? null;
+  useEffect(() => {
+    if (!lastChange) return;
+    if (planState.dirty || planState.conflict) { setLastChange(null); return; }
+    if (lastChange.revision === undefined) setLastChange(c => (c ? { ...c, revision: planRevision } : c));
+    else if (lastChange.revision !== planRevision) setLastChange(null);
+  }, [lastChange, planRevision, planState.dirty, planState.conflict]);
+
   const splitItemOf = useMemo(() => {
     const m = new Map<string, string>();
     derived?.byTask.forEach((own, taskId) => {
@@ -130,6 +172,20 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
     return message;
   };
   const taskName = (id: string) => plan.tasks.find(t => t.id === id)?.name ?? '';
+  const saveUpdate = async (update: PlanUpdate, text: string) => {
+    const prev = plan;
+    const ok = await planState.save(() => update.plan, { keepBaseline: true });
+    if (ok) setLastChange({ prev, text });
+    return ok;
+  };
+  const undoLastChange = async () => {
+    if (!lastChange || lastChange.revision !== plan.revision) return;
+    setUndoing(true);
+    const ok = await planState.save(p => ({ ...lastChange.prev, revision: p.revision }), { keepBaseline: true });
+    setUndoing(false);
+    if (ok) setLastChange(null);
+  };
+  const endText = (u: PlanUpdate) => (u.endAfter ? ` Fin previsto ${longDay(u.endAfter)}${u.endShift !== 0 ? ` (${u.endShift > 0 ? '+' : '−'}${habiles(u.endShift)})` : ''}.` : '');
   const exclusionReason = new Map(plan.exclusions.map(e => [e.budgetItemId, e.reason]));
 
   const toggleSelected = (id: string) => setSelected(s => {
@@ -189,8 +245,36 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
       {planState.conflict && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-red-800 bg-red-50 border border-red-100 rounded-xl p-3">
           <AlertTriangle size={15} className="shrink-0" />
-          <p className="flex-1">Otra persona guardó el plan mientras lo editabas. Volvé a cargarlo para ver su versión (tus cambios sin guardar se pierden).</p>
+          <p className="flex-1">El plan se guardó en otra pestaña o lo guardó otra persona mientras lo editabas. Volvé a cargarlo para ver esa versión (tus cambios sin guardar se pierden).</p>
           <button onClick={planState.reload} className={smallBtn}>Volver a cargar</button>
+        </div>
+      )}
+      {lastChange && !planState.dirty && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+          <CheckCircle2 size={15} className="shrink-0 text-emerald-700" />
+          <p className="flex-1 min-w-[14rem]">{lastChange.text}</p>
+          {canEdit && (
+            <button onClick={undoLastChange} disabled={undoing || planState.saving} className={smallBtn}>
+              {undoing ? <Loader2 size={12} className="animate-spin" /> : <Undo2 size={12} />} Deshacer
+            </button>
+          )}
+        </div>
+      )}
+      {forecast && forecast.changes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3">
+          <AlertTriangle size={16} className="shrink-0 text-amber-700" />
+          <p className="flex-1 min-w-[16rem] leading-snug">
+            <b>El plan no refleja lo que pasó en obra.</b>{' '}
+            {forecast.endAfter && forecast.endShift !== 0
+              ? <>Con el avance cargado, la obra termina el <b>{longDay(forecast.endAfter)}</b>: {habiles(forecast.endShift)} {forecast.endShift > 0 ? 'después' : 'antes'} de lo que dice el plan{forecast.endBefore ? ` (${longDay(forecast.endBefore)})` : ''}.</>
+              : <>Con el avance cargado cambian las fechas de {forecast.changes.length === 1 ? '1 tarea' : `${forecast.changes.length} tareas`}; el fin de obra no se mueve.</>}
+          </p>
+          {canEdit && (
+            <button onClick={() => setReprogramming(true)} disabled={planState.saving}
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-40">
+              <RefreshCw size={13} /> Actualizar el plan con lo real
+            </button>
+          )}
         </div>
       )}
       {(planState.error && !planState.conflict) || actionError || derived.issues.length > 0 ? (
@@ -230,12 +314,18 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
             <button key={key} onClick={() => setFilter(key)} className={`px-2.5 py-1 text-[11px] font-bold rounded-md ${filter === key ? 'bg-blue-100 text-blue-700' : 'text-slate-500 hover:bg-slate-100'}`}>{label}</button>
           ))}
         </div>}
-        {canEdit && view === 'list' && filter === 'tasks' && !joinMode && (
+        {canEdit && view === 'list' && filter === 'tasks' && !joinMode && !shiftMode && (
           <div className="flex flex-wrap gap-2 md:ml-auto">
             <button onClick={() => setAdding('wait')} className={smallBtn}><Plus size={12} /> Espera</button>
             <button onClick={() => setAdding('milestone')} className={smallBtn}><Plus size={12} /> Hito</button>
             <button onClick={() => setAdding('work')} className={smallBtn}><Plus size={12} /> Tarea sin costo</button>
             <button onClick={() => { setJoinMode(true); setSelected(new Set()); }} className={smallBtn}><Combine size={12} /> Juntar</button>
+            <button
+              onClick={() => { setShiftMode(true); setOpen(null); setSelected(new Set()); }}
+              disabled={!savedClean}
+              title={savedClean ? 'Correr tareas unos días o desde una fecha' : 'Guardá o descartá los cambios antes de correr tareas'}
+              className={`${smallBtn} disabled:opacity-40`}
+            ><MoveRight size={12} /> Correr</button>
           </div>
         )}
       </div>
@@ -245,6 +335,14 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
           <span className="flex-1 text-blue-800 font-bold">Elegí las tareas de ejecución a juntar · {selected.size} elegidas</span>
           <button onClick={() => { setJoinMode(false); setSelected(new Set()); }} className={smallBtn}>Cancelar</button>
           <button disabled={selected.size < 2} onClick={() => setJoining(true)} className="px-2.5 py-1 text-[11px] font-bold text-white bg-blue-600 rounded-md disabled:opacity-40">Juntar</button>
+        </div>
+      )}
+
+      {shiftMode && (
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 text-xs bg-blue-50 border border-blue-200 rounded-xl p-2.5">
+          <span className="flex-1 text-blue-800 font-bold">Elegí las tareas a correr · {selected.size} elegidas <span className="font-normal">(las que ya empezaron no se pueden correr)</span></span>
+          <button onClick={() => { setShiftMode(false); setSelected(new Set()); }} className={smallBtn}>Cancelar</button>
+          <button disabled={selected.size < 1 || !savedClean} onClick={() => setShifting(true)} className="px-2.5 py-1 text-[11px] font-bold text-white bg-blue-600 rounded-md disabled:opacity-40">Correr</button>
         </div>
       )}
 
@@ -287,20 +385,21 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
             return (
               <React.Fragment key={task.id}>
                 {header && <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 bg-slate-50/60">{header}</div>}
-                <div id={`plan-task-${task.id}`} className={`px-3 py-2 ${joinMode && selected.has(task.id) ? 'bg-blue-50' : open === task.id ? 'bg-slate-50' : ''}`}>
+                <div id={`plan-task-${task.id}`} className={`px-3 py-2 ${(joinMode || shiftMode) && selected.has(task.id) ? 'bg-blue-50' : open === task.id ? 'bg-slate-50' : ''}`}>
                   <div
                     className={`flex items-start gap-2 ${canEdit ? 'cursor-pointer' : ''}`}
                     onClick={() => {
                       if (renaming === task.id) return;
                       if (joinMode) { if (task.kind === 'work') toggleSelected(task.id); return; }
+                      if (shiftMode) { if (!actuals.has(task.id)) toggleSelected(task.id); return; }
                       if (canEdit) setOpen(o => (o === task.id ? null : task.id));
                     }}
                   >
-                    {joinMode && (
+                    {(joinMode || shiftMode) && (
                       <input
                         type="checkbox"
                         className="mt-1"
-                        disabled={task.kind !== 'work'}
+                        disabled={joinMode ? task.kind !== 'work' : actuals.has(task.id)}
                         checked={selected.has(task.id)}
                         onChange={() => toggleSelected(task.id)}
                         onClick={e => e.stopPropagation()}
@@ -321,7 +420,7 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
                       ) : (
                         <p className="text-sm font-semibold text-slate-800 leading-snug">
                           <span className="text-slate-400 font-normal mr-1">{task.sortOrder}.</span>{task.name}
-                          {canEdit && !joinMode && (
+                          {canEdit && !joinMode && !shiftMode && (
                             <ChevronDown size={13} className={`inline ml-1 text-slate-300 align-middle transition-transform ${open === task.id ? 'rotate-180' : ''}`} />
                           )}
                         </p>
@@ -352,7 +451,7 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
                     </div>
                   </div>
 
-                  {canEdit && !joinMode && open === task.id && (
+                  {canEdit && !joinMode && !shiftMode && open === task.id && (
                     <div className="flex flex-wrap items-center gap-2 mt-2 pl-6">
                       <label className="flex items-center gap-1 text-[11px] text-slate-500 min-w-0">
                         Después de
@@ -386,6 +485,15 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
                           )}
                         </label>
                       )}
+                      <label className="flex items-center gap-1 text-[11px] text-slate-500" title="Para lo que se sabe de antemano: llega un material, una inspección, un permiso. Si lo anterior termina después, manda lo anterior.">
+                        No antes del
+                        <input
+                          type="date" aria-label={`No empezar ${task.name} antes de`}
+                          value={task.startNotBefore ?? ''}
+                          onChange={e => run(p => updateTask(p, task.id, { startNotBefore: e.target.value || undefined }))}
+                          className="px-1.5 py-1 border border-slate-200 rounded-md bg-white"
+                        />
+                      </label>
                       <div className="flex flex-wrap gap-1.5 md:ml-auto">
                         {progress?.available && (
                           <button
@@ -511,6 +619,28 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
             return next;
           })}
           onClose={() => setAdding(null)}
+        />
+      )}
+      {reprogramming && (
+        <ReprogramDialog
+          today={today}
+          compute={computeReprogram}
+          onConfirm={u => saveUpdate(u, `Plan actualizado con el avance al ${longDay(today)}.${endText(u)}`)}
+          onClose={() => setReprogramming(false)}
+        />
+      )}
+      {shifting && (
+        <ShiftDialog
+          tasks={selectedTasks}
+          defaultDate={today}
+          compute={computeShift}
+          onConfirm={async u => {
+            const n = u.changes.filter(c => c.reason === 'shifted').length;
+            const ok = await saveUpdate(u, `Se ${n === 1 ? 'corrió 1 tarea' : `corrieron ${n} tareas`}.${endText(u)}`);
+            if (ok) { setShiftMode(false); setSelected(new Set()); }
+            return ok;
+          }}
+          onClose={() => setShifting(false)}
         />
       )}
       {joining && (

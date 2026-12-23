@@ -24,6 +24,8 @@ import { useQuickBudgetApply } from '../hooks/useQuickBudgetApply';
 import { buildRubroImportPayloads } from '../services/importMasterRubro';
 import { buildImportPayload } from '../services/importMasterTask';
 import { QuickBudgetWizard, QuickSelection } from './QuickBudgetWizard';
+import { loadAnswers, saveAnswers } from '../src/features/startWizard/pendingBudget';
+import { isDemoRunning, useDemoProgress } from '../src/features/demo/demoProgress';
 import { officialRubro, isLegacyRubro } from '../src/features/budgets/rubroMap';
 import type { QuickTemplate } from '../src/features/quickBudget/types';
 import { masterTasksService } from '../services/masterTasksSupabaseService';
@@ -45,6 +47,8 @@ import { analyzeBudgetHealth, ignoreKey, type HealthIssueId, type HealthRow } fr
 import { BudgetHealthBar } from './BudgetHealthBar';
 import { getProjectStage } from './ProjectStage';
 import { usePlanningHistory } from '../hooks/usePlanningHistory';
+import { searchTasks } from '../src/features/catalog-search/taskSearch';
+import { withoutRepeated } from '../src/features/quickBudget/taskFamilies';
 
 interface BudgetEditorProps {
   onNavigate?: (tab: string) => void;
@@ -174,6 +178,8 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   // --- MASTER TASKS & TEMPLATES ---
   const { add: addToMaster, tasks: masterTasks, refetch: refetchMasterTasks } = useMasterTasks(project.organizationId);
   const [quickOpen, setQuickOpen] = useState(false);
+  const initialLoad = useDemoProgress();
+  const loadingInitialBudget = project.items.length === 0 && initialLoad.projectId === project.id && isDemoRunning(initialLoad);
   const [quickRubro, setQuickRubro] = useState<string | undefined>(undefined);
   const [globalTasks, setGlobalTasks] = useState<MasterTask[] | null>(null);
   const [globalError, setGlobalError] = useState('');
@@ -1088,9 +1094,24 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
 
   const quickModal = quickOpen ? (
     <QuickBudgetWizard orgTasks={masterTasks} initialRubro={quickRubro} existing={budgetExisting} surface={project.surface}
+      constructionSystem={project.constructionSystem} answers={loadAnswers(project.id)}
+      onObra={(data, a) => { saveAnswers(project.id, a); if (!project.surface) updateProjectSettings(data); }}
       onClose={() => { setQuickOpen(false); setQuickRubro(undefined); }}
       onApply={(rows, template, onProgress) => handleQuickApply(rows, template, onProgress, true)} />
   ) : null;
+
+  if (loadingInitialBudget) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full gap-2 p-8 text-center" role="status">
+        <p className="text-base font-bold text-slate-800">Armando tu presupuesto</p>
+        <p className="text-sm text-slate-500 max-w-sm">
+          {initialLoad.phase === 'catalog'
+            ? `Copiando los análisis de precio: ${initialLoad.done} de ${initialLoad.total}.`
+            : 'Las tareas van a aparecer acá a medida que se cargan.'} Podés recorrer la obra mientras tanto; solo no cierres la pestaña.
+        </p>
+      </div>
+    );
+  }
 
   if (project.items.length === 0 && !wizardDismissed) {
     return (
@@ -1214,7 +1235,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                 </div>
                 <div>
                   <p className="font-bold text-sm text-slate-800">Presupuesto rápido</p>
-                  <p className="text-xs text-slate-500 mt-0.5">Cocina, muro, pintura, pisos, terraza, ampliación y más: cargás las medidas y se arma el listado de tareas.</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Una casa, una reforma, una cocina o un rubro suelto: cargás las medidas y se arma el listado de tareas.</p>
                 </div>
               </button>
 
@@ -1786,8 +1807,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                               // Normalize: strip accents, lowercase, trim
                               const normCat = (s: string) =>
                                   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-                              // Sin acentos: «latex» encuentra «Látex».
-                              const search = normCat(taskSearch);
+                              const search = taskSearch.trim();
                               const normPanel = normCat(configPanel.category);
 
                               const activeMasterTasks = masterTasks.filter(mt => mt.isActive);
@@ -1800,27 +1820,22 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                   return n === normPanel || n.includes(normPanel) || normPanel.includes(n);
                               };
 
-                              const sameCatMaster = activeMasterTasks.filter(mt =>
-                                  isSameCat(mt.category) &&
-                                  (!search || normCat(mt.name).includes(search))
-                              );
-                              const otherCatMaster = activeMasterTasks.filter(mt =>
-                                  !isSameCat(mt.category) &&
-                                  (!search || normCat(mt.name).includes(search))
-                              );
+                              const foundMaster = searchTasks(activeMasterTasks, search);
+                              const sameCatMaster = foundMaster.filter(mt => isSameCat(mt.category));
+                              const otherCatMaster = foundMaster.filter(mt => !isSameCat(mt.category));
 
                               const allMasterIds = new Set(activeMasterTasks.map(mt => mt.id));
-                              const catProjectTasks = tasks.filter(t =>
+                              const catProjectTasks = searchTasks<Task>(tasks.filter(t =>
                                   t.category === configPanel.category &&
-                                  (!t.masterTaskId || !allMasterIds.has(t.masterTaskId)) &&
-                                  (!search || normCat(t.name).includes(search))
-                              );
+                                  (!t.masterTaskId || !allMasterIds.has(t.masterTaskId))
+                              ), search);
 
                               const orgCodes = new Set(activeMasterTasks.filter(mt => mt.code).map(mt => normCat(mt.code!)));
                               const panelRubro = officialRubro(configPanel.category);
-                              const freeGlobals = (configPanel.mode === 'add' ? globalTasks ?? [] : []).filter(g =>
-                                  !(g.code && orgCodes.has(normCat(g.code))) &&
-                                  (!search || normCat(g.name).includes(normCat(search))));
+                              const freeGlobals = searchTasks(
+                                  withoutRepeated<MasterTask>(configPanel.mode === 'add' ? globalTasks ?? [] : [])
+                                      .filter(g => !(g.code && orgCodes.has(normCat(g.code)))),
+                                  search);
                               const sameCatGlobal = freeGlobals.filter(g => officialRubro(g.category, g.name) === panelRubro);
                               const otherCatGlobal = search
                                   ? freeGlobals.filter(g => officialRubro(g.category, g.name) !== panelRubro).slice(0, 40)
@@ -1886,7 +1901,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                                           <input
                                               className="w-full pl-8 pr-7 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                                              placeholder="Buscar en todas las APUs..."
+                                              placeholder="Buscar tarea: muro hueco 18, pileta de patio, H°A°…"
                                               value={taskSearch}
                                               onChange={e => { setTaskSearch(e.target.value); setDuplicateWarning(false); }}
                                           />

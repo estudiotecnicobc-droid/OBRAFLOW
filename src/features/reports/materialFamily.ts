@@ -3,10 +3,16 @@
 // vienen sin categoría), se deduce del nombre, como los agruparía un corralón o un proveedor.
 
 export const OTROS_MATERIALES = 'Otros materiales';
+/** Trámites, tasas y derechos: van en el presupuesto pero no se le piden a un proveedor. */
+export const TRAMITES_Y_TASAS = 'Trámites y tasas';
+/** Alquileres de equipos y servicios (volquete, flete): se contratan, no se compran en el corralón. */
+export const ALQUILERES = 'Alquileres y servicios';
 
 const sinAcentos = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const FAMILIAS: [string, RegExp][] = [
+  [TRAMITES_Y_TASAS, /aviso de obra|\btasas?\b|derechos? de|permiso municipal|sellado|honorarios?|matricula|visado|seguro de/],
+  [ALQUILERES, /alquiler|volquete|contenedor|flete|acarreo/],
   ['Gas', /\bgas\b|epoxi|regulador|cano de gas|llave de paso de gas|flexible de gas|accesorios de gas/],
   ['Conductos y ventilación', /\bconductos?\b|rejilla|sombrerete|campana|extractor|aspirador eolico/],
   ['Equipos y artefactos', /bomba|caldera|calefactor|calefon|split|radiador|termotanque|horno|anafe|cocina a gas|estufa|grupo electrogeno|panel calefactor|ventilador|motor|termostato|soporte de unidad|fotovoltaic/],

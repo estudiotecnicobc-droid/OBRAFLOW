@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { ERPProvider, useERP } from './context/ERPContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
@@ -22,6 +22,7 @@ import { DocumentManager } from './components/DocumentManager';
 import { QualityControl } from './components/QualityControl';
 import { ProjectHub } from './components/ProjectHub';
 import { DemoSeeder } from './components/DemoSeeder';
+import { StartBudgetSeeder } from './components/StartBudgetSeeder';
 import { APUBuilder } from './components/APUBuilder';
 import { isAdminPath, leaveAdminPanel, openAdminPanel } from './src/features/admin/adminRoute';
 import { UpdatePassword } from './components/UpdatePassword';
@@ -84,6 +85,15 @@ const AppContent = () => {
       if (isMasterAdmin) openAdminPanel();
     }
   }, [activeTab, isMasterAdmin]);
+
+  // Al abrir otra obra que todavía está en presupuesto, una pestaña de la etapa de obra quedaría
+  // bloqueada: se pasa al presupuesto (QA obra 6: la obra nueva abría en Avance y control).
+  const lastProjectRef = useRef(activeProjectId);
+  useEffect(() => {
+    if (lastProjectRef.current === activeProjectId || project.id !== activeProjectId) return;
+    lastProjectRef.current = activeProjectId;
+    if (getProjectStage(project.status) === 'budget' && (activeTab === 'management' || activeTab === 'planning')) setActiveTab('budget');
+  }, [activeProjectId, project.id, project.status, activeTab]);
 
   // Leer token de invitación de la URL al montar y limpiarla inmediatamente
   const [inviteToken, setInviteToken] = useState<string | null>(() => {
@@ -236,6 +246,7 @@ const AppContent = () => {
     <Layout activeTab={activeTab} setActiveTab={setActiveTab}>
       {renderContent()}
       <DemoSeeder onDone={setActiveTab} />
+      <StartBudgetSeeder onStart={() => setActiveTab('budget')} />
     </Layout>
   );
 };

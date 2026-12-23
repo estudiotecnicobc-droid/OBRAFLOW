@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agruparPorRubro, avanceSinFecha, filasDesdeItems, filasDesdePlan, filtrarFilas, ultimaMedicionPor } from '../avanceRows';
+import { agruparPorRubro, avanceSinFecha, filasDesdeItems, filasDesdePlan, filtrarFilas, medicionesReemplazadas, ultimaMedicionPor } from '../avanceRows';
 import type { ProjectPlan } from '../../types';
 
 const items = [
@@ -111,5 +111,31 @@ describe('sin precio y búsqueda sin acentos', () => {
     const filas = filasDesdeItems(items, []);
     expect(filtrarFilas(filas, 'todas', 'excavacion').map(f => f.id)).toEqual(['i1']);
     expect(filtrarFilas(filas, 'todas', 'ZAPATA').map(f => f.id)).toEqual(['i2']);
+  });
+});
+
+describe('medicionesReemplazadas', () => {
+  const m = (id: string, measuredOn: string, recordedAt: string, pct: number, supersedesEntryId: string | null = null) =>
+    ({ id, measuredOn, recordedAt, cumulativePercent: pct, supersedesEntryId });
+  it('marca la corregida y la reemplazada por otra del mismo día (avance derivado de una tarea)', () => {
+    const r = medicionesReemplazadas([
+      m('a', '2026-11-12', '2026-12-17T19:20:53Z', 30),
+      m('b', '2026-11-26', '2026-12-17T19:20:59Z', 60),
+      m('c', '2026-11-12', '2026-12-17T19:22:22Z', 25),
+      m('d', '2026-12-01', '2026-12-17T19:30:00Z', 70),
+      m('e', '2026-12-01', '2026-12-17T19:31:00Z', 65, 'd'),
+    ]);
+    expect(r.get('a')).toBe('reemplazada');
+    expect(r.get('d')).toBe('corregida');
+    expect(r.has('b')).toBe(false);
+    expect(r.has('c')).toBe(false);
+    expect(r.has('e')).toBe(false);
+  });
+});
+
+describe('avanceSinFecha con ítems sin costo', () => {
+  it('no avisa de ítems en $0', () => {
+    const conCosto = items.map(i => ({ ...i, totalCost: i.id === 'i1' ? 0 : 1000 }));
+    expect(avanceSinFecha(conCosto, []).map(i => i.id)).toEqual(['i2', 'i4']);
   });
 });

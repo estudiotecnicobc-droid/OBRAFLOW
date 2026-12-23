@@ -71,6 +71,9 @@ const RULES: { slug: string; rubros: string[]; re: RegExp; seco?: boolean }[] = 
   { slug: 'ext-ver', rubros: ['35'], re: /vereda|baldosa/ },
 ];
 
+// Se parecen por el nombre a otra tarea, pero la ficha de esa otra no les corresponde.
+const SIN_FICHA = /alveolar|nervurad|casetonad|aligerante|viguetas y bloques de poliestireno|encamisad|panderete|cantilever|cementicia de subsuelo|pilar de|demolicion de tabique de placa|bunas en revoque|arcilla expandida|hormigon celular|pvc o tpo|geotextil transitable|alero de|medidor de agua|agua de lluvia|perdida de agua|bomba cloacal|detector de gas|tanque de gas|tablero de medidores|frente integral|vidriera|puerta corrediza|puerta plegadiza|mesada gastronomica/;
+
 // Imagen representativa de cada rubro.
 const RUBRO_FICHA: Record<string, string> = {
   '01': 'dem-mam', '03': 'ms-exc', '04': 'ha-zap', '05': 'ha-col', '06': 'mam-hue12', '07': 'mam-cap',
@@ -84,6 +87,7 @@ export const fichaImage = (f: Ficha) => `/catalogo/fichas/${f.slug}.svg`;
 /** Ficha técnica que corresponde a la tarea; null si no hay una específica. */
 export function findFicha(task: TaskLike): Ficha | null {
   const name = norm(task.name);
+  if (SIN_FICHA.test(name)) return null;
   const rubro = rubroNumber(task.category);
   const seco = SECO.test(name);
   for (const r of RULES) {

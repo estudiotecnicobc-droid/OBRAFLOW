@@ -3,8 +3,8 @@ import type {
   TaskLaborYield, TaskToolYield, TaskYield, Tool,
 } from '../../../types';
 import { calculateHourlyLaborCost, calculateUnitPrice } from '../../../services/calculationService';
-import { piecePurchase } from '../../../utils/purchase';
-import { materialFamily } from './materialFamily';
+import { piecePurchase, purchasePack } from '../../../utils/purchase';
+import { materialFamily, TRAMITES_Y_TASAS } from './materialFamily';
 
 /** Jornada que usa el motor de precios unitarios (calculateUnitPrice). */
 export const WORKDAY_HOURS = 9;
@@ -51,9 +51,10 @@ export interface PurchaseLine {
 type Acc = Map<string, { mat: Material; qty: number; rubros: Set<string> }>;
 
 function toPurchaseLine(mat: Material, qty: number, rubros: Set<string>): PurchaseLine {
-  const cf = mat.conversionFactor && mat.conversionFactor > 1 ? mat.conversionFactor : 1;
+  const pack = purchasePack(mat);
+  const cf = pack?.factor ?? 1;
   const purchaseQty = cf > 1 ? Math.ceil(qty / cf - 1e-9) : piecePurchase(mat.unit, qty) ?? Math.ceil(qty - 1e-9);
-  const purchaseUnit = cf > 1 ? (mat.commercialUnit || mat.commercialFormat || `${cf} ${mat.unit}`) : mat.unit;
+  const purchaseUnit = pack?.unit ?? mat.unit;
   const purchaseUnitCost = (mat.cost || 0) * cf;
   return {
     id: mat.id,
@@ -114,8 +115,10 @@ export type QuoteGrouping = 'material' | 'rubro' | 'tarea';
 const taskLabel = (task?: Task) =>
   task ? (task.code ? `${task.code} · ${task.name}` : task.name) : 'Tarea sin nombre';
 
-const groupKeyFn = (by: QuoteGrouping) => (mat: Material, task: Task | undefined): string =>
-  by === 'material' ? materialFamily(mat)
+const groupKeyFn = (by: QuoteGrouping) => (mat: Material, task: Task | undefined): string | null =>
+  // Las tasas y los trámites no se le piden a un proveedor (QA obra 6).
+  materialFamily(mat) === TRAMITES_Y_TASAS ? null
+    : by === 'material' ? materialFamily(mat)
     : by === 'rubro' ? rubroOf(task)
       : taskLabel(task);
 
@@ -145,10 +148,10 @@ export function buildQuoteSections(
   const fn = groupKeyFn(opts.by);
   const allowed = opts.include ? new Set(opts.include) : null;
   if (!opts.separate) {
-    const acc = accumulate(src, (m, t) => (!allowed || allowed.has(fn(m, t)) ? '' : null)).get('');
+    const acc = accumulate(src, (m, t) => { const k = fn(m, t); return k !== null && (!allowed || allowed.has(k)) ? '' : null; }).get('');
     return acc ? [{ lines: accToLines(acc) }].filter(s => s.lines.length > 0) : [];
   }
-  return [...accumulate(src, (m, t) => { const k = fn(m, t); return !allowed || allowed.has(k) ? k : null; }).entries()]
+  return [...accumulate(src, (m, t) => { const k = fn(m, t); return k !== null && (!allowed || allowed.has(k)) ? k : null; }).entries()]
     .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
     .map(([title, acc]) => ({ title, lines: accToLines(acc) }))
     .filter(s => s.lines.length > 0);
@@ -395,12 +398,16 @@ export function buildResourceExplosion(src: ReportSource): RpcConsolidatedResult
   const toLines = (m: Map<string, Line>): RpcResourceLine[] => [...m.entries()]
     .map(([id, e]) => {
       const mat = src.materialsMap[id];
-      const cf = mat?.conversionFactor && mat.conversionFactor > 1 ? mat.conversionFactor : undefined;
+      const pack = mat ? purchasePack(mat) : undefined;
+      // Cantidad de compra: en la unidad comercial (o la bolsa) si hay; si no, la técnica redondeada hacia arriba.
+      const purchase = pack
+        ? { conversionFactor: pack.factor, commercialUnit: pack.unit, purchaseQuantity: Math.ceil(e.qty / pack.factor - 1e-9) }
+        : mat && e.qty > 0 ? { purchaseQuantity: piecePurchase(e.unit, e.qty) ?? Math.ceil(e.qty - 1e-9) } : {};
       return {
-        resourceId: id, code: '', name: e.name, unit: e.unit,
+        resourceId: id, code: mat?.code ?? '', name: e.name, unit: e.unit,
         totalQuantity: e.qty, unitCost: e.qty > 0 ? e.cost / e.qty : 0, totalCost: e.cost,
         sourceTaskNames: [...e.sources].sort(),
-        ...(cf ? { conversionFactor: cf, commercialUnit: mat!.commercialUnit || mat!.commercialFormat || `${cf} ${mat!.unit}`, purchaseQuantity: Math.ceil(e.qty / cf - 1e-9) } : {}),
+        ...purchase,
       } as RpcResourceLine;
     })
     .sort((a, b) => b.totalCost - a.totalCost);

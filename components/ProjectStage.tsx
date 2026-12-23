@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Lock, CheckCircle2, Circle, ArrowRight, X } from 'lucide-react';
 import { useERP } from '../context/ERPContext';
 import { useAuth } from '../context/AuthContext';
@@ -65,6 +65,32 @@ export const PassToWorksDialog: React.FC<{ onClose: () => void; onDone?: () => v
   );
 };
 
+/** Pasa la obra a «Finalizada». No borra nada: se puede seguir consultando y volver a ponerla en obra. */
+export const FinishWorksDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const { project, updateProjectSettings } = useERP();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="finish-works-title">
+      <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <h2 id="finish-works-title" className="text-xl font-bold text-slate-800">Dar la obra por finalizada</h2>
+          <button onClick={onClose} aria-label="Cerrar" className="text-slate-400 hover:text-slate-700 p-1"><X size={18} /></button>
+        </div>
+        <p className="text-sm text-slate-600"><strong>{project.name}</strong> pasa al estado <strong>Finalizada</strong> en Mis proyectos. No se borra nada: el presupuesto, el avance y los certificados quedan para consultar e imprimir.</p>
+        <p className="text-sm text-slate-600">Antes, conviene emitir el certificado final con el avance hasta hoy.</p>
+        <div className="flex justify-end gap-3 pt-2">
+          <button onClick={onClose} className="px-4 py-2.5 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancelar</button>
+          <button onClick={() => { updateProjectSettings({ status: 'completed' }); onClose(); }} className="px-4 py-2.5 rounded-lg bg-green-700 hover:bg-green-800 text-white text-sm font-bold">Finalizar obra</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const StageLockedNotice: React.FC<{ moduleLabel: string; onOpenAnyway: () => void; onNavigate: (tab: string) => void }> = ({ moduleLabel, onOpenAnyway, onNavigate }) => {
   const { hasPermission } = useAuth();
   const [showDialog, setShowDialog] = useState(false);
@@ -93,8 +119,12 @@ export const NextStepsCard: React.FC<{ onNavigate?: (tab: string) => void }> = (
   const { project } = useERP();
   const { hasPermission } = useAuth();
   const [showDialog, setShowDialog] = useState(false);
+  const [showFinish, setShowFinish] = useState(false);
   const stage = getProjectStage(project.status);
   const canApprove = hasPermission(['admin', 'project_manager']);
+  // Todo el presupuesto (con cantidad) medido al 100 %.
+  const measurable = project.items.filter(i => (i.quantity || 0) > 0);
+  const terminada = measurable.length > 0 && measurable.every(i => (i.progress || 0) >= 100);
 
   const Row: React.FC<{ done?: boolean; label: string; action?: React.ReactNode }> = ({ done, label, action }) => (
     <div className="flex flex-wrap items-center gap-3 min-h-[48px] border-b border-slate-100 last:border-b-0">
@@ -137,10 +167,31 @@ export const NextStepsCard: React.FC<{ onNavigate?: (tab: string) => void }> = (
               </button>
             )}
           />
-          <Row label="¿Recibís materiales o contratás gremios? Activá Remitos o Subcontratistas desde «Más herramientas» en la barra lateral." />
+          {terminada ? (
+            <>
+              <Row
+                label="Obra terminada: emití el certificado final con el avance hasta hoy"
+                action={onNavigate && (
+                  <button onClick={() => { abrirAvanceYControlEn('certificados'); onNavigate('management'); }} className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-1">
+                    Certificados <ArrowRight size={12} />
+                  </button>
+                )}
+              />
+              <Row
+                done={project.status === 'completed'}
+                label={project.status === 'completed' ? 'Obra finalizada' : 'Dar la obra por finalizada'}
+                action={project.status !== 'completed' && canApprove && (
+                  <button onClick={() => setShowFinish(true)} className="px-3 py-1.5 rounded-lg bg-green-700 hover:bg-green-800 text-white text-xs font-bold">Finalizar obra</button>
+                )}
+              />
+            </>
+          ) : (
+            <Row label="¿Recibís materiales o contratás gremios? Activá Remitos o Subcontratistas desde «Más herramientas» en la barra lateral." />
+          )}
         </>
       )}
       {showDialog && <PassToWorksDialog onClose={() => setShowDialog(false)} />}
+      {showFinish && <FinishWorksDialog onClose={() => setShowFinish(false)} />}
     </div>
   );
 };

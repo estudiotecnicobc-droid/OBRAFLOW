@@ -1,4 +1,4 @@
-// Progreso de la carga de la obra de ejemplo, fuera de React: la carga sigue aunque el usuario
+// Progreso de la carga de la obra de ejemplo o del presupuesto inicial, fuera de React: sigue aunque el usuario
 // cambie de pantalla o vuelva al panel de obras, y cualquier pantalla puede mostrar su avance.
 
 import { useSyncExternalStore } from 'react';
@@ -6,15 +6,19 @@ import { useSyncExternalStore } from 'react';
 export type DemoPhase = 'idle' | 'start' | 'catalog' | 'items' | 'sheets' | 'done' | 'error';
 
 export interface DemoProgressState {
+  /** 'demo': obra de ejemplo. 'obra': presupuesto armado en el asistente de inicio. */
+  kind: 'demo' | 'obra';
   phase: DemoPhase;
   done: number;
   total: number;
   error: string;
+  /** Resumen de la carga terminada. */
+  message: string;
   /** Obra que se está llenando (o que se terminó de llenar). */
   projectId: string | null;
 }
 
-let state: DemoProgressState = { phase: 'idle', done: 0, total: 0, error: '', projectId: null };
+let state: DemoProgressState = { kind: 'demo', phase: 'idle', done: 0, total: 0, error: '', message: '', projectId: null };
 const listeners = new Set<() => void>();
 
 const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
