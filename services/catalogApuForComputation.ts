@@ -11,7 +11,7 @@
  * useQuickBudgetApply).
  */
 
-import { supabase } from './supabaseClient';
+import { cloneCatalogTasks } from './cloneCatalogTasks';
 import { masterTasksService } from './masterTasksSupabaseService';
 import { laborCategoriesService } from './laborCategoriesService';
 import { CHANDIAS_CATALOG } from '../src/features/material-calculator/catalog/chandiasCatalog';
@@ -19,7 +19,6 @@ import type { MasterTask, LaborCategory } from '../types';
 import type { ChandiasAddedItem } from '../src/features/material-calculator/engine/chandias';
 
 const CATALOG_BY_ID = new Map(CHANDIAS_CATALOG.map(ct => [ct.id, ct]));
-const CLONE_CONCURRENCY = 6;
 
 /** Código del Catálogo ObraFlow vinculado a una tarea del calculador, si tiene. */
 export function catalogApuCode(taskId: string): string | undefined {
@@ -62,19 +61,14 @@ export async function ensureCatalogApusForComputation(
   const globals = await masterTasksService.listGlobal();
   const globalByCode = new Map(globals.map(g => [g.code?.trim(), g]));
   const failed: string[] = [];
-  let copied = 0;
-  const entries = [...needed.entries()];
-  for (let i = 0; i < entries.length; i += CLONE_CONCURRENCY) {
-    await Promise.all(entries.slice(i, i + CLONE_CONCURRENCY).map(async ([code, taskName]) => {
-      const g = globalByCode.get(code);
-      if (!g) { failed.push(taskName); return; }
-      const { error } = await supabase.rpc('clone_master_task_to_org', {
-        p_master_task_id: g.id,
-        p_organization_id: orgId,
-      });
-      if (error) failed.push(taskName); else copied++;
-    }));
+  const toClone: [string, string][] = []; // id de la APU global → nombre de la tarea
+  for (const [code, taskName] of needed) {
+    const g = globalByCode.get(code);
+    if (g) toClone.push([g.id, taskName]); else failed.push(taskName);
   }
+  const failedIds = await cloneCatalogTasks(toClone.map(([id]) => id), orgId);
+  for (const [id, taskName] of toClone) if (failedIds.has(id)) failed.push(taskName);
+  const copied = toClone.length - failedIds.size;
   const fresh = copied > 0 ? await masterTasksService.list(orgId) : masterTasks;
   return { masterTasks: fresh, copied, failed };
 }

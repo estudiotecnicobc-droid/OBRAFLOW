@@ -102,7 +102,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
 
   // ── Empresa ───────────────────────────────────────────────────────────────
   const companyItems = ([
-    { id: 'company_labor', label: 'Personal y cuadrillas', icon: HardHat, roles: ['admin', 'project_manager'] },
+    { id: 'company_labor_uocra', label: 'Mano de obra', icon: HardHat, roles: ['admin', 'project_manager'] },
     { id: 'admin_apu', label: 'Catálogo maestro', icon: BookOpen, roles: ['admin', 'project_manager'] },
     { id: 'admin_indices', label: 'Configuración', icon: SlidersHorizontal, roles: ['admin'] },
     ...(isMasterAdmin ? [{ id: 'system_admin', label: 'Administración', icon: ShieldCheck, roles: [] as Role[] }] : []),
@@ -113,6 +113,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   const isActive = (id: string) =>
     id === 'budget' ? BUDGET_MODULE_TABS.includes(activeTab as typeof BUDGET_MODULE_TABS[number])
     : id === 'admin_indices' ? ['admin_system', 'admin_indices'].includes(activeTab)
+    : id === 'company_labor_uocra' ? ['company_labor_uocra', 'company_labor', 'labor_cost'].includes(activeTab)
     : activeTab === id;
 
   const NavButton: React.FC<{ item: NavItem; locked?: boolean; badge?: string }> = ({ item, locked, badge }) => {

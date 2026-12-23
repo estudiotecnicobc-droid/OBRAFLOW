@@ -16,6 +16,37 @@ export const TASK_FAMILIES: TaskFamily[] = [
   { id: 'fijador', label: 'fijador antes del látex', codes: ['OF-PIN-004', 'OF-PIN-008'] },
 ];
 
+/**
+ * Tareas repetidas del Catálogo ObraFlow: mismo trabajo y mismo análisis con otro nombre. Siguen
+ * activas porque las plantillas las usan, pero para elegir a mano se ofrece solo la de la derecha.
+ */
+export const REPEATED_TASKS: Record<string, string> = {
+  'OF-MAM-001': 'OF-MAM-002',
+  'OF-DEM-009': 'OF-DEM-008',
+  'OF-DEM-014': 'OF-DEM-013',
+  'OF-PRE-012': 'OF-PRE-011',
+  'OF-REV-003': 'OF-REV-010',
+  'OF-REV-004': 'OF-REV-005',
+  'OF-REV-013': 'OF-PIN-014',
+  'OF-PIS-002': 'OF-PIS-001',
+  'OF-ZOC-002': 'OF-ZOC-001',
+  'OF-ELE-009': 'OF-ELE-010',
+  'OF-PIN-002': 'OF-PIN-004',
+  'OF-PIN-003': 'OF-PIN-012',
+  'OF-PIN-011': 'OF-PIN-001',
+  'OF-PIN-015': 'OF-PIN-017',
+  'OF-PIN-016': 'OF-PIN-017',
+};
+
+/** Saca de la lista las repetidas cuya equivalente también está. */
+export function withoutRepeated<T extends { code?: string }>(tasks: readonly T[]): T[] {
+  const codes = new Set(tasks.map(t => t.code?.trim().toUpperCase()));
+  return tasks.filter(t => {
+    const keep = REPEATED_TASKS[t.code?.trim().toUpperCase() ?? ''];
+    return !keep || !codes.has(keep);
+  });
+}
+
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /** Nombre sin aclaraciones entre paréntesis: «Limpieza final de obra (global)» → «limpieza final de obra». */

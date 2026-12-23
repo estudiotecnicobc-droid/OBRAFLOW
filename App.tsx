@@ -8,6 +8,7 @@ import { LandingPage } from './components/LandingPage';
 import { LegalPage, legalDocFromPath } from './src/features/legal/LegalPage';
 import { Dashboard } from './components/Dashboard';
 import { BudgetModule } from './components/BudgetModule';
+import { CompanyLaborModule } from './src/features/labor-cost/CompanyLaborModule';
 import { getProjectStage, StageLockedNotice } from './components/ProjectStage';
 import { Planning } from './components/Planning';
 import { DataAdmin } from './components/DataAdmin';
@@ -21,6 +22,7 @@ import { DocumentManager } from './components/DocumentManager';
 import { QualityControl } from './components/QualityControl';
 import { ProjectHub } from './components/ProjectHub';
 import { DemoSeeder } from './components/DemoSeeder';
+import { StartBudgetSeeder } from './components/StartBudgetSeeder';
 import { APUBuilder } from './components/APUBuilder';
 import { isAdminPath, leaveAdminPanel, openAdminPanel } from './src/features/admin/adminRoute';
 import { UpdatePassword } from './components/UpdatePassword';
@@ -195,7 +197,6 @@ const AppContent = () => {
       case 'grid':
       case 'measurements':
       case 'computo':
-      case 'labor_cost':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><BudgetModule activeTab={activeTab} onNavigate={setActiveTab} /></ProtectedRoute>;
       case 'apu':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><APUBuilder /></ProtectedRoute>;
@@ -218,7 +219,10 @@ const AppContent = () => {
       case 'admin_apu':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><DataAdmin key={activeTab} scope="catalog" initialSubTab="master-tasks" /></ProtectedRoute>;
       case 'company_labor':
-        return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><DataAdmin key={activeTab} scope="labor" initialSubTab="labor" /></ProtectedRoute>;
+      case 'company_labor_uocra':
+        return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><CompanyLaborModule tab={activeTab} onNavigate={setActiveTab} /></ProtectedRoute>;
+      case 'labor_cost':
+        return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><CompanyLaborModule tab="company_labor_uocra" onNavigate={setActiveTab} /></ProtectedRoute>;
       case 'settings':
         return <ProtectedRoute allowedRoles={['admin']}><ProjectSettings key="settings" /></ProtectedRoute>;
       case 'project_labor':
@@ -242,6 +246,7 @@ const AppContent = () => {
     <Layout activeTab={activeTab} setActiveTab={setActiveTab}>
       {renderContent()}
       <DemoSeeder onDone={setActiveTab} />
+      <StartBudgetSeeder onStart={() => setActiveTab('budget')} />
     </Layout>
   );
 };

@@ -59,6 +59,10 @@ jobs:
         run: supabase/tests/funciones/run.sh
       - name: Invitaciones (solo la cuenta del email invitado)
         run: supabase/tests/invitaciones/run.sh
+      - name: Catálogo (APU de steel frame, obra gruesa, refacciones, instalaciones y locales y edificios)
+        run: supabase/tests/catalogo/run.sh
+      - name: Insumos corregidos del Catálogo ObraFlow
+        run: supabase/tests/catalogo_insumos/run.sh
 
   precios:
     name: Migraciones motor de precios

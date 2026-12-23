@@ -11,7 +11,7 @@ import {
   Maximize2, Minimize2, SlidersHorizontal, ListTree, Pencil,
   Columns3,
 } from 'lucide-react';
-import { LinkType, ProjectDependency } from '../types';
+import { LinkType, ProjectDependency, ProjectPlan } from '../types';
 import { toLocalDate, diffDays } from '../services/calculationService';
 import { schedulePlan, planFinish, itemDatesFromTasks, stretchOverheadTasks } from '../services/taskPlan';
 import { computeSchedule, resolveDependencies } from '../services/scheduleEngine';
@@ -372,10 +372,13 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
       if (!useDb) return;
       const inBaseline = new Set(history.activeItems.map(i => i.sourceBudgetItemId));
       const additionals = history.activeBaseline ? project.items.filter(i => !inBaseline.has(i.id)).length : 0;
-      const refresh = planBaseRefresh(history.baselines, history.certificates, additionals);
+      const hasProgress = history.entries.length > 0 || history.taskEntries.length > 0;
+      const refresh = planBaseRefresh(history.baselines, history.certificates, additionals, hasProgress);
       if (!refresh) {
           if (additionals > 0 && planBaseRefresh(history.baselines, history.certificates)) {
               setPlanBaseNotice(`El ${history.activeBaseline?.name ?? PLAN_BASE_NAME} no se actualizó: hay ${additionals === 1 ? 'un adicional' : `${additionals} adicionales`}. Para sumarlos al contrato, usá «Fijar».`);
+          } else if (hasProgress && planBaseRefresh(history.baselines, history.certificates)) {
+              setPlanBaseNotice(`El ${history.activeBaseline?.name ?? PLAN_BASE_NAME} no cambió: la obra ya tiene avance cargado y el plan se compara contra lo planeado. Para cambiarlo, usá «Fijar».`);
           }
           return;
       }
@@ -387,7 +390,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
       } catch (e) {
           setPlanBaseNotice(`No se pudo actualizar el ${refresh.name}: ${e instanceof Error ? e.message : e}`);
       }
-  }, [useDb, history.baselines, history.certificates, history.activeItems, history.activeBaseline, project.items, fixBaseline]);
+  }, [useDb, history.baselines, history.certificates, history.activeItems, history.activeBaseline, history.entries, history.taskEntries, project.items, fixBaseline]);
   useEffect(() => {
       if (!planBaseNotice) return;
       const t = setTimeout(() => setPlanBaseNotice(null), 6000);
@@ -404,9 +407,10 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   }, [planBasePending, refreshPlanBase]);
   const planStateWithBase = useMemo(() => ({
       ...planState,
-      save: async () => {
-          const ok = await planState.save(p => stretchOverheadTasks(p, project.startDate, workingDays, project.nonWorkingDates || []));
-          if (ok) await refreshPlanBase();
+      save: async (prepare?: (plan: ProjectPlan) => ProjectPlan, options?: { keepBaseline?: boolean }) => {
+          const ok = await planState.save(p => stretchOverheadTasks(prepare ? prepare(p) : p, project.startDate, workingDays, project.nonWorkingDates || []));
+          // Una reprogramación (actualizar con lo real, correr tareas) nunca vuelve a fijar el Plan Base.
+          if (ok && !options?.keepBaseline) await refreshPlanBase();
           return ok;
       },
   }), [planState, refreshPlanBase, project.startDate, workingDays, project.nonWorkingDates]);
