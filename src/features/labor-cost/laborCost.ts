@@ -161,3 +161,33 @@ export function salaryFor(month: string, zone: LaborZone, category: LaborCategor
   const idx = CATEGORIES.findIndex(c => c.id === category);
   return scale.hourly[zone][idx];
 }
+
+export function guessCategory(role: string): LaborCategory | null {
+  const r = role.toLowerCase();
+  if (r.includes('ayudante') || r.includes('peón') || r.includes('peon')) return 'ayudante';
+  if (r.includes('medio')) return 'medio_oficial';
+  if (r.includes('especializ')) return 'oficial_especializado';
+  if (r.includes('oficial')) return 'oficial';
+  return null;
+}
+
+export interface AppliedRecord {
+  month: string;
+  zone: LaborZone;
+  mode: BurdenMode;
+  surcharge: number;
+  appliedAt: string;
+}
+
+export const settingsKey = (orgId: string) => `obraflow.laborBurden.org.${orgId}`;
+export const mappingKey = (orgId: string) => `obraflow.laborMapping.${orgId}`;
+export const appliedKey = (orgId: string) => `obraflow.laborApplied.${orgId}`;
+
+export function readApplied(orgId: string): AppliedRecord | null {
+  try {
+    const raw = localStorage.getItem(appliedKey(orgId));
+    return raw ? (JSON.parse(raw) as AppliedRecord) : null;
+  } catch {
+    return null;
+  }
+}

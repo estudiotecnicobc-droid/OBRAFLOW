@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { AlertTriangle, ChevronDown } from 'lucide-react';
-import { useERP } from '../../../context/ERPContext';
+import { AlertTriangle, ChevronDown, Check } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
 import { usePersistentState } from '../../../hooks/usePersistentState';
+import { ApplyToOficiosDialog } from './ApplyToOficiosDialog';
 import {
   ALL_GROUPS, BURDEN_GROUPS, CATEGORIES, DEFAULT_PARAMS, LABOR_SCALE, ZONES,
-  effectiveGroups, hourCost, hoursPerDay, salaryFor, workedHoursPerMonth,
+  effectiveGroups, hourCost, hoursPerDay, readApplied, salaryFor, settingsKey, workedHoursPerMonth,
   type BurdenGroup, type BurdenMode, type LaborZone,
 } from './laborCost';
 
@@ -33,12 +34,14 @@ const decimal = (n: number) => n.toLocaleString('es-AR', { maximumFractionDigits
 const pct = (n: number) => (n * 100).toLocaleString('es-AR', { maximumFractionDigits: 2 }) + ' %';
 
 export const LaborCostView: React.FC = () => {
-  const { project } = useERP();
-  const [saved, setSaved] = usePersistentState<Saved>(`obraflow.laborBurden.${project.id}`, {
+  const { activeOrganizationId } = useAuth();
+  const [saved, setSaved] = usePersistentState<Saved>(settingsKey(activeOrganizationId), {
     mode: 'con', chosen: { ...ALL_GROUPS }, month: LABOR_SCALE[0].month, zone: 'A',
   });
   const [selected, setSelected] = useState(1);
   const [showAssumptions, setShowAssumptions] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [applied, setApplied] = useState(() => readApplied(activeOrganizationId));
 
   const month = LABOR_SCALE.some(s => s.month === saved.month) ? saved.month : LABOR_SCALE[0].month;
   const scale = LABOR_SCALE.find(s => s.month === month)!;
@@ -56,8 +59,8 @@ export const LaborCostView: React.FC = () => {
     <div className="space-y-5 max-w-6xl">
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex-1 min-w-[260px]">
-          <h2 className="text-xl font-bold text-slate-900">Mano de obra</h2>
-          <p className="text-sm text-slate-600 mt-1">Cuánto cuesta cada hora de trabajo, según la escala de la UOCRA del mes.</p>
+          <h2 className="text-xl font-bold text-slate-900">Valores UOCRA y cargas</h2>
+          <p className="text-sm text-slate-600 mt-1">Cuánto cuesta cada hora de trabajo, según la escala de la UOCRA del mes. Vale para todas tus obras.</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
@@ -133,6 +136,21 @@ export const LaborCostView: React.FC = () => {
           </p>
         )}
       </section>
+
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+        <p className="flex-1 min-w-[240px] text-sm text-blue-900">
+          {applied
+            ? <><Check size={16} className="inline -mt-0.5 mr-1" aria-hidden="true" />Tus oficios usan la escala de {LABOR_SCALE.find(s => s.month === applied.month)?.label.toLowerCase() ?? applied.month}, {applied.mode === 'sin' ? 'sin cargas sociales' : `con cargas (+${Math.round(applied.surcharge * 100)} %)`}, desde el {new Date(applied.appliedAt).toLocaleDateString('es-AR')}.</>
+            : 'Los análisis de precios usan el jornal y el % de cargas de tus oficios. Para que tomen estos valores, pasalos a tus oficios.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => setApplying(true)}
+          className="min-h-10 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"
+        >
+          Usar estos valores en mis oficios
+        </button>
+      </div>
 
       <section aria-label="Costo por categoría" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {rows.map(r => (
@@ -254,6 +272,17 @@ export const LaborCostView: React.FC = () => {
           </div>
         )}
       </div>
+      {applying && (
+        <ApplyToOficiosDialog
+          orgId={activeOrganizationId}
+          month={month}
+          monthLabel={scale.label}
+          zone={saved.zone}
+          mode={saved.mode}
+          groups={groups}
+          onClose={() => { setApplying(false); setApplied(readApplied(activeOrganizationId)); }}
+        />
+      )}
     </div>
   );
 };
