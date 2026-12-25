@@ -1,3 +1,4 @@
+import type { GlobalUnitCost } from '../src/features/quickBudget/unitCost';
 import { supabase } from './supabaseClient';
 import {
   MasterTask,
@@ -322,22 +323,23 @@ export const masterTasksService = {
   },
 
   /**
-   * Costo directo de referencia por unidad de cada tarea del catálogo global (id → pesos), con los
-   * precios y rendimientos del Catálogo ObraFlow. Para estimaciones antes de copiar la tarea.
+   * Costo de referencia por unidad de cada tarea del catálogo global, con los precios y rendimientos
+   * del Catálogo ObraFlow. La mano de obra va aparte, para valorizarla con los oficios de la empresa.
    */
-  async listGlobalUnitCosts(tasks: Pick<MasterTask, 'id' | 'dailyYield'>[]): Promise<Record<string, number>> {
-    const { data, error } = await selectInChunks('catalog_task_yields', 'master_task_id', tasks.map(t => t.id), { columns: YIELD_COLUMNS });
+  async listGlobalUnitCosts(taskIds: string[]): Promise<Record<string, GlobalUnitCost>> {
+    const { data, error } = await selectInChunks('catalog_task_yields', 'master_task_id', taskIds, { columns: YIELD_COLUMNS });
     if (error) throw new Error(error.message);
-    const yieldOf = new Map(tasks.map(t => [t.id, t.dailyYield]));
-    const costs: Record<string, number> = {};
+    const costs: Record<string, GlobalUnitCost> = {};
     for (const y of data) {
       const res = y.resources as Record<string, any> | null;
       if (!res) continue;
-      const base = Number(y.quantity) * Number(res.base_cost ?? 0);
-      const cost = res.type === 'LABOR'
-        ? base * 8 / Math.max(0.01, yieldOf.get(y.master_task_id) ?? 1) * (1 + Number(res.social_charges_pct ?? 0) / 100)
-        : base;
-      costs[y.master_task_id] = (costs[y.master_task_id] ?? 0) + cost;
+      const cost = (costs[y.master_task_id] ??= { other: 0, labor: [] });
+      const quantity = Number(y.quantity), price = Number(res.base_cost ?? 0);
+      if (res.type === 'LABOR') {
+        cost.labor.push({ role: res.name, quantity, hourlyRate: price, socialChargesPct: res.social_charges_pct != null ? Number(res.social_charges_pct) : undefined });
+      } else {
+        cost.other += quantity * price;
+      }
     }
     return costs;
   },

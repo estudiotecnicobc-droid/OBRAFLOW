@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { X, ArrowLeft, ArrowRight, Check, Zap, Loader2, Info, Search, Layers, Ban, BedDouble, Bath, DoorClosed, DoorOpen, AppWindow, CalendarDays } from 'lucide-react';
 import type { MasterTask, Project } from '../types';
 import { todayInBuenosAires } from '../services/evmCurve';
+import { useERP } from '../context/ERPContext';
 import { masterTasksService } from '../services/masterTasksSupabaseService';
 import { QUICK_TEMPLATES } from '../src/features/quickBudget/templates';
 import { DURLOCK_TEMPLATE } from '../src/features/quickBudget/durlockTemplate';
 import { buildRows, defaultValues, evaluate, existingRoof, initialValues } from '../src/features/quickBudget/engine';
 import type { QuickInput, QuickRow, QuickTemplate, V } from '../src/features/quickBudget/types';
-import { makeUnitCost } from '../src/features/quickBudget/unitCost';
+import { makeUnitCost, type GlobalUnitCost } from '../src/features/quickBudget/unitCost';
 import {
   buildObraRows, GROUP_LABEL, OBRA_TYPES, obraProjectData, obraType, resolveObra, rubroValues, systemFromName,
   type ObraGroup, type ObraInput, type ObraTipo,
@@ -178,6 +179,7 @@ const TEMPLATES = QUICK_TEMPLATES.map(t => (t.id === DURLOCK_TEMPLATE.id ? DURLO
 export const QuickBudgetWizard: React.FC<Props> = ({
   orgTasks, onClose, onApply, initialRubro, existing, surface, constructionSystem, answers, onObra, onCreate,
 }) => {
+  const { laborCategoriesMap } = useERP();
   const creating = !!onCreate;
   const firstStep = creating ? 0 : 1;
   const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(firstStep);
@@ -186,7 +188,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({
   const [obra, setObra] = useState<ObraTipo | null>(null);
   const [touched, setTouched] = useState<V>({});
   const [showAll, setShowAll] = useState(false);
-  const [globalCosts, setGlobalCosts] = useState<Record<string, number>>({});
+  const [globalCosts, setGlobalCosts] = useState<Record<string, GlobalUnitCost>>({});
   const [globalLoaded, setGlobalLoaded] = useState(false);
   const [picked, setPicked] = useState<QuickTemplate[]>([]);
   const [inputsBy, setInputsBy] = useState<Record<string, V>>({});
@@ -207,7 +209,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({
     masterTasksService.listGlobal().then(ts => {
       setGlobalTasks(ts);
       setGlobalLoaded(true);
-      masterTasksService.listGlobalUnitCosts(ts).then(setGlobalCosts).catch(() => setGlobalCosts({}));
+      masterTasksService.listGlobalUnitCosts(ts.map(t => t.id)).then(setGlobalCosts).catch(() => setGlobalCosts({}));
     }).catch(() => { setGlobalTasks([]); setGlobalLoaded(true); });
     import('../src/features/quickBudget/rubroTemplates')
       .then(m => {
@@ -320,21 +322,24 @@ export const QuickBudgetWizard: React.FC<Props> = ({
       const inLoad = prev || obra ? undefined : findSameWork(r.task, loaded);
       const hit = prev ?? inLoad;
       const ov = overrides[rowKeys[i]];
-      const included = ov?.included ?? (r.included && !hit);
+      const source = resolve(r.task.name, r.task.code, r.task.unit);
+      // Lo que la plantilla propone siempre no entra marcado si el catálogo no tiene su precio.
+      const noPrice = globalTasks.length > 0 && r.task.include === true && source.kind === 'none';
+      const included = ov?.included ?? (r.included && !hit && !noPrice);
       const quantity = ov?.quantity ?? r.quantity;
       if (included && quantity > 0) loaded.push({ name: r.task.name, code: r.task.code, inThisLoad: true });
       return {
         ...r,
         included,
         quantity,
-        source: resolve(r.task.name, r.task.code, r.task.unit),
+        source,
         already: !!hit,
         alreadyAs: hit ? { name: hit.match.name, reason: hit.reason, inThisLoad: !prev } : undefined,
       };
     });
-  }, [baseRows, rowKeys, overrides, resolve, existingItems, obra]);
+  }, [baseRows, rowKeys, overrides, resolve, globalTasks, existingItems, obra]);
   const selected = rows.filter(r => r.included && r.quantity > 0);
-  const unitCost = useMemo(() => makeUnitCost(globalTasks, globalCosts), [globalTasks, globalCosts]);
+  const unitCost = useMemo(() => makeUnitCost(globalTasks, globalCosts, Object.values(laborCategoriesMap)), [globalTasks, globalCosts, laborCategoriesMap]);
   const costOf = (r: QuickSelection) => (unitCost(r.source) ?? 0) * r.quantity;
   const estimate = useMemo(() => {
     let total = 0, missing = 0;
