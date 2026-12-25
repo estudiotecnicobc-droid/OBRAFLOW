@@ -218,8 +218,8 @@ export const LaborCostView: React.FC = () => {
       <section aria-labelledby="tabla-titulo" className="bg-white border border-slate-200 rounded-xl p-5 pb-2">
         <h3 id="tabla-titulo" className="text-base font-semibold text-slate-900 mb-2">Todas las categorías, por hora</h3>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
+          <table className="block sm:table w-full sm:min-w-[640px] text-sm">
+            <thead className="hidden sm:table-header-group">
               <tr className="border-b border-slate-200 text-slate-600">
                 <th scope="col" className="py-2.5 pr-3 text-left font-semibold">Categoría</th>
                 <th scope="col" className="py-2.5 px-3 text-right font-semibold">Salario</th>
@@ -229,15 +229,15 @@ export const LaborCostView: React.FC = () => {
                 <th scope="col" className="py-2.5 pl-3 text-right font-bold text-slate-900">Total</th>
               </tr>
             </thead>
-            <tbody className="tabular-nums">
+            <tbody className="block sm:table-row-group tabular-nums">
               {rows.map(r => (
-                <tr key={r.id} className="border-b border-slate-100 last:border-0">
-                  <th scope="row" className="py-2.5 pr-3 text-left font-medium text-slate-900">{r.label}</th>
-                  <td className="py-2.5 px-3 text-right">{money(r.cost.salary)}</td>
-                  <td className="py-2.5 px-3 text-right">{money(r.cost.extras)}</td>
-                  <td className="py-2.5 px-3 text-right">{money(r.cost.bonusAndCease)}</td>
-                  <td className="py-2.5 px-3 text-right">{money(r.cost.contributions)}</td>
-                  <td className="py-2.5 pl-3 text-right font-bold text-slate-900">{money(r.cost.total)}</td>
+                <tr key={r.id} className="block sm:table-row py-3 sm:py-0 border-b border-slate-100 last:border-0">
+                  <th scope="row" className="block sm:table-cell pb-1 sm:py-2.5 sm:pr-3 text-left font-medium text-slate-900">{r.label}</th>
+                  <td className="flex justify-between gap-3 py-0.5 sm:table-cell sm:py-2.5 sm:px-3 sm:text-right"><span className="sm:hidden">Salario</span><span>{money(r.cost.salary)}</span></td>
+                  <td className="flex justify-between gap-3 py-0.5 sm:table-cell sm:py-2.5 sm:px-3 sm:text-right"><span className="sm:hidden">Adicionales y días pagos</span><span>{money(r.cost.extras)}</span></td>
+                  <td className="flex justify-between gap-3 py-0.5 sm:table-cell sm:py-2.5 sm:px-3 sm:text-right"><span className="sm:hidden">Aguinaldo y Fondo de Cese</span><span>{money(r.cost.bonusAndCease)}</span></td>
+                  <td className="flex justify-between gap-3 py-0.5 sm:table-cell sm:py-2.5 sm:px-3 sm:text-right"><span className="sm:hidden">Aportes y ART</span><span>{money(r.cost.contributions)}</span></td>
+                  <td className="flex justify-between gap-3 py-0.5 sm:table-cell sm:py-2.5 sm:pl-3 sm:text-right font-bold text-slate-900"><span className="sm:hidden">Total</span><span>{money(r.cost.total)}</span></td>
                 </tr>
               ))}
             </tbody>

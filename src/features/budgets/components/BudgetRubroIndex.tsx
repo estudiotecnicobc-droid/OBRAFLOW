@@ -28,6 +28,8 @@ interface Props {
   onCollapseAll: () => void;
   pref: RubroIndexPref;
   onPrefChange: (pref: RubroIndexPref) => void;
+  /** Si está, el índice se muestra a pantalla completa (celular) con botón para cerrar. */
+  onClose?: () => void;
 }
 
 const compactFmt = new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 1 });
@@ -45,7 +47,7 @@ const VIEWS: { id: RubroIndexView; label: string; icon: React.ElementType; hint:
 ];
 
 export const BudgetRubroIndex: React.FC<Props> = ({
-  entries, total, amountLabel, allRubros, activeRubro, onJump, onAdd, onRemove, onExpandAll, onCollapseAll, pref, onPrefChange,
+  entries, total, amountLabel, allRubros, activeRubro, onJump, onAdd, onRemove, onExpandAll, onCollapseAll, pref, onPrefChange, onClose,
 }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -93,7 +95,7 @@ export const BudgetRubroIndex: React.FC<Props> = ({
                 {pref.compact ? `${pct.toFixed(0)}%` : `$${compactFmt.format(amount)}`}
               </span>
             ) : (
-              <span className="text-[10px] text-slate-400 italic group-hover:opacity-0">vacío</span>
+              <span className={`text-[10px] text-slate-400 italic group-hover:opacity-0 ${onClose ? 'mr-8' : ''}`}>vacío</span>
             )}
           </div>
           {!pref.compact && (
@@ -112,7 +114,7 @@ export const BudgetRubroIndex: React.FC<Props> = ({
             onClick={() => onRemove(rubro)}
             aria-label={`Quitar ${rubro} del índice`}
             title="Quitar del índice"
-            className={`absolute right-2 ${pref.compact ? 'top-1' : 'top-2'} p-0.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity`}
+            className={`absolute right-2 ${pref.compact ? 'top-1' : 'top-2'} p-0.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 group-hover:opacity-100 transition-opacity ${onClose ? '' : 'opacity-0'}`}
           >
             <X size={13} />
           </button>
@@ -124,12 +126,22 @@ export const BudgetRubroIndex: React.FC<Props> = ({
   const iconBtn = 'p-1.5 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors';
 
   return (
-    <div className="w-72 flex-shrink-0 self-start sticky top-4 h-[var(--panel-h,calc(100dvh-2rem))] bg-white border border-slate-200 rounded-xl flex flex-col overflow-hidden shadow-sm print:hidden">
+    <div
+      {...(onClose ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Rubros del presupuesto' } : {})}
+      className={`bg-white flex flex-col overflow-hidden print:hidden ${onClose
+        ? 'fixed inset-0 z-50 pb-[env(safe-area-inset-bottom)]'
+        : 'w-72 flex-shrink-0 self-start sticky top-4 h-[var(--panel-h,calc(100dvh-2rem))] border border-slate-200 rounded-xl shadow-sm'}`}
+    >
       <div className="px-4 pt-3 pb-2 border-b border-slate-200 space-y-2">
         <div className="flex items-center gap-2">
           <ListTree size={16} className="text-slate-500" />
           <h3 className="font-bold text-sm text-slate-800 flex-1">Rubros del presupuesto</h3>
           <span className="text-xs font-mono text-slate-400">{entries.length}</span>
+          {onClose && (
+            <button onClick={onClose} aria-label="Cerrar" className="-mr-2 w-11 h-11 flex items-center justify-center rounded-lg text-slate-500 active:bg-slate-100">
+              <X size={20} />
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-1">
           <div role="radiogroup" aria-label="Vista del índice" className="flex flex-1 rounded-lg bg-slate-100 p-0.5">
@@ -219,7 +231,7 @@ export const BudgetRubroIndex: React.FC<Props> = ({
                 if (e.key === 'Enter' && pickerGroups[0]?.rubros[0]) pick(pickerGroups[0].rubros[0]);
               }}
               placeholder="Buscar rubro"
-              className="flex-1 text-xs h-8 outline-none bg-transparent"
+              className="flex-1 min-w-0 text-base lg:text-xs h-8 outline-none bg-transparent"
             />
             <button onClick={() => setPickerOpen(false)} aria-label="Cerrar" className="p-1 rounded text-slate-400 hover:bg-slate-100">
               <X size={14} />

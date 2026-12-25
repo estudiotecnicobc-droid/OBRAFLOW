@@ -53,6 +53,12 @@
 }
 </script>
 <link rel="stylesheet" href="/index.css">
+    <style>
+      /* iPhone acerca la pantalla al tocar un campo con letra menor a 16 px y corta la vista. */
+      @supports (-webkit-touch-callout: none) {
+        @media (max-width: 1023px) { input, select, textarea { font-size: 16px !important; } }
+      }
+    </style>
 </head>
   <body class="bg-gray-50 text-slate-900 antialiased">
     <div id="root"></div>

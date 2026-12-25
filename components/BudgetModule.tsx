@@ -9,10 +9,10 @@ import { LaborSourceNote } from '../src/features/labor-cost/LaborSourceNote';
 // 'measurements' se conserva como alias de 'budget': la planilla de medición ahora vive en cada ítem.
 export const BUDGET_MODULE_TABS = ['computo', 'budget', 'grid', 'measurements'] as const;
 
-const TABS: { id: string; step?: number; label: string; icon: typeof Shapes; hint: string }[] = [
-  { id: 'computo', step: 1, label: 'Cómputo', icon: Shapes, hint: 'Medí por dimensiones y mandá los ítems al presupuesto' },
-  { id: 'budget', step: 2, label: 'Ítems y presupuesto', icon: Calculator, hint: 'Ítems, cantidades (con su origen) y precios' },
-  { id: 'grid', step: 3, label: 'Análisis de costos', icon: Table, hint: 'Desglose del APU de cada ítem' },
+const TABS: { id: string; step?: number; label: string; short: string; icon: typeof Shapes; hint: string }[] = [
+  { id: 'computo', step: 1, label: 'Cómputo', short: 'Cómputo', icon: Shapes, hint: 'Medí por dimensiones y mandá los ítems al presupuesto' },
+  { id: 'budget', step: 2, label: 'Ítems y presupuesto', short: 'Ítems', icon: Calculator, hint: 'Ítems, cantidades (con su origen) y precios' },
+  { id: 'grid', step: 3, label: 'Análisis de costos', short: 'Costos', icon: Table, hint: 'Desglose del APU de cada ítem' },
 ];
 
 export const BudgetModule: React.FC<{ activeTab: string; onNavigate: (tab: string) => void }> = ({ activeTab, onNavigate }) => {
@@ -20,8 +20,8 @@ export const BudgetModule: React.FC<{ activeTab: string; onNavigate: (tab: strin
   const organizationId = activeOrganizationId ?? user?.organizationId ?? '';
   const tab = activeTab === 'measurements' ? 'budget' : activeTab;
   return (
-  <div className="space-y-4">
-    <div role="tablist" aria-label="Secciones del presupuesto" className="flex flex-wrap gap-1 border-b border-slate-200 print:hidden">
+  <div className="space-y-3 md:space-y-4">
+    <div role="tablist" aria-label="Secciones del presupuesto" className="grid grid-cols-3 lg:flex lg:flex-wrap gap-1 border-b border-slate-200 print:hidden">
       {TABS.map(t => {
         const selected = tab === t.id;
         return (
@@ -29,9 +29,10 @@ export const BudgetModule: React.FC<{ activeTab: string; onNavigate: (tab: strin
             key={t.id}
             role="tab"
             aria-selected={selected}
+            aria-label={t.label}
             title={t.hint}
             onClick={() => onNavigate(t.id)}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-[3px] -mb-px transition-colors ${
+            className={`flex items-center justify-center gap-2 px-1 lg:px-4 py-3 text-sm font-semibold border-b-[3px] -mb-px transition-colors ${
               selected ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -40,7 +41,9 @@ export const BudgetModule: React.FC<{ activeTab: string; onNavigate: (tab: strin
                 {t.step}
               </span>
             )}
-            <t.icon size={16} /> {t.label}
+            <t.icon size={16} className="hidden lg:block" />
+            <span className="lg:hidden">{t.short}</span>
+            <span className="hidden lg:inline">{t.label}</span>
           </button>
         );
       })}

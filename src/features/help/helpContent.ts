@@ -680,12 +680,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
         type: 'ul',
         items: [
           'Arriba tenés una barra con **☰** (menú), el nombre de la obra y **Guardar**. Tocá ☰ para ir a otra sección; tocá afuera para cerrarlo.',
-          'Las tablas anchas se deslizan de costado con el dedo.',
+          'En **Presupuesto**, los ítems se ven como tarjetas agrupadas por rubro. Tocá un rubro para abrirlo, tocá la cantidad para cambiarla y tocá ⋮ para ver el detalle y las demás acciones. El total queda siempre abajo: tocalo para ver materiales, mano de obra y precio de venta.',
+          'El botón **Rubros** abre el índice a pantalla completa: ahí saltás a un rubro, agregás uno nuevo o cambiás el orden.',
+          'Algunas tablas anchas se deslizan de costado con el dedo.',
           'En **Planificación** se ve la tabla; el botón **Gantt** cambia al diagrama, con los nombres de las tareas a la izquierda. Las opciones del Gantt están detrás del ícono de controles.',
           'Al **Registrar** avance, la carga arranca en porcentaje.',
         ],
       },
-      { type: 'warn', text: 'El presupuesto todavía no está adaptado al celular: para armarlo, conviene una computadora o una tablet.' },
+      { type: 'tip', text: 'Para armar un presupuesto grande desde cero sigue siendo más cómoda la computadora; el celular sirve bien para consultar, corregir cantidades y agregar tareas.' },
     ],
   },
 ];
@@ -865,6 +867,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-25-presupuesto-celular',
+    date: '2026-12-25',
+    tag: 'mejora',
+    title: 'El presupuesto, adaptado al celular',
+    body: 'En el teléfono, los ítems del presupuesto se ven como tarjetas por rubro, sin deslizar de costado. Tocás la cantidad para cambiarla y ⋮ para ver materiales, mano de obra y las demás acciones. El total queda siempre a la vista abajo. También entran completos el índice de rubros, Análisis de costos, la planilla de medición, el editor de APU y la hoja para imprimir.',
+    articleId: 'celular',
+  },
   {
     id: '2026-12-23-invitaciones-email',
     date: '2026-12-23',
