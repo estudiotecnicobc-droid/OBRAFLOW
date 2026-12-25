@@ -866,6 +866,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-25-asistente-costos',
+    date: '2026-12-25',
+    tag: 'corrección',
+    title: 'El costo estimado del asistente se acerca más al presupuesto final',
+    body: 'El asistente calculaba la mano de obra con jornada de 8 horas y con los valores del catálogo general, y mostraba menos de lo que después daba el presupuesto. Ahora usa la jornada de 9 horas de los análisis de precio y el valor hora de tus oficios. Además, las tareas del rubro Pintura que llegaban en $ 0 (limpieza final, repintados, textura con rodillo, óxido, madera exterior y otras) ya tienen su análisis de precio. Sus rendimientos son estimados: revisalos con tu pintor.',
+  },
+  {
     id: '2026-12-23-invitaciones-email',
     date: '2026-12-23',
     tag: 'mejora',
