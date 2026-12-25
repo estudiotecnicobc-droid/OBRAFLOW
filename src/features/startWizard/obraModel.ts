@@ -1,5 +1,6 @@
 import { buildRows, defaultValues } from '../quickBudget/engine';
 import type { QuickInput, QuickRow, QuickTemplate, V } from '../quickBudget/types';
+import { REFORM_TEMPLATE } from './reformTemplate';
 import { STEEL_TEMPLATE } from './steelTemplate';
 
 /**
@@ -222,14 +223,25 @@ export const OBRA_TYPES: ObraType[] = [
       yes('ra', 'Puertas nuevas', 'alcance', 0), yes('rv', 'Ventanas nuevas', 'alcance', 0),
       yes('rpi', 'Pintura completa', 'alcance', 1), yes('pla', 'Placares', 'alcance', 0),
       yes('hab', 'La obra está habitada', 'alcance', 0), yes('alto', 'Es un piso alto sin acceso de carretilla', 'alcance', 0),
-      num('mdem', 'Tabiques a demoler', 'ml', 'medidas', 0), num('mnue', 'Tabiques nuevos', 'ml', 'medidas', 0),
+      num('mdem', 'Tabiques a demoler', 'ml', 'medidas', 0),
+      opt('mdt', 'Los tabiques a demoler son de', 'medidas', 2, [[1, 'Placa de yeso'], [2, 'Ladrillo hueco'], [4, 'Ladrillo común']], { show: v => v.mdem > 0 }),
+      num('mnue', 'Tabiques nuevos', 'ml', 'medidas', 0),
+      num('vci', 'Puertas o ventanas a tapar', 'u', 'medidas', 0),
+      num('vab', 'Vanos a abrir en pared común', 'u', 'medidas', 0, { note: 'Para una puerta, en una pared que no sostiene nada.' }),
+      num('vpo', 'Vanos a abrir en pared portante', 'u', 'medidas', 0, { note: 'De hasta 1,50 m. Suma apuntalamiento y perfiles; los define un profesional con el cálculo.' }),
+      num('hum', 'Pared con humedad de cimientos', 'm²', 'medidas', 0),
+      opt('pac', 'Piso actual, el que se saca', 'terminaciones', 1, [[1, 'Cerámico, mosaico o porcelanato'], [2, 'Madera o flotante'], [3, 'Alfombra o vinílico']], { show: v => v.rp === 1 }),
       opt('mint', 'Tabiques nuevos de', 'terminaciones', 1, TABIQUES, { show: v => v.mnue > 0 }),
-      opt('tp', 'Piso', 'terminaciones', 2, PISOS, { show: v => v.rp === 1 }),
-      opt('tr', 'Revestimiento de baños', 'terminaciones', 2, REVEST, { show: v => v.rb === 1 }),
-      opt('tv', 'Ventanas', 'terminaciones', 1, VENTANAS, { show: v => v.rv === 1 }),
+      opt('tp', 'Piso nuevo', 'terminaciones', 2, PISOS, { show: v => v.rp === 1 }),
+      yes('rvp', 'El revestimiento de baños lo comprás vos', 'terminaciones', 0, { show: v => v.rb === 1, note: 'Queda solo la colocación.' }),
+      opt('tr', 'Revestimiento de baños', 'terminaciones', 2, REVEST, { show: v => v.rb === 1 && v.rvp !== 1 }),
+      yes('vcl', 'Las ventanas las comprás vos', 'terminaciones', 0, { show: v => v.rv === 1, note: 'Queda solo la colocación.' }),
+      opt('tv', 'Ventanas', 'terminaciones', 1, VENTANAS, { show: v => v.rv === 1 && v.vcl !== 1 }),
+      yes('cab', 'Se aprovechan los caños eléctricos', 'instalaciones', 0, { show: v => v.re === 1, note: 'Se cambian los cables sin romper paredes. Sirve si los caños están sanos y tienen lugar.' }),
+      yes('tabl', 'Se mantiene el tablero eléctrico', 'instalaciones', 0, { show: v => v.re === 1, note: 'Se le agregan disyuntor y térmicas.' }),
       opt('gas', 'Gas', 'instalaciones', 1, GAS, { show: v => v.rg === 1 || v.coc === 1 }),
       { ...agua, options: [{ value: 0, label: 'Queda el actual' }, ...agua.options!], auto: () => 0, allowed: v => (v.gas === 3 ? [0, 1, 4] : [0, 1, 2, 3, 4]) },
-      { ...aire, auto: () => 0 },
+      { ...aire, options: [...aire.options!, { value: 3, label: 'Equipos que comprás vos' }], auto: () => 0 },
       { ...est.lint, label: 'Muros interiores existentes' }, est.nven, est.sven, est.pint,
       { ...est.mes, auto: v => clamp(Math.round(1 + v.sup / 30), 1, 12) },
     ],
@@ -425,14 +437,18 @@ function building(v: V): { rubros: RubroInputs; steel?: V } {
   };
 }
 
-function refurbish(v: V): { rubros: RubroInputs } {
+/** Superficie de una puerta o ventana que se tapa. */
+const CLOSED_OPENING = 1.6;
+
+function refurbish(v: V): { rubros: RubroInputs; reform: V; quantities: Record<string, number> } {
   const net = r2(v.sup * 0.89), h = v.h, w = wet(v, v.coc === 1);
   const per = 4.06 * Math.sqrt(v.sup), brick = v.mint >= 2;
   const lintTot = Math.max(0, v.lint - v.mdem + v.mnue);
   const srev = (v.rb ? w.srBan : 0) + (v.coc ? w.sco : 0);
   const newWall = v.mnue * h;
-  const walls = Math.max(0, per * h - v.sven + 2 * lintTot * h - v.pint * 3.2 - w.srBan);
-  const old = Math.max(0, walls - 2 * newWall);
+  const closed = v.vci * CLOSED_OPENING;
+  const walls = Math.max(0, per * h - v.sven + 2 * lintTot * h - v.pint * 3.2 - w.srBan) + 2 * closed;
+  const old = Math.max(0, walls - 2 * newWall - 2 * closed);
   const pLoc = r1(2 * lintTot + 0.83 * per);
   const f = flooring(v.tp);
   const wetFloor = v.rb ? 4 * v.ban + 2 * v.toi : 0;
@@ -441,9 +457,9 @@ function refurbish(v: V): { rubros: RubroInputs } {
   const rubros: RubroInputs = {
     '01': {
       sec: v.sup, mm2: r2(v.mdem * h), em: 0.15, alt: h, port: 0, slos: 0, elos: 0.12, scie: 0, srev: r2(srev), spis: floor, epis: v.rcon ? 0.12 : 0.05,
-      aber: (v.ra ? v.pint : 0) + (v.rv ? v.nven : 0), artef: (v.rb ? 4 * v.ban + 2 * v.toi : 0) + (v.coc ? 2 : 0), alto: v.alto,
+      aber: (v.ra ? v.pint : 0) + (v.rv ? v.nven : 0), artef: v.coc ? 2 : 0, alto: v.alto,
     },
-    '08': { sext: 0, sintm: 0, sintx: srev + (v.mnue > 0 && brick ? 2 * newWall : 0), srev: r2(srev), tex: 1, tin: 1, pl: 1, nab: 0, ncol: 0, h, rep: r2(old * 0.08) },
+    '08': { sext: 0, sintm: 0, sintx: srev + (v.mnue > 0 && brick ? 2 * newWall : 0) + 2 * closed, srev: r2(srev), tex: 1, tin: 1, pl: 1, nab: 0, ncol: 0, h, rep: r2(Math.max(0, old * 0.08 - v.hum)) },
     '10': { sp: r2(v.rp ? Math.max(0, net - w.sh) : 0), tc: f.tc, sh: r2(v.rp ? w.sh : wetFloor), az: 0, cem: 0, rep: 0 },
     '11': { sp: floor, tp: v.tp, umb: v.rp ? v.pint : 0 },
     '14': { sr: r2(v.rb ? w.srBan : 0), tr: v.tr, sco: v.coc ? w.sco : 0, gc: v.rb ? 6 * v.ban + 3 * v.toi : 0, sex: 0 },
@@ -477,7 +493,36 @@ function refurbish(v: V): { rubros: RubroInputs } {
       hab: v.hab, sp: net, rep: r2(old), enp: r1(old * 0.15), fis: Math.round(v.sup / 5), pi: r2(walls), pc: net, pe: 0, pue: v.pint, rej: 0,
     };
   }
-  return { rubros };
+  // Retiros: el piso de los locales húmedos es siempre de piezas; en el resto, el que diga el usuario.
+  const wetOut = Math.min(v.rp ? w.sh : wetFloor, floor);
+  const dryOut = v.rp && v.pac !== 1 ? floor - wetOut : 0;
+  const tiles = floor - dryOut;
+  const wallOut = v.mdem * h;
+  const solid = wallOut * (v.mdt === 1 ? 0.03 : 0.15) + tiles * (v.rcon ? 0.12 : 0.05) + dryOut * ((v.pac === 2 ? 0.015 : 0.005) + (v.rcon ? 0.07 : 0))
+    + srev * 0.03 + v.vab * 0.28 + v.vpo * 0.95 + v.hum * 0.03;
+  const rubble = solid * 1.5;
+  const points = v.re ? rubros['26'].bil + rubros['26'].bto : 0;
+  const rewire = v.re === 1 && v.cab === 1, keepBoard = v.re === 1 && v.tabl === 1;
+  const ownWindows = v.rv === 1 && v.vcl === 1, ownTiles = v.rb === 1 && v.rvp === 1, ownSplits = v.aa === 3;
+
+  // Cantidades que cambian en las tareas de los rubros; en 0, la tarea no va.
+  const quantities: Record<string, number> = {
+    'OF-DMT-024': rubble, 'OF-DMT-026': rubble, 'OF-DMT-027': up(rubble / 5 - 1e-9),
+    'OF-DEM-006': v.rcon ? tiles : 0,
+    ...(v.mdt !== 4 && { 'OF-DMT-017': 0 }),
+    ...(rewire && { 'OF-ELE-005': 0, 'OF-ELE-006': 0, 'OF-ELE-107': 0 }),
+    ...(keepBoard && { 'OF-ELE-103': 0, 'OF-ELE-104': 0 }),
+    ...(ownWindows && { 'OF-ABE-101': 0, 'OF-ABE-102': 0, 'OF-ABE-103': 0, 'OF-SEL-002': 0 }),
+    ...(ownTiles && { 'OF-RVE-101': 0, 'OF-RVE-102': 0, 'OF-RVE-103': 0 }),
+    ...(ownSplits && { 'OF-VEN-002': 0 }),
+  };
+  const reform: V = {
+    dh: v.mdt === 2 ? wallOut : 0, dy: v.mdt === 1 ? wallOut : 0,
+    pc: v.rcon ? 0 : tiles, pm: v.pac === 2 ? dryOut : 0, pv: v.pac === 3 ? dryOut : 0, cp: v.rcon ? dryOut : 0,
+    bn: v.rb ? baths : 0, vab: v.vab, vpo: v.vpo, sci: closed, hum: v.hum,
+    rvp: ownTiles ? w.srBan : 0, vcl: ownWindows ? v.nven : 0, rec: rewire ? points : 0, tab: keepBoard ? 1 : 0, spl: ownSplits ? splits(v).pre : 0,
+  };
+  return { rubros, reform, quantities };
 }
 
 function commercial(v: V): { rubros: RubroInputs } {
@@ -519,7 +564,7 @@ function commercial(v: V): { rubros: RubroInputs } {
   return { rubros };
 }
 
-export function obraRubros(id: ObraTipo, v: V): { rubros: RubroInputs; steel?: V } {
+export function obraRubros(id: ObraTipo, v: V): { rubros: RubroInputs; steel?: V; reform?: V; quantities?: Record<string, number> } {
   if (id === 'reforma') return refurbish(v);
   if (id === 'local') return commercial(v);
   const b = building(v);
@@ -558,17 +603,28 @@ export function rubroTemplate(templates: readonly QuickTemplate[], n: string): Q
  * incluir (con cantidad 0 o la que tendrían) para que el usuario pueda sumarlas al revisar.
  */
 export function buildObraRows(id: ObraTipo, v: V, templates: readonly QuickTemplate[]): QuickRow[] {
-  const { rubros, steel } = obraRubros(id, v);
+  const { rubros, steel, reform, quantities } = obraRubros(id, v);
   const parts: { n: string; rows: QuickRow[] }[] = Object.keys(rubros).sort().flatMap(n => {
     const t = rubroTemplate(templates, n);
     return t ? [{ n, rows: buildRows(t, { ...defaultValues(t), ...rubros[n] }) }] : [];
   });
-  if (steel) {
-    for (const r of buildRows(STEEL_TEMPLATE, steel)) {
+  for (const p of parts) {
+    for (const r of p.rows) {
+      const q = quantities?.[r.task.code ?? ''];
+      if (q !== undefined) r.quantity = r2(q);
+    }
+  }
+  const extra = steel ? buildRows(STEEL_TEMPLATE, steel) : reform ? buildRows(REFORM_TEMPLATE, reform) : [];
+  if (extra.length > 0) {
+    for (const r of extra) {
       const n = r.rubro.slice(0, 2);
       const at = parts.findIndex(p => p.n >= n);
       if (at < 0) parts.push({ n, rows: [r] });
-      else if (parts[at].n === n) parts[at].rows.unshift(r);
+      else if (parts[at].n === n) {
+        // En una reforma, los retiros van antes de cargar los escombros.
+        const debris = steel ? 0 : parts[at].rows.findIndex(x => /^OF-DMT-02[467]$/.test(x.task.code ?? ''));
+        parts[at].rows.splice(debris < 0 ? parts[at].rows.length : debris, 0, r);
+      }
       else parts.splice(at, 0, { n, rows: [r] });
     }
   }

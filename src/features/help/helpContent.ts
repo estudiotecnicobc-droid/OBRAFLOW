@@ -150,6 +150,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'p', text: 'En una obra completa, la superficie, la planta, los dormitorios, los baños y el sistema constructivo definen las cantidades de todos los rubros. En **Medidas que calculamos por vos** están el perímetro, los muros interiores, las aberturas y el plazo: si tenés el plano, corregilos ahí y se recalcula todo.' },
+      { type: 'p', text: 'En una **Reforma integral**, contá qué se saca (tabiques y piso), qué vanos se tapan o se abren, qué se aprovecha de la instalación eléctrica y qué materiales comprás vos: en esos casos queda solo la colocación. Antes de demoler o abrir una pared, que un profesional confirme si sostiene el techo.' },
       { type: 'warn', text: 'Es un anteproyecto. Las fundaciones y la estructura se estiman con proporciones habituales: ajustalas con el cálculo estructural y el estudio de suelos.' },
       { type: 'p', text: 'Si preferís arrancar de cero, tocá **Crear la obra sin presupuesto**. Después podés cargarla desde **Presupuesto rápido**.' },
       { type: 'tip', text: 'Cargá la superficie de la obra en sus datos: ObraFlow la usa para avisarte si alguna cantidad es excesiva para el tamaño de la obra.' },
@@ -865,6 +866,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-25-asistente-reforma',
+    date: '2026-12-25',
+    tag: 'nuevo',
+    title: 'Reforma integral: más preguntas para que el presupuesto se parezca a tu obra',
+    body: 'Al presupuestar una reforma integral podés decir de qué son los tabiques que se demuelen y el piso que se saca, cuántas puertas o ventanas se tapan o se abren, si hay humedad de cimientos, si se aprovechan los caños eléctricos y el tablero, y si las ventanas, el revestimiento de los baños o los aires los comprás vos. El retiro, los escombros y las tareas cambian con cada respuesta. Si no se rehace el contrapiso, ahora se pica solo el piso. Al revisar, en Mostrar también lo que no va hay reparaciones para sumar: caños de agua o gas, cielorrasos, aberturas de madera y otras.',
+    articleId: 'crear-obra',
+  },
   {
     id: '2026-12-25-asistente-costos',
     date: '2026-12-25',

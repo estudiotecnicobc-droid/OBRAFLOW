@@ -26,3 +26,11 @@ Empresa «test», obras «QA · …».
 - [ ] Al pasar de muros portantes a steel frame cambian las terminaciones exteriores y sus imágenes.
 - [ ] «No lleva» y «Queda el actual» se ven sin imagen, con un ícono.
 - [ ] En celular las opciones se ven de a dos y no hay desplazamiento horizontal.
+
+## Reforma integral (25-dic-2026)
+- [ ] «Tabiques a demoler» mayor que 0 muestra la pregunta por el material; cambiarlo cambia la tarea y los volquetes.
+- [ ] Piso actual de madera o alfombra: en baños y cocina sigue el picado; en el resto, el retiro que corresponde.
+- [ ] «Se aprovechan los caños eléctricos» y «Se mantiene el tablero»: desaparecen las bocas y el tablero nuevos.
+- [ ] Ventanas, revestimiento o aires comprados por el cliente: queda solo la colocación.
+- [ ] Vanos a tapar y abrir, y humedad: aparecen sus tareas y suben los escombros.
+- [ ] Al revisar, «Mostrar también lo que no va» ofrece las reparaciones sin marcar.
