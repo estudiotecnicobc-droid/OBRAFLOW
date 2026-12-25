@@ -33,6 +33,15 @@
 
 Son proporciones de anteproyecto. No reemplazan el cálculo estructural ni el estudio de suelos, y el asistente lo aclara.
 
+## Reforma integral
+- `reformTemplate.ts` suma las tareas propias de una reforma; `refurbish` devuelve también `quantities`, que corrige o pone en 0 las tareas de las plantillas a las que reemplazan. Nunca van las dos.
+- Retiros: tabique según su material (OF-DEM-201, 202 o OF-DMT-017) y piso según el actual (OF-DEM-007, 205 o 206). El piso de los locales húmedos se toma siempre como de piezas. OF-DEM-006 y 008 solo si se rehace el contrapiso.
+- Escombros, macizo por 1,5: tabique 0,15 m (placa de yeso, 0,03 m), piso 0,05 m (0,12 m con contrapiso), vano común 0,28 m³, vano portante 0,95 m³.
+- Vano tapado: 1,60 m², revocado y pintado de los dos lados.
+- Lo que compra el cliente (ventanas, revestimiento, split) o se aprovecha (caños y tablero eléctricos) reemplaza a la provisión.
+- Las demás reparaciones van sin marcar, con cantidad 1, en «Mostrar también lo que no va».
+- Las opciones nuevas reutilizan imágenes ya cargadas (`SAME` en `optionImage.ts`).
+
 ## Steel frame
 - Migración `20261221100000_apu_steel_frame.sql`: 10 insumos y 7 APU, con la fuente de cada precio en `pricing_notes`. Rendimientos de mano de obra estimados.
 - El asistente ofrece steel frame solo si el catálogo tiene `OF-STF-101`. Sin la migración no aparece.

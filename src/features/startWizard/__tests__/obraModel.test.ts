@@ -83,6 +83,45 @@ describe('obra completa desde la superficie', () => {
     expect(codes('reforma', { rp: 0, coc: 0, rb: 1 })).toContain('OF-SAN-117');
   });
 
+  it('reforma: el tabique y el piso que se sacan definen el retiro y los escombros', () => {
+    const base = { sup: 60, mdem: 5, h: 2.8 };
+    expect(qty('reforma', { ...base, mdt: 2 }, 'OF-DEM-201')).toBe(14);
+    expect(qty('reforma', { ...base, mdt: 1 }, 'OF-DEM-202')).toBe(14);
+    expect(qty('reforma', { ...base, mdt: 4 }, 'OF-DMT-017')).toBeCloseTo(2.1);
+    expect(codes('reforma', { ...base, mdt: 2 })).not.toContain('OF-DMT-017');
+    expect(qty('reforma', { ...base, mdt: 1 }, 'OF-DMT-024')).toBeLessThan(qty('reforma', { ...base, mdt: 2 }, 'OF-DMT-024'));
+    // Sin rehacer el contrapiso, no se pica.
+    expect(codes('reforma', { rcon: 0 })).not.toContain('OF-DEM-006');
+    expect(codes('reforma', { rcon: 1 })).not.toContain('OF-DEM-007');
+    const madera = rowsOf('reforma', { pac: 2 }), q = (c: string) => madera.find(r => r.task.code === c)!.quantity;
+    expect(q('OF-DEM-205') + q('OF-DEM-007')).toBeCloseTo(60 * 0.89, 1);
+    expect(codes('reforma', { pac: 3, rcon: 1 })).toEqual(expect.arrayContaining(['OF-DEM-206', 'OF-DEM-008', 'OF-DEM-006']));
+  });
+
+  it('reforma: lo que se aprovecha o compra el cliente reemplaza a la provisión, no se suma', () => {
+    const none = (v: V, ...cs: string[]) => { for (const c of cs) expect(codes('reforma', v), c).not.toContain(c); };
+    const cab = { cab: 1, tabl: 1 };
+    expect(qty('reforma', cab, 'OF-ELE-207')).toBe(qty('reforma', {}, 'OF-ELE-005') + qty('reforma', {}, 'OF-ELE-006'));
+    expect(qty('reforma', cab, 'OF-ELE-208')).toBe(1);
+    none(cab, 'OF-ELE-005', 'OF-ELE-006', 'OF-ELE-107', 'OF-ELE-103', 'OF-ELE-104');
+    expect(codes('reforma', { rv: 1, vcl: 1 })).toContain('OF-ABE-207');
+    none({ rv: 1, vcl: 1 }, 'OF-ABE-101', 'OF-SEL-002');
+    expect(qty('reforma', { rvp: 1 }, 'OF-RVE-201')).toBe(qty('reforma', {}, 'OF-RVE-102'));
+    none({ rvp: 1 }, 'OF-RVE-102');
+    expect(codes('reforma', { aa: 3 })).toContain('OF-AAC-201');
+    none({ aa: 3 }, 'OF-VEN-002', 'OF-AAC-101', 'OF-AAC-102');
+    // Una respuesta que quedó de un rubro que ya no va no agrega nada.
+    none({ re: 0, cab: 1, tabl: 1, rv: 0, vcl: 1, rb: 0, rvp: 1 }, 'OF-ELE-207', 'OF-ELE-208', 'OF-ABE-207', 'OF-RVE-201');
+  });
+
+  it('reforma: vanos y humedad', () => {
+    const v = { vci: 2, vab: 1, vpo: 1, hum: 6 };
+    expect(qty('reforma', v, 'OF-MAM-212')).toBe(3.2);
+    expect(qty('reforma', v, 'OF-REV-011')).toBeCloseTo(qty('reforma', {}, 'OF-REV-011') + 6.4, 1);
+    expect(codes('reforma', v)).toEqual(expect.arrayContaining(['OF-DEM-020', 'OF-EST-004', 'OF-EST-226', 'OF-REV-205']));
+    expect(qty('reforma', v, 'OF-DMT-024')).toBeGreaterThan(qty('reforma', {}, 'OF-DMT-024'));
+  });
+
   it('los datos de la obra respetan los nombres de Ajustes y ordenan el plan', () => {
     const d = obraProjectData('casa', resolveObra(obraType('casa'), { sup: 90, sis: 2 }));
     expect(d).toMatchObject({ surface: 90, constructionSystem: 'Tradicional (Mampostería Portante)', foundationType: 'Zapata Corrida' });
