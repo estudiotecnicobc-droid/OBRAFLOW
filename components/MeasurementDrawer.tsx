@@ -120,11 +120,11 @@ export const MeasurementDrawer: React.FC<Props> = ({ budgetItemId, onClose }) =>
       <div className="absolute inset-0 bg-slate-900/20" onClick={close} />
       <div className="relative w-full max-w-[640px] h-full bg-white shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
         {/* Encabezado */}
-        <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-start gap-3">
+        <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-start gap-2 sm:gap-3">
           <Ruler className="text-emerald-600 mt-0.5 shrink-0" size={18} />
           <div className="flex-1 min-w-0">
             <div className="text-[10px] uppercase font-bold text-slate-400">Planilla de medición</div>
-            <h3 className="font-bold text-slate-800 text-sm truncate">{task?.name ?? 'Ítem'}</h3>
+            <h3 className="font-bold text-slate-800 text-sm line-clamp-2 sm:truncate">{task?.name ?? 'Ítem'}</h3>
             <div className="text-[11px] text-slate-500 mt-0.5">
               Unidad: <span className="font-semibold">{task?.unit}</span> · {measureFormula(columns)}
             </div>
@@ -133,7 +133,7 @@ export const MeasurementDrawer: React.FC<Props> = ({ budgetItemId, onClose }) =>
             <div className="text-[10px] uppercase font-bold text-slate-400">Cantidad del ítem</div>
             <div className="font-mono text-xl font-bold text-emerald-700">{fmt(hasLines ? sheet.totalQuantity : item.quantity)}</div>
           </div>
-          <button onClick={close} className="p-1.5 rounded hover:bg-slate-200 text-slate-500" aria-label="Cerrar">
+          <button onClick={close} className="p-1.5 max-sm:w-11 max-sm:h-11 max-sm:-mt-2 max-sm:-mr-2 flex items-center justify-center rounded hover:bg-slate-200 text-slate-500" aria-label="Cerrar">
             <X size={16} />
           </button>
         </div>
@@ -160,8 +160,39 @@ export const MeasurementDrawer: React.FC<Props> = ({ budgetItemId, onClose }) =>
               </p>
             </div>
           )}
+          {/* Celular: una tarjeta por línea, con todos los campos a la vista. */}
           {hasLines && (
-            <table className="w-full text-left border-collapse">
+            <div className="sm:hidden space-y-2">
+              {sheet.lines.map(l => (
+                <div key={l.id} className={`rounded-lg border p-2.5 space-y-2 ${l.deduct ? 'border-red-200 bg-red-50/60' : 'border-slate-200'}`}>
+                  <div className="flex items-center gap-1">
+                    <input className="flex-1 min-w-0 h-10 px-2 rounded-lg border border-slate-300 bg-white text-base outline-none focus:border-blue-500"
+                      aria-label="Descripción o ubicación" placeholder={l.deduct ? 'Ej: Puerta cocina' : 'Ej: Muro eje 1-2'}
+                      value={l.description} onChange={e => updateLine(l.id, 'description', e.target.value)} />
+                    <button onClick={() => setLines(sheet.lines.filter(x => x.id !== l.id))} aria-label="Quitar línea"
+                      className="w-10 h-10 shrink-0 flex items-center justify-center rounded-lg text-slate-500 active:bg-red-50">
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[...columns.map(c => ({ field: c.field, label: c.label })), { field: 'count' as const, label: 'Veces' }, { field: 'subtotal' as const, label: 'Subtotal' }].map(f => (
+                      <label key={f.field} className="block text-xs text-slate-600">
+                        {f.label}
+                        <DecimalInput className={`mt-0.5 h-10 px-2 rounded-lg border border-slate-300 bg-white text-base font-semibold outline-none focus:border-blue-500 ${f.field === 'subtotal' ? (l.deduct ? 'text-red-600' : 'text-blue-700') : 'text-slate-800'}`}
+                          step={f.field === 'count' ? 1 : 0.1} value={l[f.field]} onValue={n => updateLine(l.id, f.field, n)} />
+                      </label>
+                    ))}
+                  </div>
+                  <label className="flex items-center gap-2 min-h-[36px] text-sm text-slate-700">
+                    <input type="checkbox" className="w-5 h-5 accent-red-600" checked={!!l.deduct} onChange={() => updateLine(l.id, 'deduct', !l.deduct)} />
+                    Descontar del total
+                  </label>
+                </div>
+              ))}
+            </div>
+          )}
+          {hasLines && (
+            <table className="hidden sm:table w-full text-left border-collapse">
               <thead className="text-[10px] uppercase text-slate-500 font-semibold">
                 <tr className="border-b border-slate-200">
                   <th className="p-1.5">Descripción / ubicación</th>
@@ -226,7 +257,7 @@ export const MeasurementDrawer: React.FC<Props> = ({ budgetItemId, onClose }) =>
             </div>
           )}
           <button onClick={addLine}
-            className="mt-3 w-full py-2 border-2 border-dashed border-slate-300 rounded-lg text-slate-500 text-xs font-bold hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 flex items-center justify-center gap-2">
+            className="mt-3 w-full py-3 sm:py-2 border-2 border-dashed border-slate-300 rounded-lg text-slate-500 text-xs font-bold hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 flex items-center justify-center gap-2">
             <Plus size={14} /> Agregar línea de medición
           </button>
         </div>

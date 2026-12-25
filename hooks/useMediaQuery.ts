@@ -18,3 +18,6 @@ export function useMediaQuery(query: string): boolean {
 
 /** Pantallas por debajo del breakpoint md de Tailwind (768px). */
 export const useIsMobile = () => useMediaQuery('(max-width: 767px)');
+
+/** Sin lugar para el índice y la tabla lado a lado: celular (también acostado) y tablet vertical. */
+export const useIsCompact = () => useMediaQuery('(max-width: 1023px)');
