@@ -33,6 +33,8 @@ const RULES: { slug: string; rubros: string[]; re: RegExp; seco?: boolean }[] = 
   { slug: 'ha-bas', rubros: ['04'], re: /(zapata|base)s? aislada/ },
   { slug: 'mam-por18', rubros: ['04'], re: /vigas? de fundacion/ },
   { slug: 'ha-zap', rubros: ['04'], re: /zapata|cimiento|fundaci|base/ },
+  { slug: 'wf-ent', rubros: ['05'], re: /entrepiso de madera/ },
+  { slug: 'wf-pan', rubros: ['05'], re: /wood frame/ },
   { slug: 'ha-eps', rubros: ['05'], re: /vigueta.*(poliestireno|telgopor|eps)/ },
   { slug: 'ha-los', rubros: ['05'], re: /vigueta|pretensad/ },
   { slug: 'ha-enc', rubros: ['05', '04'], re: /encadenad|viga/ },

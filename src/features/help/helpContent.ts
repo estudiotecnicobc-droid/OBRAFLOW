@@ -871,6 +871,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-detalles-wood-frame',
+    date: '2026-12-26',
+    tag: 'nuevo',
+    title: 'Detalles de construcción en madera',
+    body: 'El muro de wood frame y el entrepiso de madera ya tienen su detalle en corte y en 3D, con notas de obra. Abrilo al buscar la tarea en el presupuesto. Las secciones y las uniones van según cálculo estructural.',
+  },
+  {
     id: '2026-12-26-aislacion-y-zapata',
     date: '2026-12-26',
     tag: 'mejora',

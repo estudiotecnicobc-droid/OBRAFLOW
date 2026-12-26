@@ -17,3 +17,10 @@
 
 ## Sin migración
 - [ ] Con la columna ausente, "Ver ficha técnica" funciona igual que antes y no hay errores en consola.
+
+## Detalles de wood frame
+- [ ] Buscar «wood frame» en el presupuesto: el detalle abre en corte y en 3D.
+- [ ] Buscar «entrepiso de madera»: ídem.
+- [ ] «Entrepiso seco en steel frame» no muestra un detalle de madera.
+- [ ] Con la migración aplicada, «Ver ficha técnica» de OF-EST-228 y OF-EST-211 muestra corte, 3D, datos y notas.
+- [ ] En el celular se leen los rótulos deslizando de costado.
