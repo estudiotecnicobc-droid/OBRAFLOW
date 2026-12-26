@@ -871,6 +871,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-apu-madera',
+    date: '2026-12-26',
+    tag: 'corrección',
+    title: 'Muro de wood frame y entrepiso de madera: insumos corregidos',
+    body: 'El muro de wood frame ahora lleva la solera inferior impregnada y los anclajes a la fundación. El entrepiso de madera usa placa OSB de 18 mm. Los presupuestos que ya cargaste no cambian.',
+  },
+  {
     id: '2026-12-26-aislacion-y-zapata',
     date: '2026-12-26',
     tag: 'mejora',
