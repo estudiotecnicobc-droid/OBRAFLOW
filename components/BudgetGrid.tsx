@@ -8,6 +8,7 @@ import { QuantitySourceBadge } from './QuantitySourceBadge';
 import { getQuantitySource } from '../utils/quantitySource';
 import { officialRubro } from '../src/features/budgets/rubroMap';
 import { sortRubros } from '../src/features/budgets/rubroGroups';
+import { useIsCompact } from '../hooks/useMediaQuery';
 import { 
   useReactTable, 
   getCoreRowModel, 
@@ -54,7 +55,9 @@ export const BudgetGrid: React.FC = () => {
   
   // PDF Preview State
   const [showPdfPreview, setShowPdfPreview] = useState(false);
-  const [printScale, setPrintScale] = useState(1);
+  const isCompact = useIsCompact();
+  // En celular la hoja (A4 horizontal) arranca achicada para entrar a lo ancho.
+  const [printScale, setPrintScale] = useState(() => isCompact ? Math.min(1, (window.innerWidth - 24) / (297 * 96 / 25.4)) : 1);
 
   // 1. Data Transformation: Flat List -> Hierarchical (Rubro -> Task)
   const data = useMemo(() => {
@@ -414,7 +417,7 @@ export const BudgetGrid: React.FC = () => {
       `}</style>
 
       {/* Header Panel */}
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
+      <div className="bg-white p-4 lg:p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col lg:flex-row justify-between lg:items-center gap-4">
          <div>
             <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
                 <TableIcon className="text-blue-600" /> Análisis de costos
@@ -423,15 +426,15 @@ export const BudgetGrid: React.FC = () => {
          </div>
          
          {/* KPI & Actions */}
-         <div className="flex items-center gap-2">
-             <div className="flex items-center gap-4 bg-slate-50 p-2 rounded-lg border border-slate-200 mr-2">
-                 <div className="px-4 border-r border-slate-200">
+         <div className="grid grid-cols-2 lg:flex lg:items-center gap-2">
+             <div className="col-span-2 flex flex-wrap items-center gap-4 bg-slate-50 p-2 rounded-lg border border-slate-200 lg:mr-2">
+                 <div className="px-2 lg:px-4 lg:border-r border-slate-200">
                      <p className="text-[10px] uppercase font-bold text-slate-400">Costo directo</p>
                      <p className="text-xl font-mono font-bold text-slate-800">${totalProjectCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</p>
                  </div>
                  
                  {lastSnapshot && (
-                     <div className="px-4">
+                     <div className="px-2 lg:px-4">
                         <p className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">Vs. {lastSnapshot.name}</p>
                         <div className={`flex items-center gap-1 font-bold font-mono text-sm ${deviation > 0 ? 'text-red-500' : 'text-emerald-500'}`}>
                             {deviation > 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
@@ -443,7 +446,7 @@ export const BudgetGrid: React.FC = () => {
 
              <button 
                 onClick={handleSnapshot}
-                className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white hover:bg-black rounded-lg text-sm font-bold transition-all shadow-md"
+                className="flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] lg:min-h-0 bg-slate-900 text-white hover:bg-black rounded-lg text-sm font-bold transition-all shadow-md"
                 title="Guardar estado actual como Línea Base"
              >
                  <Camera size={16} /> Snapshot
@@ -451,7 +454,7 @@ export const BudgetGrid: React.FC = () => {
              
              <button 
                 onClick={() => setShowPdfPreview(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white hover:bg-red-700 rounded-lg text-sm font-bold transition-all shadow-md"
+                className="flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] lg:min-h-0 bg-red-600 text-white hover:bg-red-700 rounded-lg text-sm font-bold transition-all shadow-md"
                 title="Exportar PDF Detallado"
              >
                  <Printer size={16} /> Exportar PDF
@@ -460,6 +463,40 @@ export const BudgetGrid: React.FC = () => {
       </div>
 
       {/* Main Table */}
+      {isCompact ? (
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 divide-y divide-slate-200 overflow-hidden">
+         {table.getRowModel().rows.map(row => {
+            const r = row.original;
+            const isRubro = r.type === 'rubro';
+            const inc = totalProjectCost > 0 ? (r.totalPrice / totalProjectCost) * 100 : 0;
+            const amount = `$${r.totalPrice.toLocaleString('es-AR', isRubro ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            return (
+               <Fragment key={row.id}>
+                  <div className={isRubro ? 'bg-slate-50' : ''}>
+                     <button onClick={row.getToggleExpandedHandler()} aria-expanded={row.getIsExpanded()} disabled={!isRubro}
+                        className={`w-full min-h-[48px] flex items-start gap-2 px-3 text-left ${isRubro ? 'py-3' : 'pt-3 pb-1'}`}>
+                        {row.getCanExpand() && (row.getIsExpanded() ? <ChevronDown size={16} className="mt-0.5 shrink-0 text-slate-500" /> : <ChevronRight size={16} className="mt-0.5 shrink-0 text-slate-500" />)}
+                        <span className={`flex-1 min-w-0 break-words text-sm leading-snug ${isRubro ? 'font-bold text-slate-800' : 'font-medium text-slate-700'}`}>{r.name}</span>
+                        <span className="shrink-0 text-right leading-snug">
+                           <span className={`block text-sm font-bold tabular-nums ${isRubro ? 'text-slate-800' : 'text-blue-700'}`}>{amount}</span>
+                           <span className="block text-xs text-slate-500 tabular-nums">{inc.toFixed(2)}%</span>
+                        </span>
+                     </button>
+                     {!isRubro && (
+                        <div className="flex items-center justify-between gap-2 px-3 pb-2 text-xs text-slate-600">
+                           <button onClick={() => setMeasuringItemId(r.id)} aria-label={`Abrir la planilla de medición de ${r.name}`} className="min-h-[36px] flex items-center gap-1.5">
+                              <span className="font-bold text-slate-800">{r.quantity.toLocaleString('es-AR', { maximumFractionDigits: 2 })} {r.unit}</span>
+                              <QuantitySourceBadge source={getQuantitySource(r.originalItem, measurementSheets)} />
+                           </button>
+                           <span className="tabular-nums">${r.unitPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / {r.unit}</span>
+                        </div>
+                     )}
+                  </div>
+               </Fragment>
+            );
+         })}
+      </div>
+      ) : (
       <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-x-auto">
          <table className="w-full text-left border-collapse">
             <thead className="bg-slate-50 text-slate-500 uppercase text-xs font-semibold">
@@ -505,6 +542,7 @@ export const BudgetGrid: React.FC = () => {
             </tfoot>
          </table>
       </div>
+      )}
 
       {/* Snapshot History (Optional) */}
       {snapshots.length > 0 && (
@@ -526,17 +564,17 @@ export const BudgetGrid: React.FC = () => {
 
       {/* --- PDF PREVIEW MODAL --- */}
       {showPdfPreview && (
-          <div id="bg-print-modal" className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex flex-col animate-in fade-in duration-200">
-             <style>{`@media print{@page{size:A4 landscape;margin:0;}#bg-print-modal{background-color:white!important;backdrop-filter:none!important;display:block!important;}#bg-print-toolbar{display:none!important;}#bg-print-scroll{display:block!important;overflow:visible!important;background-color:transparent!important;padding:0!important;}#pdf-portal{transform:none!important;box-shadow:none!important;width:297mm!important;min-height:auto!important;padding:10mm!important;margin:0 auto!important;}}`}</style>
+          <div id="bg-print-modal" className="!m-0 fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex flex-col animate-in fade-in duration-200">
+             <style>{`@media print{@page{size:A4 landscape;margin:0;}#bg-print-modal{background-color:white!important;backdrop-filter:none!important;display:block!important;}#bg-print-toolbar{display:none!important;}#bg-print-scroll{display:block!important;overflow:visible!important;background-color:transparent!important;padding:0!important;}#pdf-portal{transform:none!important;zoom:1!important;box-shadow:none!important;width:297mm!important;min-height:auto!important;padding:10mm!important;margin:0 auto!important;}}`}</style>
 
              {/* Toolbar */}
-             <div id="bg-print-toolbar" className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 flex-shrink-0">
+             <div id="bg-print-toolbar" className="h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-2 px-3 lg:px-6 flex-shrink-0">
                 <div className="flex items-center gap-4">
-                   <h3 className="font-bold text-slate-800 flex items-center gap-2"><Printer size={20} className="text-red-600" /> Exportar Presupuesto</h3>
-                   <div className="h-6 w-px bg-slate-200 mx-2"></div>
+                   <h3 className="hidden lg:flex font-bold text-slate-800 items-center gap-2"><Printer size={20} className="text-red-600" /> Exportar Presupuesto</h3>
+                   <div className="hidden lg:block h-6 w-px bg-slate-200 mx-2"></div>
                    
                    <div className="flex bg-slate-100 rounded-lg p-1 gap-1">
-                      <button onClick={() => setPrintScale(s => Math.max(0.5, s - 0.1))} className="p-1.5 hover:bg-white rounded shadow-sm text-slate-600"><ZoomOut size={16}/></button>
+                      <button onClick={() => setPrintScale(s => Math.max(isCompact ? 0.25 : 0.5, s - 0.1))} className="p-1.5 hover:bg-white rounded shadow-sm text-slate-600"><ZoomOut size={16}/></button>
                       <span className="text-xs font-mono font-bold w-12 flex items-center justify-center text-slate-500">{Math.round(printScale * 100)}%</span>
                       <button onClick={() => setPrintScale(s => Math.min(2, s + 0.1))} className="p-1.5 hover:bg-white rounded shadow-sm text-slate-600"><ZoomIn size={16}/></button>
                    </div>
@@ -545,16 +583,16 @@ export const BudgetGrid: React.FC = () => {
                 <div className="flex items-center gap-4">
                     <button 
                        onClick={() => window.print()}
-                       className="flex items-center gap-2 px-6 py-2 bg-blue-600 text-white rounded-lg font-bold shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all"
+                       className="flex items-center gap-2 px-4 lg:px-6 py-2 bg-blue-600 text-white rounded-lg font-bold shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all"
                     >
-                       <Printer size={18} /> Imprimir / Guardar PDF
+                       <Printer size={18} /> <span className="hidden lg:inline">Imprimir / Guardar PDF</span><span className="lg:hidden">Imprimir</span>
                     </button>
                     <button onClick={() => setShowPdfPreview(false)} className="p-2 hover:bg-slate-100 rounded-full text-slate-500"><X size={24}/></button>
                 </div>
              </div>
 
              {/* Preview Area (Simulating the PDF Layout) */}
-             <div id="bg-print-scroll" className="flex-1 overflow-auto bg-slate-500/10 p-8 flex justify-center items-start">
+             <div id="bg-print-scroll" className="flex-1 overflow-auto bg-slate-500/10 p-3 lg:p-8 flex justify-center items-start">
                 <div 
                    id="pdf-portal"
                    className="bg-white shadow-2xl transition-transform origin-top duration-200"
@@ -562,7 +600,7 @@ export const BudgetGrid: React.FC = () => {
                       width: '297mm', // A4 Landscape
                       minHeight: '210mm', 
                       padding: '10mm',
-                      transform: `scale(${printScale})`
+                      ...(isCompact ? { zoom: printScale, flexShrink: 0 } : { transform: `scale(${printScale})` })
                    }}
                 >
                     <div id="pdf-content" className="font-sans text-slate-900 text-xs">

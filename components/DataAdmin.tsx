@@ -768,7 +768,7 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
         }
       `}</style>
 
-      <div className="flex-1 space-y-6">
+      <div className="flex-1 min-w-0 space-y-6">
       {/* Header */}
       <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

@@ -300,30 +300,31 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
     <div className="flex flex-col h-full bg-slate-50 animate-in fade-in duration-300">
       
       {/* HEADER BAR */}
-      <div className="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center shadow-sm">
-        <div>
-            <div className="flex items-center gap-2 text-blue-600 mb-1">
+      <div className="bg-white border-b border-slate-200 px-4 py-3 lg:px-6 lg:py-4 flex flex-col lg:flex-row gap-3 lg:justify-between lg:items-center shadow-sm">
+        <div className="relative pr-10 lg:pr-0">
+            <button onClick={onClose} aria-label="Cerrar" className="lg:hidden absolute -top-1 -right-2 w-11 h-11 flex items-center justify-center rounded-lg text-slate-500"><X size={20} /></button>
+            <div className="hidden lg:flex items-center gap-2 text-blue-600 mb-1">
                 <BookOpen size={18} />
                 <span className="text-xs font-bold uppercase tracking-wider">Ficha Técnica de Ingeniería</span>
             </div>
-            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+            <h2 className="text-base leading-snug lg:text-xl font-bold text-slate-800 flex items-center gap-2">
                 {currentTask.name}
             </h2>
-            <div className="flex gap-4 text-xs text-slate-500 mt-1">
+            <div className="flex flex-wrap gap-x-4 text-xs text-slate-500 mt-1">
                 <span>Unidad: <strong className="text-slate-700">{currentTask.unit}</strong></span>
                 <span>Categoría: <strong className="text-slate-700">{currentTask.category}</strong></span>
             </div>
         </div>
         
         <div className="flex items-center gap-3">
-            <div className="bg-slate-100 px-4 py-2 rounded-lg border border-slate-200 text-right">
+            <div className="flex-1 lg:flex-none bg-slate-100 px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg border border-slate-200 text-left lg:text-right">
                 <div className="text-[10px] uppercase font-bold text-slate-400">Costo Unitario</div>
                 <div className="text-lg font-mono font-bold text-slate-800">${analysis.totalUnitCost.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
             </div>
             <button
                 onClick={handleSave}
                 disabled={saveStatus === 'saving' || saveStatus === 'ok'}
-                className={`flex items-center gap-2 px-6 py-2 rounded-lg font-bold text-sm transition-colors shadow-md disabled:opacity-70 disabled:cursor-not-allowed ${
+                className={`flex items-center gap-2 px-4 lg:px-6 py-2 min-h-[44px] lg:min-h-0 rounded-lg font-bold text-sm transition-colors shadow-md disabled:opacity-70 disabled:cursor-not-allowed ${
                     saveStatus === 'ok'      ? 'bg-green-500 text-white shadow-green-200 cursor-default' :
                     saveStatus === 'error'   ? 'bg-red-500 text-white shadow-red-200' :
                     saveStatus === 'saving'  ? 'bg-blue-400 text-white shadow-blue-200' :
@@ -336,52 +337,52 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                  saveStatus === 'saving' ? 'Guardando...' :
                  'Guardar Ficha'}
             </button>
-            <button onClick={onClose} className="p-2 hover:bg-slate-200 rounded-full text-slate-500"><X size={20} /></button>
+            <button onClick={onClose} aria-label="Cerrar" className="hidden lg:block p-2 hover:bg-slate-200 rounded-full text-slate-500"><X size={20} /></button>
         </div>
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
         
         {/* LEFT MENU (TABS) */}
-        <div className="w-64 bg-white border-r border-slate-200 flex flex-col pt-4">
+        <div className="grid grid-cols-4 lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 lg:flex lg:flex-col lg:pt-4 shrink-0">
             <button 
                 onClick={() => setActiveTab('general')}
-                className={`flex items-center gap-3 px-6 py-4 text-sm font-bold border-l-4 transition-all ${activeTab === 'general' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-transparent text-slate-500 hover:bg-slate-50'}`}
+                className={`flex items-center flex-col lg:flex-row gap-1 lg:gap-3 px-1 lg:px-6 py-2.5 lg:py-4 text-xs lg:text-sm font-bold border-b-[3px] lg:border-b-0 lg:border-l-4 transition-all ${activeTab === 'general' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-transparent text-slate-500 hover:bg-slate-50'}`}
             >
                 <Info size={18} /> General
             </button>
             <button 
                 onClick={() => setActiveTab('materials')}
-                className={`flex items-center gap-3 px-6 py-4 text-sm font-bold border-l-4 transition-all ${activeTab === 'materials' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-transparent text-slate-500 hover:bg-slate-50'}`}
+                className={`flex items-center flex-col lg:flex-row gap-1 lg:gap-3 px-1 lg:px-6 py-2.5 lg:py-4 text-xs lg:text-sm font-bold border-b-[3px] lg:border-b-0 lg:border-l-4 transition-all ${activeTab === 'materials' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-transparent text-slate-500 hover:bg-slate-50'}`}
             >
                 <Package size={18} /> Materiales
             </button>
             <button 
                 onClick={() => setActiveTab('labor')}
-                className={`flex items-start gap-3 px-6 py-4 text-sm font-bold border-l-4 transition-all ${activeTab === 'labor' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-transparent text-slate-500 hover:bg-slate-50'}`}
+                className={`flex items-center lg:items-start flex-col lg:flex-row gap-1 lg:gap-3 px-1 lg:px-6 py-2.5 lg:py-4 text-xs lg:text-sm font-bold border-b-[3px] lg:border-b-0 lg:border-l-4 transition-all ${activeTab === 'labor' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-transparent text-slate-500 hover:bg-slate-50'}`}
             >
                 <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-3"><Users size={18} /> Mano de Obra</div>
-                    <span className="text-[10px] font-normal opacity-70 ml-8">Cuadrillas y Oficiales</span>
+                    <div className="flex flex-col lg:flex-row items-center gap-1 lg:gap-3"><Users size={18} /> <span>Mano de <span className="lowercase lg:normal-case">Obra</span></span></div>
+                    <span className="hidden lg:block text-[10px] font-normal opacity-70 ml-8">Cuadrillas y Oficiales</span>
                 </div>
             </button>
             <button 
                 onClick={() => setActiveTab('relations')}
-                className={`flex items-center gap-3 px-6 py-4 text-sm font-bold border-l-4 transition-all ${activeTab === 'relations' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-transparent text-slate-500 hover:bg-slate-50'}`}
+                className={`flex items-center flex-col lg:flex-row gap-1 lg:gap-3 px-1 lg:px-6 py-2.5 lg:py-4 text-xs lg:text-sm font-bold border-b-[3px] lg:border-b-0 lg:border-l-4 transition-all ${activeTab === 'relations' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-transparent text-slate-500 hover:bg-slate-50'}`}
             >
                 <ArrowRightLeft size={18} /> Relaciones
             </button>
         </div>
 
         {/* CENTER CONTENT */}
-        <div className="flex-1 overflow-y-auto p-8 bg-slate-50/50">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3 lg:p-8 bg-slate-50/50">
             
             {/* TAB: GENERAL */}
             {activeTab === 'general' && (
                 <div className="max-w-3xl space-y-6 animate-in slide-in-from-bottom-2">
-                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                    <div className="bg-white p-4 lg:p-6 rounded-xl border border-slate-200 shadow-sm">
                         <h3 className="text-lg font-bold text-slate-800 mb-4">Definición de Tarea</h3>
-                        <div className="grid grid-cols-2 gap-6">
+                        <div className="grid grid-cols-2 gap-3 lg:gap-6">
                             <div className="col-span-2">
                                 <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Nombre</label>
                                 <input 
@@ -423,12 +424,12 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
             {/* TAB: MATERIALS */}
             {activeTab === 'materials' && (
                 <div className="max-w-5xl space-y-6 animate-in slide-in-from-bottom-2">
-                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-                        <div className="flex justify-between items-center mb-6">
+                    <div className="bg-white p-4 lg:p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3 mb-4 lg:mb-6">
                             <h3 className="text-lg font-bold text-slate-800">Consumo de Materiales</h3>
                             <div className="flex gap-2">
                                 <select 
-                                    className="text-sm border border-slate-300 rounded-lg p-2 w-64 bg-slate-50"
+                                    className="text-sm border border-slate-300 rounded-lg p-2 flex-1 min-w-0 lg:flex-none lg:w-64 bg-slate-50"
                                     value={selectedMaterialId}
                                     onChange={e => setSelectedMaterialId(e.target.value)}
                                 >
@@ -448,8 +449,8 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                             </div>
                         </div>
 
-                        <div className="overflow-x-auto"><table className="w-full text-sm text-left">
-                            <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+                        <div className="lg:overflow-x-auto"><table className="block lg:table w-full text-sm text-left">
+                            <thead className="hidden lg:table-header-group bg-slate-50 text-xs text-slate-500 uppercase">
                                 <tr>
                                     <th className="p-3 pl-4">Material</th>
                                     <th className="p-3 text-right w-32">Cant. Neta</th>
@@ -459,15 +460,15 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                                     <th className="p-3 w-10"></th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="block lg:table-row-group divide-y divide-slate-100">
                                 {localMaterials.map(m => {
                                     const mat = materialsMap[m.materialId];
                                     const diff = getStandardDiff('material', m.materialId, m.quantity);
                                     const subtotal = (mat?.cost || 0) * m.quantity * (1 + (m.wastePercent||0)/100);
                                     
                                     return (
-                                        <tr key={m.materialId} className="group hover:bg-slate-50">
-                                            <td className="p-3 pl-4">
+                                        <tr key={m.materialId} className="group hover:bg-slate-50 relative grid grid-cols-2 gap-x-3 gap-y-2 py-3 lg:table-row">
+                                            <td className="col-span-2 pr-10 lg:p-3 lg:pl-4">
                                                 <div className="font-bold text-slate-700">{mat?.name}</div>
                                                 <div className="text-xs text-slate-400">{mat?.commercialFormat}</div>
                                                 {diff?.isDifferent && (
@@ -477,11 +478,12 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="p-3 text-right">
-                                                <div className="flex items-center justify-end gap-1">
+                                            <td className="lg:p-3 lg:text-right">
+                                                <span className="lg:hidden block text-xs font-sans font-normal text-slate-500">Cant. neta</span>
+                                                <div className="flex items-center lg:justify-end gap-1">
                                                     <input 
                                                         type="number" 
-                                                        className={`w-20 text-right p-1.5 border rounded font-bold ${diff?.isDifferent ? 'border-orange-300 text-orange-700 bg-orange-50' : 'border-slate-300'}`}
+                                                        className={`flex-1 min-w-0 lg:flex-none lg:w-20 h-10 lg:h-auto lg:text-right p-1.5 border rounded font-bold ${diff?.isDifferent ? 'border-orange-300 text-orange-700 bg-orange-50' : 'border-slate-300'}`}
                                                         value={m.quantity}
                                                         onChange={e => {
                                                             const val = parseFloat(e.target.value) || 0;
@@ -491,11 +493,12 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                                                     <span className="text-xs text-slate-400 w-8">{mat?.unit}</span>
                                                 </div>
                                             </td>
-                                            <td className="p-3 text-right">
-                                                <div className="flex items-center justify-end gap-1">
+                                            <td className="lg:p-3 lg:text-right">
+                                                <span className="lg:hidden block text-xs font-sans font-normal text-slate-500">Desperdicio</span>
+                                                <div className="flex items-center lg:justify-end gap-1">
                                                     <input 
                                                         type="number" 
-                                                        className="w-14 text-right p-1.5 border border-slate-300 rounded text-slate-600"
+                                                        className="flex-1 min-w-0 lg:flex-none lg:w-14 h-10 lg:h-auto lg:text-right p-1.5 border border-slate-300 rounded text-slate-600"
                                                         value={m.wastePercent || 0}
                                                         onChange={e => {
                                                             const val = parseFloat(e.target.value) || 0;
@@ -505,16 +508,18 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                                                     <span className="text-xs text-slate-400">%</span>
                                                 </div>
                                             </td>
-                                            <td className="p-3 text-right font-mono text-slate-500">
+                                            <td className="lg:p-3 lg:text-right font-mono text-slate-500">
+                                                <span className="lg:hidden block text-xs font-sans font-normal text-slate-500">Costo unitario</span>
                                                 ${mat?.cost.toFixed(2)}
                                             </td>
-                                            <td className="p-3 text-right font-mono font-bold text-slate-800">
+                                            <td className="lg:p-3 lg:text-right font-mono font-bold text-slate-800">
+                                                <span className="lg:hidden block text-xs font-sans font-normal text-slate-500">Subtotal</span>
                                                 ${subtotal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </td>
-                                            <td className="p-3 text-center">
+                                            <td className="absolute top-1 -right-2 lg:static lg:p-3 lg:text-center">
                                                 <button 
                                                     onClick={() => setLocalMaterials(prev => prev.filter(im => im.materialId !== m.materialId))}
-                                                    className="text-slate-300 hover:text-red-500 p-1"
+                                                    aria-label="Quitar" className="text-slate-500 lg:text-slate-300 hover:text-red-500 p-3 lg:p-1"
                                                 >
                                                     <Trash2 size={16}/>
                                                 </button>
@@ -533,7 +538,7 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                 <div className="max-w-5xl space-y-6 animate-in slide-in-from-bottom-2">
                     
                     {/* Performance & Crew Size */}
-                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm grid grid-cols-2 gap-8">
+                    <div className="bg-white p-4 lg:p-6 rounded-xl border border-slate-200 shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
                         <div>
                             <h4 className="text-xs font-bold text-slate-500 uppercase mb-4 flex items-center gap-2">
                                 <Users size={16} /> Configuración de Cuadrilla
@@ -603,7 +608,7 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                             <div className="space-y-2">
                                 <div className="flex gap-2">
                                     <select 
-                                        className="flex-1 text-sm border border-slate-300 rounded-lg p-2 bg-white"
+                                        className="flex-1 min-w-0 text-sm border border-slate-300 rounded-lg p-2 bg-white"
                                         value={selectedCrewId}
                                         onChange={e => setSelectedCrewId(e.target.value)}
                                     >
@@ -624,7 +629,7 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                                 
                                 <div className="flex gap-2">
                                     <select 
-                                        className="flex-1 text-sm border border-blue-200 rounded-lg p-2 bg-blue-50 text-blue-800"
+                                        className="flex-1 min-w-0 text-sm border border-blue-200 rounded-lg p-2 bg-blue-50 text-blue-800"
                                         value={selectedLaborId}
                                         onChange={e => setSelectedLaborId(e.target.value)}
                                     >
@@ -656,7 +661,7 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                                     <div className="flex items-center gap-2">
                                         <input 
                                             type="number"
-                                            className="flex-1 p-2 border border-slate-300 rounded font-bold text-lg text-slate-800"
+                                            className="flex-1 min-w-0 p-2 border border-slate-300 rounded font-bold text-lg text-slate-800"
                                             value={currentTask.yieldHH || 0}
                                             onChange={e => { const v = parseFloat(e.target.value); if (v > 0) recalculateYield(1, v); }}
                                         />
@@ -680,12 +685,12 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                     </div>
 
                     {/* Tools */}
-                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-                        <div className="flex justify-between items-center mb-4">
+                    <div className="bg-white p-4 lg:p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3 mb-4">
                             <h3 className="text-lg font-bold text-slate-800">Equipos y Herramientas</h3>
                             <div className="flex gap-2">
                                 <select 
-                                    className="text-sm border border-slate-300 rounded-lg p-2 w-64 bg-slate-50"
+                                    className="text-sm border border-slate-300 rounded-lg p-2 flex-1 min-w-0 lg:flex-none lg:w-64 bg-slate-50"
                                     value={selectedToolId}
                                     onChange={e => setSelectedToolId(e.target.value)}
                                 >
@@ -705,8 +710,8 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                             </div>
                         </div>
                         
-                        <div className="overflow-x-auto"><table className="w-full text-sm text-left">
-                            <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+                        <div className="lg:overflow-x-auto"><table className="block lg:table w-full text-sm text-left">
+                            <thead className="hidden lg:table-header-group bg-slate-50 text-xs text-slate-500 uppercase">
                                 <tr>
                                     <th className="p-3 pl-4">Equipo</th>
                                     <th className="p-3 text-right">Hs / Unidad</th>
@@ -715,28 +720,31 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
                                     <th className="p-3 w-10"></th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="block lg:table-row-group divide-y divide-slate-100">
                                 {localTools.map(t => {
                                     const tool = toolsMap[t.toolId];
                                     return (
-                                        <tr key={t.toolId} className="group hover:bg-slate-50">
-                                            <td className="p-3 pl-4 font-bold text-slate-700">{tool?.name}</td>
-                                            <td className="p-3 text-right">
+                                        <tr key={t.toolId} className="group hover:bg-slate-50 relative grid grid-cols-2 gap-x-3 gap-y-2 py-3 lg:table-row">
+                                            <td className="col-span-2 pr-10 lg:p-3 lg:pl-4 font-bold text-slate-700">{tool?.name}</td>
+                                            <td className="lg:p-3 lg:text-right">
+                                                <span className="lg:hidden block text-xs font-sans font-normal text-slate-500">Hs / unidad</span>
                                                 <input 
                                                     type="number"
-                                                    className="w-16 text-right p-1 border border-slate-300 rounded"
+                                                    className="w-full lg:w-16 h-10 lg:h-auto lg:text-right p-1 border border-slate-300 rounded"
                                                     value={t.hoursPerUnit}
                                                     onChange={e => setLocalTools(prev => prev.map(it => it.toolId === t.toolId ? { ...it, hoursPerUnit: parseFloat(e.target.value) || 0 } : it))}
                                                 />
                                             </td>
-                                            <td className="p-3 text-right font-mono text-slate-500">${tool?.costPerHour}</td>
-                                            <td className="p-3 text-right font-mono font-bold text-slate-800">
+                                            <td className="lg:p-3 lg:text-right font-mono text-slate-500">
+                                                <span className="lg:hidden block text-xs font-sans font-normal text-slate-500">Costo hora</span>${tool?.costPerHour}</td>
+                                            <td className="lg:p-3 lg:text-right font-mono font-bold text-slate-800">
+                                                <span className="lg:hidden block text-xs font-sans font-normal text-slate-500">Subtotal</span>
                                                 ${(tool?.costPerHour * t.hoursPerUnit).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </td>
-                                            <td className="p-3 text-center">
+                                            <td className="absolute top-1 -right-2 lg:static lg:p-3 lg:text-center">
                                                 <button 
                                                     onClick={() => setLocalTools(prev => prev.filter(it => it.toolId !== t.toolId))}
-                                                    className="text-slate-300 hover:text-red-500 p-1"
+                                                    aria-label="Quitar" className="text-slate-500 lg:text-slate-300 hover:text-red-500 p-3 lg:p-1"
                                                 >
                                                     <Trash2 size={16}/>
                                                 </button>
@@ -753,7 +761,7 @@ export const APUBuilder: React.FC<APUBuilderProps> = ({ taskId, budgetItemId, on
             {/* TAB: RELATIONS */}
             {activeTab === 'relations' && (
                 <div className="max-w-3xl space-y-6 animate-in slide-in-from-bottom-2">
-                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                    <div className="bg-white p-4 lg:p-6 rounded-xl border border-slate-200 shadow-sm">
                         <h3 className="text-lg font-bold text-slate-800 mb-4">Relaciones y Dependencias</h3>
                         {budgetItemId ? (
                             <TaskRelations taskId={budgetItemId} />

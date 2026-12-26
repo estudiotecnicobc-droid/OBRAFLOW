@@ -30,7 +30,7 @@ export const BudgetHealthBar: React.FC<Props> = ({ issues, itemCount, itemNames,
 
   if (issues.length === 0) {
     return (
-      <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-1.5 text-xs text-emerald-700" data-testid="budget-health-ok">
+      <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-lg px-3 lg:px-4 py-1.5 text-xs text-emerald-700" data-testid="budget-health-ok">
         <CheckCircle size={13} className="shrink-0" />
         <span className="flex-1">Salud del presupuesto: sin problemas detectados en {itemCount} {itemCount === 1 ? 'ítem' : 'ítems'}.</span>
         {resetLink}
@@ -61,7 +61,7 @@ export const BudgetHealthBar: React.FC<Props> = ({ issues, itemCount, itemNames,
 
   return (
     <div
-      className={`rounded-lg px-4 py-2 text-sm border ${hasError ? 'bg-red-50 border-red-200 text-red-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`}
+      className={`rounded-lg px-3 lg:px-4 py-2 text-sm border ${hasError ? 'bg-red-50 border-red-200 text-red-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`}
       role="status" aria-label="Salud del presupuesto" data-testid="budget-health"
     >
       <div className="flex items-start gap-3">
@@ -82,7 +82,7 @@ export const BudgetHealthBar: React.FC<Props> = ({ issues, itemCount, itemNames,
                 onClick={() => show(issue)}
                 title={issue.hint}
                 aria-pressed={isActive}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium border transition-colors ${tone}`}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 lg:py-0.5 text-xs font-medium border transition-colors ${tone}`}
               >
                 {issue.title}
                 <span className="font-bold flex items-center">
@@ -97,7 +97,7 @@ export const BudgetHealthBar: React.FC<Props> = ({ issues, itemCount, itemNames,
       </div>
 
       {activeIssue && currentId && (
-        <div className="mt-1.5 ml-7 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <div className="mt-1.5 lg:ml-7 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <span>
             Revisando <strong>{itemNames[currentId] ?? 'ítem'}</strong>
             {activeIssue.itemIds.length > 1 && ` (${index + 1} de ${activeIssue.itemIds.length})`}. {activeIssue.hint}
