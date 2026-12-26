@@ -14,6 +14,7 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
   const { project, updateProjectSettings, loadTemplate, calendarPresets, addCalendarPreset, applyCalendarPreset, deleteProject, laborCategories, crews, laborCategoriesMap, addCrew, updateCrew, removeCrew } = useERP();
   const { registerSave, unregisterSave } = useSave();
   const [activeTab, setActiveTab] = useState<Tab>(initialTab ?? 'general');
+  const laborOnly = initialTab === 'labor';
 
   // Crew Editing State
   const [isCrewModalOpen, setIsCrewModalOpen] = useState(false);
@@ -292,17 +293,23 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
         <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
             <div>
                 <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-                    <Briefcase className="text-blue-600" /> Configuración del Proyecto
+                    {laborOnly ? <><Users className="text-blue-600" /> Personal de la obra</> : <><Briefcase className="text-blue-600" /> Ajustes de la obra</>}
                 </h2>
-                <p className="text-sm text-slate-500">Parámetros generales, técnicos, financieros y recursos.</p>
+                <p className="text-sm text-slate-500">
+                    {laborOnly
+                        ? 'Quiénes trabajan en esta obra: oficios y cuadrillas asignados. Lo que cuesta cada oficio se define en Empresa › Mano de obra.'
+                        : 'Datos generales y técnicos, financieros y calendario de la obra.'}
+                </p>
             </div>
             <div className="flex gap-2">
+                {!laborOnly && (
                 <button 
                     onClick={handleDeleteProject}
                     className="flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg text-sm font-bold transition-all"
                 >
                     <Trash2 size={18} /> Eliminar Proyecto
                 </button>
+                )}
                 <button 
                     id="save-btn"
                     onClick={handleSave}
@@ -313,9 +320,9 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
             </div>
         </div>
 
-        <DemoProjectActions />
+        {!laborOnly && <DemoProjectActions />}
 
-        {/* Tab Navigation */}
+        {!laborOnly && (
         <div className="flex space-x-1 bg-slate-100 p-1 rounded-xl">
             <button 
                 onClick={() => setActiveTab('general')}
@@ -335,13 +342,8 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
             >
                 <Calendar size={16} /> Calendario
             </button>
-            <button 
-                onClick={() => setActiveTab('labor')}
-                className={`flex-1 py-2 px-4 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${activeTab === 'labor' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:bg-slate-200'}`}
-            >
-                <Users size={16} /> Plantel de Obra
-            </button>
         </div>
+        )}
 
         <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 min-h-[500px]">
             

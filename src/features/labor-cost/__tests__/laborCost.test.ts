@@ -42,3 +42,14 @@ describe('Mano de obra · costo horario UOCRA', () => {
     }
   });
 });
+
+describe('Mano de obra · asignación de oficios', () => {
+  it('reconoce las categorías por el nombre del oficio', async () => {
+    const { guessCategory } = await import('../laborCost');
+    expect(guessCategory('Oficial albañil')).toBe('oficial');
+    expect(guessCategory('Oficial Especializado')).toBe('oficial_especializado');
+    expect(guessCategory('Medio oficial')).toBe('medio_oficial');
+    expect(guessCategory('Ayudante de obra')).toBe('ayudante');
+    expect(guessCategory('Electricista matriculado')).toBeNull();
+  });
+});

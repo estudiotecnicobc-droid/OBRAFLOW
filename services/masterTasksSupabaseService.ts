@@ -6,6 +6,7 @@ import {
   MasterTaskEquipment,
 } from '../types';
 import { normalizeUnit } from '../utils/normalizeUnit';
+import { selectInChunks } from './supabaseBatch';
 
 // ─── Mappers snake_case ↔ camelCase ──────────────────────────────────────────
 
@@ -99,6 +100,8 @@ export type MasterTaskInput = Omit<
   'id' | 'organizationId' | 'isActive' | 'createdAt' | 'updatedAt'
 >;
 
+const YIELD_COLUMNS = 'id, quantity, master_task_id, resources(id, name, unit, base_cost, type, social_charges_pct)';
+
 // ─── Servicio ─────────────────────────────────────────────────────────────────
 
 export const masterTasksService = {
@@ -121,9 +124,9 @@ export const masterTasksService = {
     const ids = taskRows.map(r => r.id);
 
     const [matsResult, laborResult, equipResult] = await Promise.all([
-      supabase.from('master_task_materials').select('*').in('master_task_id', ids),
-      supabase.from('master_task_labor').select('*').in('master_task_id', ids),
-      supabase.from('master_task_equipment').select('*').in('master_task_id', ids),
+      selectInChunks('master_task_materials', 'master_task_id', ids),
+      selectInChunks('master_task_labor', 'master_task_id', ids),
+      selectInChunks('master_task_equipment', 'master_task_id', ids),
     ]);
 
     if (matsResult.error) throw new Error(matsResult.error.message);
@@ -154,12 +157,14 @@ export const masterTasksService = {
       .map(r => r.id);
 
     if (emptyTaskIds.length > 0) {
-      const { data: catalogYields } = await supabase
-        .from('catalog_task_yields')
-        .select('quantity, master_task_id, resources(id, name, unit, base_cost, type, social_charges_pct)')
-        .in('master_task_id', emptyTaskIds);
+      // En lotes: con unas 250 tareas copiadas se superan las 1000 filas por consulta y los APU
+      // que quedaban afuera llegaban sin insumos (costo 0).
+      const { data: catalogYields, error: yieldsError } = await selectInChunks(
+        'catalog_task_yields', 'master_task_id', emptyTaskIds, { columns: YIELD_COLUMNS },
+      );
+      if (yieldsError) throw new Error(yieldsError.message);
 
-      for (const y of catalogYields ?? []) {
+      for (const y of catalogYields) {
         const res = y.resources as Record<string, any> | null;
         if (!res) continue;
         const taskId: string = y.master_task_id;
@@ -314,6 +319,27 @@ export const masterTasksService = {
       labor: [],
       equipment: [],
     }));
+  },
+
+  /**
+   * Costo directo de referencia por unidad de cada tarea del catálogo global (id → pesos), con los
+   * precios y rendimientos del Catálogo ObraFlow. Para estimaciones antes de copiar la tarea.
+   */
+  async listGlobalUnitCosts(tasks: Pick<MasterTask, 'id' | 'dailyYield'>[]): Promise<Record<string, number>> {
+    const { data, error } = await selectInChunks('catalog_task_yields', 'master_task_id', tasks.map(t => t.id), { columns: YIELD_COLUMNS });
+    if (error) throw new Error(error.message);
+    const yieldOf = new Map(tasks.map(t => [t.id, t.dailyYield]));
+    const costs: Record<string, number> = {};
+    for (const y of data) {
+      const res = y.resources as Record<string, any> | null;
+      if (!res) continue;
+      const base = Number(y.quantity) * Number(res.base_cost ?? 0);
+      const cost = res.type === 'LABOR'
+        ? base * 8 / Math.max(0.01, yieldOf.get(y.master_task_id) ?? 1) * (1 + Number(res.social_charges_pct ?? 0) / 100)
+        : base;
+      costs[y.master_task_id] = (costs[y.master_task_id] ?? 0) + cost;
+    }
+    return costs;
   },
 
   /** Soft delete: is_active = false */

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Users, UserPlus, Copy, Check, Trash2, X, Link } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authSupabaseService';
-import { invitationsService, Invitation } from '../services/invitationsService';
+import { invitationsService, Invitation, isValidInviteEmail } from '../services/invitationsService';
 import { OrganizationMember, OrgRole } from '../types';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -92,7 +92,7 @@ export const UsersPanel: React.FC = () => {
       const inv = await invitationsService.create(
         activeOrganizationId,
         inviteRole,
-        inviteEmail.trim() || undefined,
+        inviteEmail,
       );
       const link = `${window.location.origin}${window.location.pathname}?invite=${inv.token}`;
       setGeneratedLink(link);
@@ -298,10 +298,10 @@ export const UsersPanel: React.FC = () => {
                 </select>
               </div>
 
-              {/* Optional email */}
+              {/* Email (obligatorio: solo esa cuenta puede aceptar) */}
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Email del invitado <span className="font-normal text-slate-400">(opcional)</span>
+                  Email del invitado
                 </label>
                 <input
                   type="email"
@@ -309,14 +309,18 @@ export const UsersPanel: React.FC = () => {
                   onChange={(e) => setInviteEmail(e.target.value)}
                   disabled={!!generatedLink}
                   placeholder="ej: usuario@empresa.com"
+                  required
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 disabled:opacity-50"
                 />
+                <p className="text-xs text-slate-500 mt-1.5">
+                  Solo una cuenta con este email va a poder aceptar la invitación.
+                </p>
               </div>
 
               {/* Generated link */}
               {generatedLink && (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-                  <p className="text-xs text-slate-500 mb-2">Link generado (válido 7 días):</p>
+                  <p className="text-xs text-slate-500 mb-2">Link para {inviteEmail.trim().toLowerCase()} (válido 7 días):</p>
                   <div className="flex items-center gap-2">
                     <input
                       readOnly
@@ -349,7 +353,7 @@ export const UsersPanel: React.FC = () => {
               {!generatedLink && (
                 <button
                   onClick={handleCreateInvite}
-                  disabled={creatingInvite}
+                  disabled={creatingInvite || !isValidInviteEmail(inviteEmail)}
                   className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
                 >
                   {creatingInvite ? 'Generando…' : 'Generar link'}

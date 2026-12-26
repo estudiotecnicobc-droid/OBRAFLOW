@@ -9,8 +9,9 @@
 // (artefactos, griferías, tableros, equipos, pruebas) después de pisos y
 // revestimientos. Con mampostería portante los muros van antes que la
 // estructura de H.A. (losa), y los revoques esperan a la losa.
-// En remodelaciones, las protecciones y los cortes de servicios (rubro 02) van
-// antes de demoler; la limpieza final va al final de todo.
+// En remodelaciones, las protecciones, el vaciado del ambiente y los cortes de
+// servicios (rubro 02) van antes de demoler; el rebaje de puertas, después del
+// piso nuevo; la limpieza final va al final de todo.
 // ---------------------------------------------------------------------------
 import { LinkType, ProjectDependency } from '../types';
 
@@ -29,17 +30,20 @@ type Pred = string | [string, LinkType, number];
 export const PREVIOS_NODE = '00';
 /** Cierre de obra: va después de todo lo demás. */
 export const FINAL_NODE = 'fin';
-const PREVIOS = /protecci[oó]n|corte (?:y anulaci[oó]n )?(?:provisori[oa] )?de (?:gas|agua|luz|energ)|anulaci[oó]n provisoria|desconexi[oó]n|apuntalamiento|vallado|cerco perimetral|relevamiento|informe t[eé]cnico|aviso de obra|permiso|silleta|anclaje|l[ií]nea de vida|andamio/i;
+const PREVIOS = /protecci[oó]n|retiro y reubicaci[oó]n de muebles|vaciado del ambiente|corte (?:y anulaci[oó]n )?(?:provisori[oa] )?de (?:gas|agua|luz|energ)|anulaci[oó]n provisoria|desconexi[oó]n|apuntalamiento|vallado|cerco perimetral|relevamiento|informe t[eé]cnico|aviso de obra|permiso|silleta|cateo|anclaje|l[ií]nea de vida|andamio/i;
 const FINAL = /limpieza final|retiro de protecciones|entrega de obra/i;
 /** Relleno interior: va después de las fundaciones, aunque sea del rubro 03. */
 export const RELLENO_NODE = '03r';
 const RELLENO = /relleno/i;
 /** Capa aisladora horizontal: antes de levantar los muros. */
 export const CAPA_NODE = '07h';
-const CAPA = /capa aisladora|aislaci[oó]n horizontal/i;
+const CAPA = /capa aisladora|aislaci[oó]n horizontal|caj[oó]n hidr[oó]fugo/i;
 /** Aislación bajo contrapiso: antes del contrapiso. */
 export const BAJO_CONTRAPISO_NODE = '07c';
 const BAJO_CONTRAPISO = /bajo (?:el )?(?:contrapiso|piso)/i;
+/** Rebaje y ajuste de puertas por el piso nuevo: después de colocar el piso. */
+export const AJUSTE_PUERTAS_NODE = '18p';
+const AJUSTE_PUERTAS = /rebaje|ajuste de puertas/i;
 
 const INST = ['22', '23', '24', '25', '26', '27', '28', '29', '36', '37'];
 const INST_A = INST.map(r => r + 'a');
@@ -66,6 +70,7 @@ const PREDECESSORS: Record<string, Pred[]> = {
   '10': ['09'],
   '17': ['08'],
   '18': ['08'],
+  [AJUSTE_PUERTAS_NODE]: ['11'],
   '20': ['17'],
   '21': ['18'],
   '14': ['10'],
@@ -137,15 +142,15 @@ export const isLoadBearing = (project: { constructionSystem?: string; structureT
 /** Orden en que se listan los rubros en la vista previa. */
 export const PLAN_ORDER = [
   PREVIOS_NODE, '01', '02', '03', '04', RELLENO_NODE, CAPA_NODE, BAJO_CONTRAPISO_NODE, '05', '06', '07', '16', '19', ...INST_A, '08', '15', '13', '09', '10', '17', '18', '20',
-  '21', '14', '11', '12', '32', '33', '34', ...INST.map(r => r + 'b'), '30', '31', '35', '38', '90', '91', '92', '93', '94', '95', FINAL_NODE,
+  '21', '14', '11', '12', AJUSTE_PUERTAS_NODE, '32', '33', '34', ...INST.map(r => r + 'b'), '30', '31', '35', '38', '90', '91', '92', '93', '94', '95', FINAL_NODE,
 ];
 
-const STAGE_B = /coloc|artefact|grifer|tablero|luminar|aplique|timbre|ventilador|equipo|prueba|termotanque|calef[oó]n|caldera|calefactor|estufa|termostato|split|radiador|bomba|motor|grupo electr|panel|ascensor|puesta en marcha|portero|c[aá]maras? de seguridad|sensor|central|rack|punto de acceso|grabador|dom[oó]tica|control de acceso|ensayo|habilitaci|inodoro|bidet|lavatorio|plato de ducha|ba[ñn]era|pileta de lavar|mampara|canilla|accesorios|matafuego|luz de emergencia|cartel|detector|rejilla/i;
+const STAGE_B = /coloc|artefact|grifer|tablero|luminar|aplique|timbre|ventilador|equipo|prueba|termotanque|calef[oó]n|caldera|calefactor|estufa|termostato|split|radiador|bomba|motor|grupo electr|panel|ascensor|puesta en marcha|portero|c[aá]maras? de seguridad|sensor|central|rack|punto de acceso|grabador|dom[oó]tica|control de acceso|ensayo|habilitaci|inodoro|bidet|lavatorio|plato de ducha|ba[ñn]era|pileta de lavar|mampara|canilla|accesorios|matafuego|luz de emergencia|cartel|detector|rejilla|mingitorio|ducha accesible|sirena|cable canal|sobretensi|cargador|iluminaci[oó]n exterior|montacargas|plataforma elevadora|levadizo|cortina de aire/i;
 /** Lo que se hace con la obra gruesa aunque el nombre parezca de terminación. */
 const STAGE_A = /preinstalaci|conducto|ca[ñn]er[ií]a|desag[uü]e|distribuci|boca|c[aá]mara de inspecci|c[aá]mara s[eé]ptica|pozo/i;
 
 /** Gastos que duran toda la obra: no se encadenan y se estiran a todo el plazo. */
-const OVERHEAD = /seguro|seguridad e higiene|ba[ñn]o qu[ií]mico|alquiler|vigilancia|sereno|limpieza peri[oó]dica|agua y energ[ií]a|direcci[oó]n de obra|conducci[oó]n|jefe de obra|cartel de obra|obrador/i;
+const OVERHEAD = /seguro|seguridad e higiene|ba[ñn]o qu[ií]mico|alquiler|vigilancia|sereno|limpieza peri[oó]dica|agua y energ[ií]a|direcci[oó]n de obra|conducci[oó]n|jefe de obra|cartel de obra|obrador|coordinaci[oó]n de gremios|probetas|escalera provisoria/i;
 export const OVERHEAD_NODE = 'gen';
 
 /** Nodo del plan al que pertenece una tarea: "23a", "23b", "gen" o el número de rubro. */
@@ -158,6 +163,7 @@ export function planNode(item: AutoPlanItem): string {
   if (num === '03' && RELLENO.test(item.name)) return RELLENO_NODE;
   if (num === '07' && CAPA.test(item.name)) return CAPA_NODE;
   if (num === '07' && BAJO_CONTRAPISO.test(item.name)) return BAJO_CONTRAPISO_NODE;
+  if (num === '18' && AJUSTE_PUERTAS.test(item.name)) return AJUSTE_PUERTAS_NODE;
   if (INST.includes(num)) return num + (STAGE_B.test(item.name) && !STAGE_A.test(item.name) ? 'b' : 'a');
   return num;
 }

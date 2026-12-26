@@ -37,7 +37,7 @@ export const DemoSeeder: React.FC<{ onDone: (tab: string) => void }> = ({ onDone
   const run = async () => {
     const projectId = project.id;
     startedFor = projectId;
-    demoProgress.set({ phase: 'start', done: 0, total: 0, error: '', projectId });
+    demoProgress.set({ kind: 'demo', phase: 'start', done: 0, total: 0, error: '', message: '', projectId });
     try {
       if (!(await waitForProject(projectId))) throw new Error('La obra no terminó de guardarse.');
       const [{ RUBRO_TEMPLATES }, globalTasks] = await Promise.all([
@@ -84,7 +84,7 @@ export const DemoSeeder: React.FC<{ onDone: (tab: string) => void }> = ({ onDone
   return (
     <DemoProgressCard
       onOpen={isThisProject ? () => onDone('budget') : undefined}
-      onRetry={isThisProject && project.items.length === 0 ? run : undefined}
+      onRetry={isThisProject && s.kind === 'demo' && project.items.length === 0 ? run : undefined}
       partial={isThisProject && project.items.length > 0}
     />
   );
@@ -106,6 +106,7 @@ export const DemoProgressCard: React.FC<{
   const [collapsed, setCollapsed] = useState(true);
 
   if (s.phase === 'idle') return null;
+  const obra = s.kind === 'obra';
 
   const close = () => {
     if (s.phase === 'error') clearDemoPending();
@@ -117,7 +118,7 @@ export const DemoProgressCard: React.FC<{
   const label = s.phase === 'catalog' ? `Copiando tareas del Catálogo ObraFlow (${s.done} de ${s.total})`
     : s.phase === 'items' ? `Cargando ítems del presupuesto (${s.done} de ${s.total})`
     : s.phase === 'sheets' ? 'Agregando planillas de medición'
-    : s.phase === 'done' ? 'La obra de ejemplo está lista.'
+    : s.phase === 'done' ? (obra ? 'El presupuesto está cargado.' : 'La obra de ejemplo está lista.')
     : 'Preparando la obra';
 
   if (collapsed && isDemoRunning(s)) {
@@ -125,9 +126,9 @@ export const DemoProgressCard: React.FC<{
       <button
         onClick={() => setCollapsed(false)}
         className="fixed bottom-4 right-4 z-[60] flex items-center gap-2 rounded-full bg-white border border-slate-200 shadow-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        aria-label="Armando la obra de ejemplo: ver el avance" title="Ver el avance"
+        aria-label={obra ? 'Cargando el presupuesto: ver el avance' : 'Armando la obra de ejemplo: ver el avance'} title="Ver el avance"
       >
-        <Loader2 size={14} className="animate-spin text-blue-600" /> Obra de ejemplo · {pct}%
+        <Loader2 size={14} className="animate-spin text-blue-600" /> {obra ? 'Tu presupuesto' : 'Obra de ejemplo'} · {pct}%
       </button>
     );
   }
@@ -141,9 +142,9 @@ export const DemoProgressCard: React.FC<{
         <div className="w-9 h-9 shrink-0 rounded-lg bg-blue-100 flex items-center justify-center"><Home size={18} className="text-blue-600" /></div>
         <div className="flex-1 min-w-0">
           <h2 id="demo-title" className="font-bold text-sm text-slate-800">
-            {s.phase === 'done' ? 'Obra de ejemplo lista' : 'Armando la obra de ejemplo'}
+            {obra ? (s.phase === 'done' ? 'Presupuesto listo' : 'Armando tu presupuesto') : s.phase === 'done' ? 'Obra de ejemplo lista' : 'Armando la obra de ejemplo'}
           </h2>
-          <p className="text-xs text-slate-500">Vivienda en planta baja de 70 m², sistema tradicional con losa</p>
+          <p className="text-xs text-slate-500">{obra ? 'Con las medidas y opciones que elegiste' : 'Vivienda en planta baja de 70 m², sistema tradicional con losa'}</p>
         </div>
         {isDemoRunning(s) ? (
           <button onClick={() => setCollapsed(true)} className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Minimizar">
@@ -161,6 +162,7 @@ export const DemoProgressCard: React.FC<{
           <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 flex gap-2">
             <AlertTriangle size={16} className="shrink-0 mt-0.5" /> {s.error}
           </p>
+          {obra && !partial && <p className="text-xs text-slate-600">La obra quedó creada. Podés cargarla de nuevo desde <strong>Presupuesto rápido</strong>.</p>}
           {partial && (
             <p className="text-xs text-slate-600">La obra quedó cargada a medias. Podés volver a armarla desde <strong>Ajustes de la obra → Reiniciar</strong>.</p>
           )}
@@ -174,6 +176,7 @@ export const DemoProgressCard: React.FC<{
       ) : s.phase === 'done' ? (
         <div className="space-y-3">
           <p className="text-sm text-slate-700 flex items-center gap-2"><CheckCircle2 size={15} className="text-emerald-600" /> {label}</p>
+          {s.message && <p className="text-xs text-slate-600 whitespace-pre-line">{s.message}</p>}
           <div className="flex justify-end gap-2">
             <button onClick={close} className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">Cerrar</button>
             {onOpen && (

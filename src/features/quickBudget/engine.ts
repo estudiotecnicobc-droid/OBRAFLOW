@@ -65,8 +65,11 @@ export function existingRoof(names: readonly string[]): string | undefined {
  * Valores iniciales de un rubro con lo que ya tiene el presupuesto: si la obra ya tiene techo,
  * el rubro de estructura arranca «Sin losa» (una losa más sería otro techo, salvo un entrepiso).
  */
-export function initialValues(t: QuickTemplate, ctx: { surface?: number; existingNames?: readonly string[] } = {}): V {
-  const v = defaultValues(t, ctx);
+export function initialValues(
+  t: QuickTemplate,
+  ctx: { surface?: number; existingNames?: readonly string[]; /** Medidas ya calculadas para la obra, por plantilla. */ obra?: Record<string, V> } = {},
+): V {
+  const v = { ...defaultValues(t, ctx), ...ctx.obra?.[t.id] };
   if (t.id === 'rubro-05_estructuras_resistentes' && existingRoof(ctx.existingNames ?? [])) v.los = 3;
   return v;
 }
