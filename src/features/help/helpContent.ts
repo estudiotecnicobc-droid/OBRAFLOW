@@ -150,6 +150,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       { type: 'p', text: 'En una obra completa, la superficie, la planta, los dormitorios, los baños y el sistema constructivo definen las cantidades de todos los rubros. En **Medidas que calculamos por vos** están el perímetro, los muros interiores, las aberturas y el plazo: si tenés el plano, corregilos ahí y se recalcula todo.' },
+      { type: 'p', text: 'En algunas opciones de fundación, muros, losas y techo aparece **Ver detalle**: abre el detalle constructivo en **Corte** o en **3D**. Es ilustrativo y no cambia lo que elegiste. Si el presupuesto no incluye alguna capa del dibujo, lo vas a ver en un aviso.' },
       { type: 'warn', text: 'Es un anteproyecto. Las fundaciones y la estructura se estiman con proporciones habituales: ajustalas con el cálculo estructural y el estudio de suelos.' },
       { type: 'p', text: 'Si preferís arrancar de cero, tocá **Crear la obra sin presupuesto**. Después podés cargarla desde **Presupuesto rápido**.' },
       { type: 'tip', text: 'Cargá la superficie de la obra en sus datos: ObraFlow la usa para avisarte si alguna cantidad es excesiva para el tamaño de la obra.' },
@@ -869,6 +870,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-26-detalles-constructivos',
+    date: '2026-12-26',
+    tag: 'nuevo',
+    title: 'Detalles constructivos en corte y en 3D',
+    body: 'En el asistente de una obra completa, tocá «Ver detalle» debajo de una fundación, un muro, una losa o un techo para ver cómo se construye, capa por capa, con sus notas de obra. Si el presupuesto no incluye algo que muestra el dibujo, te lo avisa. Están en las opciones que ya tienen detalle propio. También corregimos esquemas que tenían errores constructivos.',
+    articleId: 'crear-obra',
+  },
   {
     id: '2026-12-26-desglose-costos',
     date: '2026-12-26',
