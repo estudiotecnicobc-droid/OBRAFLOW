@@ -61,6 +61,8 @@ jobs:
         run: supabase/tests/invitaciones/run.sh
       - name: Catálogo (APU de steel frame, obra gruesa, refacciones, instalaciones y locales y edificios)
         run: supabase/tests/catalogo/run.sh
+      - name: Test para redes (respuestas anónimas y contactos)
+        run: supabase/tests/quiz/run.sh
       - name: Insumos corregidos del Catálogo ObraFlow
         run: supabase/tests/catalogo_insumos/run.sh
 

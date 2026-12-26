@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   HardHat, ArrowRight, Search, Check, CalendarRange, TrendingUp, LayoutGrid,
   BookOpen, ListChecks, UserPlus, FolderPlus, GanttChart,
@@ -309,6 +309,11 @@ const STEPS: [typeof UserPlus, string, string][] = [
 ];
 
 export const LandingPage: React.FC<Props> = ({ onLogin, onSignup }) => {
+  // La landing se dibuja después de resolver la sesión: el navegador ya no salta solo al ancla.
+  useEffect(() => {
+    if (window.location.hash === '#demo') document.getElementById('demo')?.scrollIntoView();
+  }, []);
+
   return (
     <div className={`min-h-screen bg-[#F7F6F2] text-slate-800 overflow-x-clip ${SANS}`}>
       {/* Navegación */}

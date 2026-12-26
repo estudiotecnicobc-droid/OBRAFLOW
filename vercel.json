@@ -17,6 +17,10 @@
   ],
   "rewrites": [
     {
+      "source": "/test",
+      "destination": "/pages/test-de-obra.html"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
