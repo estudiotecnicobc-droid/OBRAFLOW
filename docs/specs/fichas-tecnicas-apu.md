@@ -28,3 +28,4 @@ Cada APU frecuente del catálogo general muestra una ficha técnica: esquema pro
 - `technical_sheet.esquema3d`: ruta del SVG 3D. El servicio solo acepta archivos de `/catalogo/fichas/3d/`. Las fichas con 3D muestran el selector «Corte / 3D».
 - `20261226120000_catalogo_detalles_constructivos.sql` suma OF-TAB-201, OF-CAR-204 y OF-CUB-213 con insumos existentes. Los rendimientos de las dos primeras son estimados, a validar.
 - El corte y el 3D de la búsqueda de tareas salen de `public/`: cambian con el deploy. Los de «Ver ficha técnica» cambian al aplicar la migración.
+- Asistente de inicio: las opciones de sistema constructivo muestran «Ver detalle». El vínculo opción → ficha está en `src/features/startWizard/optionDetail.ts`, con una nota cuando el detalle difiere de lo que carga el presupuesto. No cambia cálculos.

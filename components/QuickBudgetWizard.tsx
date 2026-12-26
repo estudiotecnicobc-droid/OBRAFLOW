@@ -13,12 +13,14 @@ import {
   type ObraGroup, type ObraInput, type ObraTipo,
 } from '../src/features/startWizard/obraModel';
 import { hasOptionImages, measureImage, obraTypeImage, optionImage, workImage } from '../src/features/startWizard/optionImage';
+import { optionDetail } from '../src/features/startWizard/optionDetail';
 import { FIELD_HELP, OPTION_HELP } from '../src/features/startWizard/plainHelp';
 import { STEEL_MARKER_CODE } from '../src/features/startWizard/steelTemplate';
 import type { ObraAnswers } from '../src/features/startWizard/pendingBudget';
 import { DecimalInput } from './DecimalInput';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { FichaThumb } from '../src/features/catalog-media/TaskTechnicalDetail';
+import { DetalleDialog } from '../src/features/catalog-media/DetalleDialog';
 import { fichaImage, rubroFicha } from '../src/features/catalog-media/catalogMedia';
 
 import { makeSourceResolver, type QuickSource } from '../src/features/quickBudget/resolveSource';
@@ -91,6 +93,7 @@ const WizardField: React.FC<{
   illustrated?: boolean;
 }> = ({ id, input: inp, value, options, onChange, hint, onReset, illustrated }) => {
   const measure = illustrated && inp.kind === 'number' ? measureImage(inp.key) : null;
+  const [detailOf, setDetailOf] = useState<{ value: number; label: string } | null>(null);
   return (
   <div className={measure ? 'flex items-start gap-3' : undefined}>
   {measure && <img src={measure} alt="" width={600} height={400} loading="lazy" className="w-20 sm:w-28 h-auto rounded-lg shrink-0" />}
@@ -105,8 +108,9 @@ const WizardField: React.FC<{
         {options.map(o => {
           const on = value === o.value, image = optionImage(inp.key, o.value);
           return (
-            <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
-              className={`relative text-left rounded-lg border overflow-hidden flex items-center sm:items-stretch sm:flex-col ${on ? 'border-orange-500 ring-1 ring-orange-500 bg-orange-50' : 'border-slate-200 hover:border-slate-400'}`}>
+            <div key={o.value} role="presentation" className="flex flex-col">
+            <button type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
+              className={`relative flex-1 text-left rounded-lg border overflow-hidden flex items-center sm:items-stretch sm:flex-col ${on ? 'border-orange-500 ring-1 ring-orange-500 bg-orange-50' : 'border-slate-200 hover:border-slate-400'}`}>
               <span className="block w-24 shrink-0 self-stretch sm:self-auto sm:w-full sm:relative">
                 {image
                   ? <img src={image} alt="" width={600} height={400} loading="lazy" className="w-full h-full object-cover sm:h-auto block" />
@@ -118,6 +122,13 @@ const WizardField: React.FC<{
                 {OPTION_HELP[inp.key]?.[o.value] && <span className="block text-xs text-slate-600 mt-0.5 leading-snug">{OPTION_HELP[inp.key][o.value]}</span>}
               </span>
             </button>
+            {optionDetail(inp.key, o.value).length > 0 && (
+              <button type="button" onClick={() => setDetailOf(o)} aria-label={`Ver detalle: ${o.label}`}
+                className="self-start min-h-[44px] lg:min-h-[32px] px-1 flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline">
+                <Layers size={14} aria-hidden="true" /> Ver detalle
+              </button>
+            )}
+            </div>
           );
         })}
       </div>
@@ -154,6 +165,7 @@ const WizardField: React.FC<{
     )}
     {inp.note && <p className="text-xs text-slate-500">{inp.note}</p>}
     {hint && <p role="status" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">{hint}</p>}
+    {detailOf && <DetalleDialog title={detailOf.label} detalles={optionDetail(inp.key, detailOf.value)} onClose={() => setDetailOf(null)} />}
   </div>
   </div>
   );
