@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { findFicha, fichaImage, rubroFicha, type TaskLike, type Ficha } from './catalogMedia';
+import { EsquemaSelector, type VistaEsquema } from './EsquemaSelector';
+import { ficha3dImage, findFicha, fichaImage, rubroFicha, type TaskLike, type Ficha } from './catalogMedia';
 
 interface Props {
   task: TaskLike & { description?: string | null };
@@ -34,12 +35,14 @@ const FichaTables: React.FC<{ ficha: Ficha }> = ({ ficha }) => (
 export const TaskTechnicalDetail: React.FC<Props> = ({ task }) => {
   const [zoom, setZoom] = useState(false);
   const [open, setOpen] = useState(false);
+  const [vista, setVista] = useState<VistaEsquema>('corte');
   const ref = useRef<HTMLDivElement>(null);
   const ficha = findFicha(task);
   // Al elegir una tarea, la ficha queda a la vista sin desplazarse a mano.
   useEffect(() => { ref.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }); }, []);
   if (!ficha && !task.description) return null;
-  const img = ficha ? fichaImage(ficha) : null;
+  const img3d = ficha ? ficha3dImage(ficha) : null;
+  const img = ficha ? (vista === '3d' && img3d) || fichaImage(ficha) : null;
 
   return (
     <div ref={ref} className="bg-white border border-slate-200 rounded-lg p-3 space-y-2 scroll-mt-4">
@@ -50,9 +53,10 @@ export const TaskTechnicalDetail: React.FC<Props> = ({ task }) => {
       )}
       {img && ficha && (
         <>
+          {img3d && <EsquemaSelector vista={vista} onChange={setVista} />}
           <button type="button" onClick={() => setZoom(true)} className="block w-full cursor-zoom-in" title="Ampliar">
             <img src={img} alt={ficha.title} className="w-full max-h-[45vh] object-contain rounded border border-slate-100" loading="lazy" />
-            <span className="block text-[11px] text-slate-500 mt-1">{ficha.caption} Clic para ampliar.</span>
+            <span className="block text-[11px] text-slate-500 mt-1">{img === img3d ? 'Vista 3D por capas. Esquema ilustrativo, sin escala.' : ficha.caption} Clic para ampliar.</span>
           </button>
           <button type="button" onClick={() => setOpen(o => !o)} className="text-xs font-bold text-blue-700 hover:underline">
             {open ? 'Ocultar ficha técnica' : 'Ver ficha técnica (datos, consumos y mano de obra)'}
@@ -79,9 +83,11 @@ export const RubroBanner: React.FC<{ category?: string | null }> = ({ category }
 /** Miniatura del esquema de la tarea; con un clic se amplía. Nada si no hay ficha. */
 export const FichaThumb: React.FC<{ task: TaskLike; size?: 'sm' | 'md' }> = ({ task, size = 'sm' }) => {
   const [zoom, setZoom] = useState(false);
+  const [vista, setVista] = useState<VistaEsquema>('corte');
   const ficha = findFicha(task) ?? (task.name ? null : rubroFicha(task.category));
   if (!ficha) return null;
   const img = fichaImage(ficha);
+  const img3d = ficha3dImage(ficha);
   return (
     <>
       <button type="button" onClick={e => { e.preventDefault(); e.stopPropagation(); setZoom(true); }}
@@ -92,8 +98,9 @@ export const FichaThumb: React.FC<{ task: TaskLike; size?: 'sm' | 'md' }> = ({ t
       {zoom && (
         <div className="fixed inset-0 z-[60] bg-black/70 flex flex-col items-center justify-center p-4 cursor-zoom-out"
           onClick={e => { e.stopPropagation(); setZoom(false); }}>
-          <img src={img} alt="" className="w-[min(95vw,1000px)] max-h-[80vh] object-contain bg-white rounded-t-lg" />
+          <img src={(vista === '3d' && img3d) || img} alt="" className="w-[min(95vw,1000px)] max-h-[75vh] object-contain bg-white rounded-t-lg" />
           <div className="w-[min(95vw,1000px)] bg-white rounded-b-lg px-4 py-3 text-sm text-slate-700 cursor-default" onClick={e => e.stopPropagation()}>
+            {img3d && <div className="mb-2"><EsquemaSelector vista={vista} onChange={setVista} /></div>}
             <div className="font-bold text-slate-800">{ficha.title}</div>
             <div className="text-xs mt-1">{ficha.description}</div>
           </div>

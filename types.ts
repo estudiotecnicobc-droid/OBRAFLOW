@@ -728,12 +728,16 @@ export interface TechnicalSheet {
   titulo: string;
   /** SVG autónomo; se muestra siempre como <img>, nunca como HTML */
   esquemaSvg?: string;
+  /** Ruta de la vista 3D en public/catalogo/fichas/3d */
+  esquema3d?: string;
   pie?: string;
   descripcion?: string;
   datosTecnicos: { label: string; value: string }[];
   notas: string[];
   fuente?: string;
   relacionadas: { codigo: string; nombre: string }[];
+  /** Título de la lista de relacionadas; por defecto, «Ficha compartida con» */
+  relacionadasTitulo?: string;
 }
 
 export interface APUSourceMetadata {

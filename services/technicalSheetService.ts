@@ -1,6 +1,8 @@
 import { supabase } from './supabaseClient';
 import type { TechnicalSheet } from '../types';
 
+const RUTA_3D = /^\/catalogo\/fichas\/3d\/[a-z0-9-]+\.svg$/;
+
 function sheetFromJson(raw: unknown): TechnicalSheet | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, any>;
@@ -10,12 +12,14 @@ function sheetFromJson(raw: unknown): TechnicalSheet | null {
     gremio:        r.gremio ?? undefined,
     titulo:        String(r.titulo ?? ''),
     esquemaSvg:    typeof r.esquemaSvg === 'string' ? r.esquemaSvg : undefined,
+    esquema3d:     typeof r.esquema3d === 'string' && RUTA_3D.test(r.esquema3d) ? r.esquema3d : undefined,
     pie:           r.pie ?? undefined,
     descripcion:   r.descripcion ?? undefined,
     datosTecnicos: Array.isArray(r.datosTecnicos) ? r.datosTecnicos : [],
     notas:         Array.isArray(r.notas) ? r.notas : [],
     fuente:        r.fuente ?? undefined,
     relacionadas:  Array.isArray(r.relacionadas) ? r.relacionadas : [],
+    relacionadasTitulo: typeof r.relacionadasTitulo === 'string' ? r.relacionadasTitulo : undefined,
   };
 }
 
