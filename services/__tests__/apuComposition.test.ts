@@ -40,4 +40,16 @@ describe('buildApuComposition', () => {
     expect(sum(comp.labor)).toBeCloseTo(a.laborCost, 2);
     expect(sum(comp.tools)).toBeCloseTo(a.toolCost, 2);
   });
+
+  it('abre las cuadrillas armadas en sus oficios y suma lo mismo que calculateUnitPrice', () => {
+    const crews = { c: { id: 'c', organizationId: 'o', name: 'Cuadrilla', composition: [{ laborCategoryId: 'of', count: 1, participation: 50 }, { laborCategoryId: 'ay', count: 2 }] } } as any;
+    const cy = [{ taskId: 't', crewId: 'c', quantity: 2 }];
+    const solo = [{ taskId: 't', laborCategoryId: 'ay', quantity: 1 }];
+    for (const extra of [[], solo]) {
+      const c = buildApuComposition(task, [], mats, extra as any, lc, [], tools, 9, cy, crews);
+      const a = calculateUnitPrice(task, {}, mats, {}, tools, { t: cy }, crews, lc, 9, { t: extra } as any);
+      expect(c.labor.slice(0, 2).map(l => l.detail)).toEqual(['1 pers. · 3 h-h/m3', '4 pers. · 12 h-h/m3']);
+      expect(c.labor.reduce((n, l) => n + (l.cost ?? 0), 0)).toBeCloseTo(a.laborCost, 2);
+    }
+  });
 });

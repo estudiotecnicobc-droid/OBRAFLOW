@@ -231,7 +231,7 @@ export const BudgetRubroIndex: React.FC<Props> = ({
                 if (e.key === 'Enter' && pickerGroups[0]?.rubros[0]) pick(pickerGroups[0].rubros[0]);
               }}
               placeholder="Buscar rubro"
-              className="flex-1 min-w-0 text-base lg:text-xs h-8 outline-none bg-transparent"
+              className="flex-1 min-w-0 text-base xl:text-xs h-8 outline-none bg-transparent"
             />
             <button onClick={() => setPickerOpen(false)} aria-label="Cerrar" className="p-1 rounded text-slate-400 hover:bg-slate-100">
               <X size={14} />

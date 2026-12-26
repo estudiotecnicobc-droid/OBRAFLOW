@@ -16,8 +16,8 @@ const Section: React.FC<{ icon: React.ReactNode; title: string; subtotal: number
       {lines.map(l => (
         <div key={l.key} className="px-2 py-1.5 text-xs flex items-start gap-2">
           <div className="flex-1 min-w-0">
-            <div className={`truncate ${l.missing && l.cost == null && l.name.endsWith('no encontrado') ? 'text-amber-700' : 'text-slate-700'}`} title={l.name}>{l.name}</div>
-            <div className="text-[10px] text-slate-400">
+            <div className={`break-words xl:truncate ${l.missing && l.cost == null && l.name.endsWith('no encontrado') ? 'text-amber-700' : 'text-slate-700'}`} title={l.name}>{l.name}</div>
+            <div className="text-xs xl:text-[10px] text-slate-500 xl:text-slate-400">
               {l.detail}
               {l.missing && <span className="ml-1 text-amber-600">· {l.missing}</span>}
             </div>
@@ -51,7 +51,7 @@ export const APUCompositionPanel: React.FC<{ comp: ApuComposition; analysis: Uni
         <Section icon={<Package size={10} />} title={`Materiales (${comp.materials.length})`} subtotal={analysis.materialCost} lines={comp.materials} />
       )}
 
-      {(comp.labor.length > 0 || comp.laborGlobal > 0) && (
+      {(comp.labor.length > 0 || comp.laborGlobal > 0 || analysis.laborCost > 0) && (
         <Section icon={<Hammer size={10} />} title="Mano de obra" subtotal={analysis.laborCost} lines={comp.labor}>
           {comp.labor.length > 0 && (
             <p className="text-[10px] text-slate-500 mb-1 flex items-center gap-1 flex-wrap">

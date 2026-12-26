@@ -1,5 +1,5 @@
 import { calculateHourlyLaborCost } from '../services/calculationService';
-import type { Material, Task, TaskYield, TaskLaborYield, TaskToolYield, Tool, LaborCategory } from '../types';
+import type { Material, Task, TaskYield, TaskLaborYield, TaskToolYield, TaskCrewYield, Crew, Tool, LaborCategory } from '../types';
 
 export interface ApuLine {
   key: string;
@@ -46,6 +46,8 @@ export function buildApuComposition(
   toolYields: TaskToolYield[],
   toolsMap: Record<string, Tool>,
   workdayHours = 9,
+  crewYields: TaskCrewYield[] = [],
+  crewsMap: Record<string, Crew> = {},
 ): ApuComposition {
   const unit = task.unit || 'u';
   const dailyYield = task.dailyYield || 0;
@@ -60,7 +62,15 @@ export function buildApuComposition(
     };
   });
 
-  const labor: ApuLine[] = laborYields.map((ly, i) => {
+  // Las cuadrillas armadas se abren en sus oficios, con la participación de cada uno (como calculateUnitPrice).
+  const people = [
+    ...crewYields.flatMap(cy => (crewsMap[cy.crewId]?.composition ?? []).map(m => ({
+      laborCategoryId: m.laborCategoryId, quantity: cy.quantity * m.count * ((m.participation ?? 100) / 100),
+    }))),
+    ...laborYields,
+  ];
+
+  const labor: ApuLine[] = people.map((ly, i) => {
     const c = laborMap[ly.laborCategoryId];
     const hh = dailyYield > 0 ? (ly.quantity * workdayHours) / dailyYield : 0;
     const detail = `${fmtNum(ly.quantity)} pers. · ${fmtNum(Number(hh.toFixed(2)))} h-h/${unit}`;
@@ -69,7 +79,7 @@ export function buildApuComposition(
     return { key: `l${i}`, name: prettyName(c.role), detail, cost: rate > 0 && dailyYield > 0 ? rate * hh : null, missing: rate > 0 ? undefined : 'Sin valor hora' };
   });
 
-  const crew = laborYields
+  const crew = people
     .map(ly => { const c = laborMap[ly.laborCategoryId]; return c ? `${fmtNum(ly.quantity)} ${prettyName(c.role)}` : null; })
     .filter(Boolean)
     .join(' + ');
