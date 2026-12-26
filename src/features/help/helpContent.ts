@@ -866,6 +866,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-asistente-celular',
+    date: '2026-12-26',
+    tag: 'mejora',
+    title: 'El asistente de presupuesto, más cómodo en el celular',
+    body: 'En el teléfono, el asistente ocupa toda la pantalla. Las medidas y opciones se cargan de a una sección, y las que cerrás muestran un resumen de lo que elegiste. Al revisar, las tareas aparecen juntas por rubro con su total. Los botones y las casillas son más grandes.',
+    articleId: 'crear-obra',
+  },
+  {
     id: '2026-12-23-invitaciones-email',
     date: '2026-12-23',
     tag: 'mejora',

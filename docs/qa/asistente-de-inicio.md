@@ -25,4 +25,13 @@ Empresa «test», obras «QA · …».
 - [ ] Superficie, frente, fondo, altura, perímetro y tabiques muestran la casa con esa parte en naranja.
 - [ ] Al pasar de muros portantes a steel frame cambian las terminaciones exteriores y sus imágenes.
 - [ ] «No lleva» y «Queda el actual» se ven sin imagen, con un ícono.
-- [ ] En celular las opciones se ven de a dos y no hay desplazamiento horizontal.
+- [ ] En celular las opciones se ven en lista, con la imagen a la izquierda, y no hay desplazamiento horizontal.
+
+## Celular y tablet vertical (menos de 1024 px)
+
+- [ ] El asistente ocupa toda la pantalla; el primer paso no muestra un pie vacío.
+- [ ] Obra completa / Un trabajo / Por rubro cambian la lista. Los rubros tildados se conservan al cambiar.
+- [ ] Medidas: se abre una sección por vez, «Seguir con…» pasa a la siguiente y las cerradas resumen lo elegido.
+- [ ] Revisar: un renglón por rubro con su total; adentro, las tareas por etapa. Cambiar una cantidad actualiza el rubro y el total.
+- [ ] Alta de obra desde Nuevo Proyecto a 360 px: los botones del pie entran en los cuatro pasos.
+- [ ] Escritorio (≥1024 px): el asistente se ve igual que antes.
