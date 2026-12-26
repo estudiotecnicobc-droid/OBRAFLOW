@@ -1,4 +1,4 @@
-"""Encuentros típicos de wood frame en 2D. Medidas en cm, a escala dentro de cada dibujo.
+"""Encuentros típicos y baño de wood frame en 2D. Medidas en cm, a escala dentro de cada dibujo.
 
 Uso: python3 scripts/detalles/cortes_wood_frame.py [carpeta de salida]
 """
@@ -338,7 +338,98 @@ v.lab("r", 206, (10.6, -6.2), "Banda de refuerzo", "en el rincón", x=R - 8); v.
 v.lab("r", 350, (22, -2.5), "Carpeta con pendiente", x=R - 8); v.lab("r", 382, (29.8, 9), "Desagüe", x=R - 8)
 v.save("WF-HUM")
 
-FICHAS_WF = ["WF-BAS", "WF-PAN", "WF-ESQ", "WF-TAB", "WF-VEN", "WF-ENT", "WF-TEC", "WF-HUM"]
+# Caños: sanitario en gris, fría en azul, caliente en rojo
+CLO, FRIA, CAL, GRIS = "#e7e5e4", "#2563eb", "#dc2626", "#cfcabd"
+
+# 9 — Baño completo sobre platea: corte mirando al muro sanitario, sin placa
+v = W("wz", 860, 630, "Corte de un baño en wood frame sobre platea, con el muro sanitario a la vista", 205, 470, 1.9)
+v.r(-22, 12, 284, 50, "@ter", "none", 0)
+v.r(0, -215, 240, 215, "#fbf6ea", "none", 0)
+for x in (0, 37.75, 77.75, 117.75, 157.75, 197.75, 235.5): v.larga(x, -215, 4.5, 210.5)
+v.larga(0, -4.5, 240, 4.5, vert=False, f=IMP)
+for x, y in ((42.25, -119), (42.25, -207), (162.25, -91)): v.larga(x, y, 35.5, 12, vert=False, f="#e3bd7c")
+v.r(14.5, -215, 11, 215, CLO, "#57534e", 1)
+def agua(pts, c): v.line(pts, "#fff", 4); v.line(pts, c, 2.4)
+agua([(222, -215), (222, -100), (67, -100), (67, -112)], FRIA); agua([(215, -215), (215, -94), (53, -94), (53, -112)], CAL)
+agua([(173, -94), (173, -56)], CAL); agua([(187, -100), (187, -56)], FRIA); agua([(112, -100), (112, -30)], FRIA)
+agua([(60, -112), (60, -201), (60, -201)], "#64748b")
+for x, c in ((215, CAL), (222, FRIA)): v.r(x - 2.2, -152, 4.4, 6, "#e2e8f0", c, 1.2)
+for x, y, w, h in ((0, -205, 90, 200.5), (90, -20, 150, 15)): v.P([v.p(x, y), v.p(x + w, y), v.p(x + w, y + h), v.p(x, y + h)], "#7c3aed", "#7c3aed", .8, 'fill-opacity=".13"')
+v.r(-22, 0, 284, 12, "@ha", "#70757b", 1); v.line([(-22, 12.5), (262, 12.5)], "#1d4ed8", 2)
+# desagües: de atrás hacia adelante
+v.r(168, -61, 4, 79, CLO, "#57534e", .9); v.poly([(172, 14), (172, 18), (66, 20.5), (66, 16.5)], CLO, "#57534e", .9)
+v.r(14.5, -4.5, 11, 40, CLO, "#57534e", 1)
+v.r(119.5, -5.5, 11, 42, CLO, "#57534e", 1); v.poly([(14.5, 31.4), (262, 36.3), (262, 47.3), (14.5, 42.4)], CLO, "#57534e", 1); v.poly([(66, 32.4), (92, 34.2), (96, 40.4), (66, 38.7)], CLO, "#57534e", .9)
+v.r(53, -3, 14, 50, CLO, "#57534e", 1); v.r(53.5, 38.6, 13, 8, "#bae6fd", "none", 0); v.poly([(67, 32.4), (59.5, 32.4), (59.5, 44), (65, 44), (65, 38.6), (67, 38.6)], CLO, "#57534e", .9)
+# piso
+v.poly([(0, 0), (0, -4.6), (52, -3), (52, 0)], GRIS, "#8d887c", .6); v.poly([(68, 0), (68, -3), (90, -4), (90, 0)], GRIS, "#8d887c", .6); v.r(90, -4.6, 240 - 90, 4.6, GRIS, "#8d887c", .6)
+v.line([(.3, -20), (.3, -4.9), (52.5, -3.3)], "#7c3aed", 2.2); v.line([(67.5, -3.3), (90, -4.4), (90, -5), (239.7, -5), (239.7, -20)], "#7c3aed", 2.2)
+v.poly([(0, -5.2), (52, -3.6), (52, -4.9), (0, -6.5)], "#c4704f", "#7d3f28", .6); v.poly([(68, -3.6), (90, -4.7), (90, -6), (68, -4.9)], "#c4704f", "#7d3f28", .6); v.r(90, -6.6, 150, 1.3, "#c4704f", "#7d3f28", .6)
+v.r(52, -5, 16, 1.6, "#475569", "#1e293b", .8)
+v.r(89.4, -200, 1.2, 193.4, "#dbeafe", "#60a5fa", .8)
+# muros laterales
+for d in (-1, 1):
+    f = (lambda a, b: (a, b - a)) if d > 0 else (lambda a, b: (-b, b - a))
+    o = 240 if d > 0 else 0
+    for a, b, c, t in ((0, 1, "#c4704f" if d < 0 else "#f7f7f4", "#7d3f28" if d < 0 else "#888"), (1, 2.3, "#b7e4c7", "#4d7c5a"), (2.3, 11.3, "@lana", "#b9962f"), (11.3, 12.6, "#f7f7f4", "#888")):
+        x, w = f(a, b); v.r(o + x, -215, w, 215 - (1 if c != "@lana" else 0), c, t, .6)
+    x, w = f(2.3, 11.3); v.mad(o + x, -4.5, w, 4.5, imp=True)
+# artefactos
+v.r(105, -76, 40, 33, "#fdfdfc", "#64748b", 1.2); v.r(120, -78, 10, 2, "#cbd5e1", "#64748b", .8)
+v.poly([(107, -43), (143, -43), (138, -20), (134, -6.6), (116, -6.6), (112, -20)], "#fdfdfc", "#64748b", 1.2); v.r(106, -45, 38, 2.4, "#e2e8f0", "#64748b", .9)
+v.poly([(151, -86), (209, -86), (204, -71), (156, -71)], "#fdfdfc", "#64748b", 1.2); v.line([(180, -86), (180, -96), (184, -96)], "#475569", 3)
+(a, b), q = v.p(180, -71), v.e
+v.P(f"M{a:.1f} {b:.1f}v{13*q:.1f}a{5*q:.1f} {5*q:.1f} 0 0 1 {-10*q:.1f} 0v{-4*q:.1f}", "none", "#57534e", 5)
+for x, c in ((173, CAL), (187, FRIA)): v.C(*[round(z, 1) for z in v.p(x, -56)], 3, c)
+for x in (53, 67): v.C(*[round(q, 1) for q in v.p(x, -112)], 5, "#475569")
+v.line([(60, -201), (60, -194)], "#475569", 4); v.poly([(54, -192), (66, -192), (63, -195), (57, -195)], "#475569", "#1e293b", .8)
+v.corte_h(-16, 256, -215); v.corte_v(-3, 62, -22, der=False); v.corte_v(-3, 62, 262)
+v.T(290, 610, "Corte sobre platea. Medidas de caños: verificar con el proyecto sanitario.", "start", "dim")
+XL, XR = 150, 714
+v.lab("l", 92, (72, -203), "Taco para el brazo", "de la ducha", x=XL); v.lab("l", 142, (32, -160), "Impermeabilización:", "toda la ducha, hasta", "2 m o más", x=XL); v.lab("l", 206, (53, -112), "Caliente a la izquierda,", "fría a la derecha", x=XL)
+v.lab("l", 250, (46, -111), "Taco para la grifería", x=XL); v.lab("l", 300, (16, -70), "Ventilación Ø 110 en un", "vano sin cañerías de agua", x=XL); v.lab("l", 372, (89.8, -40), "Mampara", x=XL)
+v.lab("l", 414, (-7, -2.2), "Solera impregnada", x=XL); v.lab("l", 446, (30, -4.6), "Piso con pendiente", "a la rejilla", x=XL); v.lab("l", 506, (53, 24), "Pileta de patio", "con cierre hidráulico", x=XL); v.lab("l", 560, (80, 36.4), "Desagüe Ø 63", x=XL)
+v.lab("r", 92, (200, -195), "Montantes de 2×6", "c/40 cm: entra el", "caño de 110", x=XR); v.lab("r", 158, (224, -149), "Llaves de paso", x=XR); v.lab("r", 196, (200, -100), "Agua: agujeros al", "centro del montante,", "según cálculo", x=XR)
+v.lab("r", 258, (194, -88.5), "Taco para colgar", "el lavatorio", x=XR); v.lab("r", 306, (177, -53.5), "Sifón", x=XR); v.lab("r", 340, (139, -25), "Inodoro", x=XR); v.lab("r", 376, (228, -14), "Fuera de la ducha", "sube 15 cm o más", x=XR)
+v.lab("r", 424, (215, -6), "Cerámico sobre", "impermeabilización", x=XR); v.lab("r", 468, (150, 16.5), "Lavatorio, Ø 40", x=XR); v.lab("r", 496, (232, 12.5), "Film 200 µm, sellado", "en cada caño", x=XR); v.lab("r", 546, (205, 41), "Primario Ø 110,", "pendiente 1:60 a 1:20,", "a cámara", x=XR)
+v.save("WF-BAN")
+
+# 10 — Baño en planta alta: desagües entre vigas
+v = W("wx", 860, 580, "Corte de un baño en planta alta de wood frame, con los desagües entre vigas", 282, 292, 4.2)
+LX = 100
+v.larga(-34, 1.8, LX + 34, 24, vert=False)
+v.larga(-14, -52, 14, 52); v.larga(-14, 34.8, 14, 22)
+v.r(-34, 0, LX + 34, 1.83, "@osb", "#8a6428")
+for y, i in ((-4.5, False), (25.8, False), (30.3, False)): v.mad(-14, y, 14, 4.5, imp=i)
+v.poly([(35.5, 8), (81, 6.9), (81, 13.2), (35.5, 14.3)], CLO, "#57534e", 1)
+v.r(24.5, -5.2, 11, 16.5, CLO, "#57534e", 1); v.poly([(-7, 11.8), (30, 11), (35.5, 11), (35.5, 22), (-7, 22.8)], CLO, "#57534e", 1)
+v.r(-12.5, -52, 11, 109, CLO, "#57534e", 1.1)
+for y in (-4.5, 25.8): v.r(-14, y - .7, 1.5, .7, "#334155", "#1e293b", .5); v.r(-1.5, y - .7, 1.5, .7, "#334155", "#1e293b", .5)
+v.r(81, -3.2, 14, 25, CLO, "#57534e", 1); v.r(81.3, 13.2, 13.4, 8.3, "#bae6fd", "none", 0); v.poly([(81, 6.9), (89, 6.9), (89, 18.5), (83, 18.5), (83, 13.2), (81, 13.2)], CLO, "#57534e", .9)
+v.r(1.25 + .3, -4, 70.4, 4, "#cfcabd", "#8d887c", .7); v.poly([(72, -4), (81, -3.3), (81, 0), (72, 0)], "#cfcabd", "#8d887c", .7); v.poly([(95, -3.3), (LX, -3.7), (LX, 0), (95, 0)], "#cfcabd", "#8d887c", .7)
+v.r(24.5, -4, 11, 4, CLO, "#57534e", 1)
+v.r(0, -52, 1.25, 51, "#b7e4c7", "#4d7c5a"); v.r(-15.25, -52, 1.25, 51, "#f7f7f4", "#888"); v.r(0, 29.3, 1.25, 27.5, "#f7f7f4", "#888"); v.r(-15.25, 29.3, 1.25, 27.5, "#f7f7f4", "#888")
+v.line([(1.6, -20), (1.6, -4.4), (72, -4.4), (81.3, -3.6)], "#7c3aed", 3); v.line([(94.7, -3.6), (LX, -4)], "#7c3aed", 3)
+v.r(1.9, -52, 1, 46.4, "#c4704f", "#7d3f28", .7); v.r(3.1, -5.8, 68.9, 1.1, "#c4704f", "#7d3f28", .7); v.poly([(72, -5.8), (81, -5), (81, -4), (72, -4.7)], "#c4704f", "#7d3f28", .7); v.poly([(95, -5), (LX, -5.4), (LX, -4.4), (95, -4)], "#c4704f", "#7d3f28", .7)
+v.r(80.4, -4.9, 15.2, 1.2, "#475569", "#1e293b")
+v.r(-34, -1.3, 18.75, 1.3, "#c89b62", "#7d5a2c")
+v.r(3.5, -52, 17, 10, "#fdfdfc", "#64748b", 1.2)
+v.poly([(5, -42), (68, -42), (63, -30), (48, -15), (46, -5.8), (17, -5.8), (17, -20), (5, -28)], "#fdfdfc", "#64748b", 1.2); v.r(20, -44, 48, 2, "#e2e8f0", "#64748b", .9)
+v.line([(30, -22), (30, -7)], "#94a3b8", 1.2, "4 3")
+v.r(71.6, -52, .8, 46.2, "#dbeafe", "#60a5fa", .9)
+v.r(0, 25.8, LX, 2, "#e6cf9f", BORDE, .8); v.r(-34, 25.8, 20, 2, "#e6cf9f", BORDE, .8)
+v.r(1.25, 27.8, 76, 1.25, "#f7f7f4", "#888"); v.r(77.6, 27.8, 20, 1.25, "#cbd5e1", "#334155"); v.r(97.9, 27.8, LX - 97.9, 1.25, "#f7f7f4", "#888"); v.r(-34, 27.8, 18.75, 1.25, "#f7f7f4", "#888")
+v.corte_h(-19, LX + 3, -52); v.corte_h(-18, 4, 56.8, arriba=False); v.corte_v(-8, 31, LX); v.corte_v(-4, 31, -34, der=False)
+v.T(520, 40, "BAÑO", c="dim"); v.T(520, 470, "LOCAL DE ABAJO", c="dim")
+XL, XR = 128, 722
+v.lab("l", 100, (-14.6, -44), "Placa de yeso", x=XL); v.lab("l", 140, (-7, -36), "Bajada Ø 110,", "forrada por ruido", x=XL); v.lab("l", 196, (-13.2, -22), "Muro sanitario", "de 2×6", x=XL); v.lab("l", 256, (-13.6, -5), "Solera cortada:", "fleje de refuerzo", x=XL)
+v.lab("l", 360, (-26, 14), "Viga de entrepiso,", "según cálculo", x=XL); v.lab("l", 420, (-13.6, 25.3), "Doble solera cortada:", "flejes, según cálculo", x=XL); v.lab("l", 480, (-13.2, 48), "Muro alineado con", "el de arriba", x=XL)
+v.lab("r", 84, (68, -41), "Inodoro", x=XR); v.lab("r", 116, (72, -30), "Mampara", x=XR); v.lab("r", 150, (69, -5.3), "Cerámico sobre", "impermeabilización", x=XR); v.lab("r", 204, (88, -4.5), "Rejilla con cierre", "hidráulico, bajo perfil", x=XR)
+v.lab("r", 252, (76, -2), "Carpeta con", "pendiente", x=XR); v.lab("r", 294, (97, .9), "Placa OSB 18 mm", x=XR); v.lab("r", 326, (62, 10.4), "Desagüe Ø 63", x=XR); v.lab("r", 358, (20, 17), "Ramal Ø 110 entre", "vigas: no se cortan", x=XR)
+v.lab("r", 408, (92, 28.4), "Tapa de registro", x=XR); v.lab("r", 440, (60, 28.4), "Cielorraso de", "placa de yeso", x=XR)
+v.save("WF-BPA")
+
+FICHAS_WF = ["WF-BAS", "WF-PAN", "WF-ESQ", "WF-TAB", "WF-VEN", "WF-ENT", "WF-TEC", "WF-HUM", "WF-BAN", "WF-BPA"]
 
 if __name__ == "__main__":
     raiz = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
