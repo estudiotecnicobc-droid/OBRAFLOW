@@ -63,6 +63,8 @@ jobs:
         run: supabase/tests/catalogo/run.sh
       - name: Insumos corregidos del Catálogo ObraFlow
         run: supabase/tests/catalogo_insumos/run.sh
+      - name: APU de madera del Catálogo ObraFlow
+        run: supabase/tests/catalogo_madera/run.sh
 
   precios:
     name: Migraciones motor de precios
