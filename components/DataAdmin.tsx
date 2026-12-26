@@ -15,12 +15,10 @@ import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, Legend, ResponsiveCont
 import { MasterMaterialsPanel } from './MasterMaterialsPanel';
 import { MasterTasksPanel } from './MasterTasksPanel';
 import { BudgetTemplatesPanel } from './BudgetTemplatesPanel';
-import { UsersPanel } from './UsersPanel';
 import { MaterialsCalculator } from './MaterialsCalculator';
 import { CalcErrorBoundary } from './CalcErrorBoundary';
 import { useAuth } from '../context/AuthContext';
 import { nombreEmpresa } from '../utils/companyName';
-import { seedDemoData, type SeedResult } from '../services/seedDemoData';
 import { ReportsPanel } from '../src/features/reports/ReportsPanel';
 import { GlobalResourcesPanel } from './GlobalResourcesPanel';
 import { ChandiasCalculator } from '../src/features/material-calculator/ChandiasCalculator';
@@ -61,11 +59,11 @@ interface DataAdminProps {
 
 export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) => {
   const show = (tab: string) => !scope || SCOPE_TABS[scope].includes(tab);
-  const { user, activeOrganizationId, activeOrganization } = useAuth();
+  const { user, activeOrganizationId, activeOrganization, isMasterAdmin } = useAuth();
   const organizationId = activeOrganizationId ?? user?.organizationId ?? '';
   const {
     materials, tasks, tools, laborCategories, rubros, rubroPresets, crews, project, yields, toolYields, 
-    importData, resetData, updateProjectSettings,
+    importData, updateProjectSettings,
     addMaterial, updateMaterial, removeMaterial,
     addTask, updateTask, removeTask,
     addTool, updateTool, removeTool,
@@ -75,7 +73,7 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
     addTaskYield, removeTaskYield, addTaskToolYield, removeTaskToolYield,
     addTaskCrewYield, removeTaskCrewYield, addTaskLaborYield, removeTaskLaborYield,
     // Database Management
-    exportDatabase, importDatabase,
+    exportDatabase,
     // Indexes
     yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskCrewYieldsIndex, crewsMap, taskLaborYieldsIndex
   } = useERP();
@@ -139,11 +137,8 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
   const [aiProposedUpdates, setAiProposedUpdates] = useState<any[]>([]);
   const [aiExplanation, setAiExplanation] = useState('');
 
-  const [seedLoading, setSeedLoading] = useState(false);
-  const [seedResult, setSeedResult] = useState<SeedResult | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const backupInputRef = useRef<HTMLInputElement>(null); // For system restore
 
   // Draft states for forms
   const [draftMaterial, setDraftMaterial] = useState<Partial<Material>>({});
@@ -272,25 +267,6 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
       a.click();
       URL.revokeObjectURL(url);
       setMessage({ type: 'success', text: 'Copia de seguridad descargada exitosamente.' });
-  };
-
-  const handleBackupRestore = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      
-      const reader = new FileReader();
-      reader.onload = (event) => {
-          if (event.target?.result) {
-              const res = importDatabase(event.target.result as string);
-              if (res.success) {
-                  setMessage({ type: 'success', text: res.message });
-              } else {
-                  setMessage({ type: 'error', text: res.message });
-              }
-          }
-      };
-      reader.readAsText(file);
-      e.target.value = ''; // Reset input
   };
 
   // --- Report Statistics (Enhanced for Audit) ---
@@ -773,9 +749,9 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
       <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-            <Database className="text-blue-600" /> {scope === 'labor' ? 'Oficios y cuadrillas' : scope === 'catalog' ? 'Catálogo maestro' : scope === 'system' ? 'Sistema' : 'Base de Datos Maestra'}
+            <Database className="text-blue-600" /> {scope === 'labor' ? 'Oficios y cuadrillas' : scope === 'catalog' ? 'Catálogo maestro' : scope === 'system' ? 'Copia de tus datos' : 'Base de Datos Maestra'}
           </h2>
-          <p className="text-sm text-slate-500">{scope === 'labor' ? 'Cada oficio con su jornal y su % de cargas, y las cuadrillas que arman los análisis de precios.' : scope === 'catalog' ? 'Análisis de precios, insumos, equipos, materiales y plantillas que alimentan sus presupuestos.' : scope === 'system' ? 'Respaldos, importación y datos del sistema.' : 'Gestione los insumos, tareas, equipos y cuadrillas que alimentan sus presupuestos.'}</p>
+          <p className="text-sm text-slate-500">{scope === 'labor' ? 'Cada oficio con su jornal y su % de cargas, y las cuadrillas que arman los análisis de precios.' : scope === 'catalog' ? 'Análisis de precios, insumos, equipos, materiales y plantillas que alimentan sus presupuestos.' : scope === 'system' ? 'Descargá lo que tenés cargado en ObraFlow.' : 'Gestione los insumos, tareas, equipos y cuadrillas que alimentan sus presupuestos.'}</p>
         </div>
         <div className="flex gap-2 items-center">
           {selectedIds.size > 0 && (
@@ -797,6 +773,7 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
               </button>
           )}
 
+          {activeSubTab !== 'system' && (
           <div className="relative">
             <button
               type="button"
@@ -809,21 +786,24 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
             </button>
             {showMoreActions && (
               <div role="menu" className="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg" onMouseLeave={() => setShowMoreActions(false)}>
-                <button role="menuitem" type="button" onClick={() => { setShowMoreActions(false); setShowSmartImport(true); setRawText(''); }} disabled={activeSubTab === 'crews' || activeSubTab === 'system'} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                <button role="menuitem" type="button" onClick={() => { setShowMoreActions(false); setShowSmartImport(true); setRawText(''); }} disabled={activeSubTab === 'crews'} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40">
                   <FileSpreadsheet size={16} aria-hidden="true" /> Importar desde Excel
                 </button>
-                <button role="menuitem" type="button" onClick={() => { setShowMoreActions(false); triggerUpload(); }} disabled={activeSubTab === 'apu' || activeSubTab === 'rubros' || activeSubTab === 'crews' || activeSubTab === 'system'} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                {isMasterAdmin && (<>
+                <button role="menuitem" type="button" onClick={() => { setShowMoreActions(false); triggerUpload(); }} disabled={activeSubTab === 'apu' || activeSubTab === 'rubros' || activeSubTab === 'crews'} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40">
                   <Upload size={16} aria-hidden="true" /> Importar JSON
                 </button>
-                <button role="menuitem" type="button" onClick={() => { setShowMoreActions(false); handleDownloadTemplate(); }} disabled={activeSubTab === 'system'} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                <button role="menuitem" type="button" onClick={() => { setShowMoreActions(false); handleDownloadTemplate(); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40">
                   <FileText size={16} aria-hidden="true" /> Descargar plantilla JSON
                 </button>
                 <button role="menuitem" type="button" onClick={() => { setShowMoreActions(false); setShowReport(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">
                   <BarChart3 size={16} aria-hidden="true" /> Auditoría de la base
                 </button>
+                </>)}
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
 
@@ -918,154 +898,17 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
       
       {/* SYSTEM TAB */}
       {activeSubTab === 'system' && (
-          <div className="space-y-6 animate-in fade-in">
-
-          {/* Usuarios y Permisos */}
-          <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden p-8">
-              <h3 className="text-xl font-bold text-slate-800 mb-6 flex items-center gap-2">
-                  <Users className="text-slate-600" size={20} /> Usuarios y Permisos
-              </h3>
-              <UsersPanel />
-          </div>
-
-          {/* Datos de Prueba */}
-          <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden p-8">
-              <h3 className="text-xl font-bold text-slate-800 mb-2 flex items-center gap-2">
-                  <Database className="text-emerald-600" size={20} /> Datos de Prueba
-              </h3>
-              <p className="text-sm text-slate-500 mb-6">
-                  Carga un set de materiales, herramientas, categorías de MO y APU de demo para poder probar presupuesto,
-                  planificación y mediciones desde una obra nueva. La operación es idempotente: omite registros que ya
-                  existan con el mismo nombre.
+          <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6 sm:p-8">
+              <h3 className="text-lg font-bold text-slate-800">Descargar una copia</h3>
+              <p className="text-sm text-slate-600 mt-2 mb-4 max-w-2xl">
+                  Un archivo JSON con el catálogo, las obras y los presupuestos que tenés cargados, para guardarlo o consultarlo fuera de ObraFlow. No se puede volver a cargar desde la aplicación.
               </p>
-
-              <div className="flex items-center gap-4 flex-wrap">
-                  <button
-                      onClick={async () => {
-                          const orgId = user?.organizationId;
-                          if (!orgId) { alert('No hay organización activa.'); return; }
-                          setSeedLoading(true);
-                          setSeedResult(null);
-                          try {
-                              const r = await seedDemoData(orgId);
-                              setSeedResult(r);
-                          } catch (e) {
-                              setSeedResult({ materials: { created: 0, skipped: 0 }, tools: { created: 0, skipped: 0 }, laborCategories: { created: 0, skipped: 0 }, masterTasks: { created: 0, skipped: 0 }, errors: [(e as Error).message] });
-                          } finally {
-                              setSeedLoading(false);
-                          }
-                      }}
-                      disabled={seedLoading}
-                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-lg shadow transition-colors flex items-center gap-2"
-                  >
-                      {seedLoading ? <RefreshCcw size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                      {seedLoading ? 'Cargando…' : 'Cargar datos de prueba'}
-                  </button>
-                  {seedResult && (
-                      <button onClick={() => setSeedResult(null)} className="text-xs text-slate-400 hover:text-slate-600">
-                          Limpiar
-                      </button>
-                  )}
-              </div>
-
-              {seedResult && (
-                  <div className={`mt-4 p-4 rounded-lg border text-sm ${seedResult.errors.length > 0 ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200'}`}>
-                      <p className="font-semibold text-slate-700 mb-2">
-                          {seedResult.errors.length === 0 ? '✓ Carga completada' : '⚠ Carga con advertencias'}
-                      </p>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-slate-600">
-                          <span>Materiales: <strong className="text-emerald-700">{seedResult.materials.created} creados</strong> / {seedResult.materials.skipped} omitidos</span>
-                          <span>Herramientas: <strong className="text-emerald-700">{seedResult.tools.created} creadas</strong> / {seedResult.tools.skipped} omitidas</span>
-                          <span>Cat. MO: <strong className="text-emerald-700">{seedResult.laborCategories.created} creadas</strong> / {seedResult.laborCategories.skipped} omitidas</span>
-                          <span>APU: <strong className="text-emerald-700">{seedResult.masterTasks.created} creadas</strong> / {seedResult.masterTasks.skipped} omitidas</span>
-                      </div>
-                      {seedResult.errors.length > 0 && (
-                          <ul className="mt-2 space-y-0.5 text-amber-700 text-xs">
-                              {seedResult.errors.map((e, i) => <li key={i}>• {e}</li>)}
-                          </ul>
-                      )}
-                  </div>
-              )}
-          </div>
-
-          {/* Respaldo y Recuperación */}
-          <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden min-h-[200px] p-8">
-              <h3 className="text-xl font-bold text-slate-800 mb-6 flex items-center gap-2">
-                  <ShieldCheck className="text-slate-600" /> Respaldo y Recuperación del Sistema
-              </h3>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  <div className="bg-blue-50 border border-blue-100 rounded-xl p-6">
-                      <div className="flex items-start gap-4">
-                          <div className="p-3 bg-blue-100 rounded-lg text-blue-600">
-                              <Download size={24} />
-                          </div>
-                          <div>
-                              <h4 className="font-bold text-blue-900 text-lg">Descargar Copia de Seguridad</h4>
-                              <p className="text-sm text-slate-600 mt-2 mb-4">
-                                  Genere un archivo JSON completo con toda la base de datos maestra, proyectos, plantillas y configuraciones. Ideal para transferir datos a otro equipo o guardar un punto de restauración.
-                              </p>
-                              <button 
-                                onClick={handleBackupDownload}
-                                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-bold shadow-lg transition-all flex items-center gap-2"
-                              >
-                                  <Download size={18} /> Descargar Backup Completo
-                              </button>
-                          </div>
-                      </div>
-                  </div>
-
-                  <div className="bg-amber-50 border border-amber-100 rounded-xl p-6">
-                      <div className="flex items-start gap-4">
-                          <div className="p-3 bg-amber-100 rounded-lg text-amber-600">
-                              <Upload size={24} />
-                          </div>
-                          <div>
-                              <h4 className="font-bold text-amber-900 text-lg">Restaurar Sistema</h4>
-                              <p className="text-sm text-slate-600 mt-2 mb-4">
-                                  Cargue un archivo de respaldo previamente descargado. 
-                                  <strong className="text-red-600 block mt-1">⚠️ ADVERTENCIA: Esta acción reemplazará TODOS los datos actuales.</strong>
-                              </p>
-                              <input 
-                                  type="file" 
-                                  ref={backupInputRef} 
-                                  className="hidden" 
-                                  accept=".json" 
-                                  onChange={handleBackupRestore} 
-                              />
-                              <button 
-                                onClick={() => backupInputRef.current?.click()}
-                                className="bg-amber-600 hover:bg-amber-700 text-white px-6 py-3 rounded-lg font-bold shadow-lg transition-all flex items-center gap-2"
-                              >
-                                  <Upload size={18} /> Cargar Respaldo
-                              </button>
-                          </div>
-                      </div>
-                  </div>
-              </div>
-
-              <div className="mt-12 pt-8 border-t border-slate-200">
-                  <h4 className="text-sm font-bold text-red-600 uppercase mb-4 flex items-center gap-2">
-                      <AlertTriangle size={16} /> Zona de Peligro
-                  </h4>
-                  <div className="flex items-center justify-between bg-red-50 border border-red-100 p-4 rounded-lg">
-                      <div className="text-sm text-slate-700">
-                          <strong>Restablecimiento de Fábrica:</strong> Borra todos los datos y restaura los valores iniciales de demostración.
-                      </div>
-                      <button 
-                          onClick={() => {
-                              if(confirm('¿Está seguro de restablecer el sistema a valores de fábrica? Se perderán todos los cambios.')) {
-                                  resetData();
-                                  setMessage({ type: 'success', text: 'Sistema restablecido correctamente.' });
-                              }
-                          }}
-                          className="px-4 py-2 border border-red-300 text-red-600 hover:bg-red-100 rounded font-bold text-sm transition-colors"
-                      >
-                          Resetear Todo
-                      </button>
-                  </div>
-              </div>
-          </div>
+              <button
+                onClick={handleBackupDownload}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg font-bold transition-colors flex items-center gap-2"
+              >
+                  <Download size={18} /> Descargar copia
+              </button>
           </div>
       )}
 

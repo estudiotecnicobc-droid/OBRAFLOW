@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Calculator, CalendarDays, HardHat, Wrench, SlidersHorizontal, Truck, TrendingUp, Users, LogOut, FileText, ClipboardCheck, Save, CheckCircle2, X, ArrowLeftRight, Building, ChevronDown, ChevronRight, ShieldCheck, Lock, BookOpen, BarChart3, Settings2, PanelLeftClose, PanelLeftOpen, Menu, LifeBuoy, LucideIcon } from 'lucide-react';
+import { LayoutDashboard, Calculator, CalendarDays, HardHat, Wrench, SlidersHorizontal, Truck, TrendingUp, Users, LogOut, FileText, ClipboardCheck, Save, CheckCircle2, ArrowLeftRight, Building, ChevronDown, ChevronRight, ShieldCheck, Lock, BookOpen, BarChart3, Settings2, PanelLeftClose, PanelLeftOpen, Menu, LifeBuoy, LucideIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Role } from '../types';
 import { useERP } from '../context/ERPContext';
@@ -104,6 +104,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   const companyItems = ([
     { id: 'company_labor_uocra', label: 'Mano de obra', icon: HardHat, roles: ['admin', 'project_manager'] },
     { id: 'admin_apu', label: 'Catálogo maestro', icon: BookOpen, roles: ['admin', 'project_manager'] },
+    { id: 'company_team', label: 'Equipo y permisos', icon: Users, roles: ['admin'] },
     { id: 'admin_indices', label: 'Configuración', icon: SlidersHorizontal, roles: ['admin'] },
     ...(isMasterAdmin ? [{ id: 'system_admin', label: 'Administración', icon: ShieldCheck, roles: [] as Role[] }] : []),
   ] as NavItem[]).filter(i => i.id === 'system_admin' || can(i.roles));
@@ -282,22 +283,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
         </nav>
 
         <div className={`border-t border-slate-800 space-y-2 bg-slate-900 ${expanded ? 'p-4' : 'p-2'}`}>
-          <button
-            onClick={handleGlobalSave}
-            disabled={!canSave || saveStatus === 'saving' || saveStatus === 'ok'}
-            title={!canSave ? 'Esta vista se guarda automáticamente' : 'Guardar cambios de esta vista'}
-            aria-label={expanded ? undefined : 'Guardar'}
-            className={`w-full flex items-center justify-center gap-2 text-sm font-bold rounded-lg min-h-[44px] transition-all shadow-md disabled:cursor-not-allowed ${expanded ? 'px-4' : ''} ${
-              saveStatus === 'ok'     ? 'bg-green-600 text-white' :
-              saveStatus === 'error'  ? 'bg-red-600 text-white opacity-90' :
-              saveStatus === 'saving' ? 'bg-blue-400 text-white' :
-              canSave                 ? 'bg-blue-700 hover:bg-blue-600 text-white' :
-                                        'bg-slate-700 text-slate-500'
-            }`}
-          >
-            {saveStatus === 'ok' ? <CheckCircle2 size={18} /> : saveStatus === 'error' ? <X size={18} /> : <Save size={18} />}
-            {expanded && (saveStatus === 'ok' ? 'Guardado' : saveStatus === 'error' ? 'Error al guardar' : saveStatus === 'saving' ? 'Guardando…' : canSave ? 'Guardar' : 'Auto-guardado')}
-          </button>
           <button
             onClick={logout}
             title={expanded ? undefined : 'Cerrar sesión'}

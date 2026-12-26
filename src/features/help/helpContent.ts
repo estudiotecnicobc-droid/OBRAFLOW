@@ -169,10 +169,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
           '**Presupuesto:** cómputo, ítems y análisis de costos. Es donde vas a pasar la mayor parte del tiempo.',
           '**Obra:** planificación, avance y control, personal de la obra, reportes y ajustes. Planificación y avance se habilitan al aprobar el presupuesto.',
           '**Más herramientas:** subcontratistas, recepción de remitos, equipos, control de calidad y documentación.',
-          '**Empresa:** lo que vale para todas tus obras: **Mano de obra**, **Catálogo maestro** y **Configuración**.',
+          '**Empresa:** lo que vale para todas tus obras: **Mano de obra**, **Catálogo maestro**, **Equipo y permisos** y **Configuración**.',
         ],
       },
-      { type: 'p', text: 'Arriba de la barra está la obra abierta: tocala para cambiar de obra. Abajo están **Guardar** y **Cerrar sesión**.' },
+      { type: 'p', text: 'Arriba de la barra está la obra abierta: tocala para cambiar de obra. Abajo está **Cerrar sesión**.' },
       { type: 'tip', text: 'Podés achicar la barra para ganar espacio. Si la achicás, pasá el mouse por cada ícono para ver su nombre.' },
     ],
   },
@@ -680,7 +680,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         type: 'ul',
         items: [
-          'Arriba tenés una barra con **☰** (menú), el nombre de la obra y **Guardar**. Tocá ☰ para ir a otra sección; tocá afuera para cerrarlo.',
+          'Arriba tenés una barra con **☰** (menú), el nombre de la obra y, en las pantallas que se guardan a mano, el botón de guardar. Tocá ☰ para ir a otra sección; tocá afuera para cerrarlo.',
           'En **Presupuesto**, los ítems se ven como tarjetas agrupadas por rubro. Tocá un rubro para abrirlo, tocá la cantidad para cambiarla y tocá ⋮ para ver el detalle y las demás acciones. El total queda siempre abajo: tocalo para ver materiales, mano de obra y precio de venta.',
           'El botón **Rubros** abre el índice a pantalla completa: ahí saltás a un rubro, agregás uno nuevo o cambiás el orden.',
           'Algunas tablas anchas se deslizan de costado con el dedo.',
@@ -728,7 +728,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'guardar',
     category: 'general',
     question: '¿Tengo que tocar «Guardar»?',
-    answer: 'Depende de la pantalla. Si el botón de abajo de la barra lateral dice **Auto-guardado**, esa pantalla se guarda sola. Si dice **Guardar**, tocalo antes de salir o de cerrar la pestaña.',
+    answer: 'Solo donde hay un botón para guardar: **Guardar Cambios** en Ajustes de la obra y Personal de la obra, **Guardar plan** en Planificación y **Guardar** al editar un análisis de precio. Tocalo antes de salir o de cerrar la pestaña. El presupuesto se guarda solo.',
   },
   // Cuenta y obras
   {
@@ -868,6 +868,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-26-botones-ordenados',
+    date: '2026-12-26',
+    tag: 'mejora',
+    title: 'Menos botones y cada uno en su lugar',
+    body: 'En Inicio, el botón de al lado del nombre ahora abre Ajustes de la obra. Los usuarios y sus permisos tienen su propia pantalla: Empresa → Equipo y permisos. El presupuesto vacío muestra dos formas de empezar y deja el resto en Más opciones. Eliminar obra pasó al pie de Ajustes, lejos de Guardar. Se quitaron el botón Guardar de la barra lateral, que casi siempre estaba apagado, y de Configuración los de restaurar, restablecer y cargar datos de prueba. La descarga de una copia de tus datos sigue ahí.',
+  },
   {
     id: '2026-12-26-inicio-y-reporte-completo',
     date: '2026-12-26',

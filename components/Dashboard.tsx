@@ -1,26 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useERP } from '../context/ERPContext';
 import { calculateUnitPrice } from '../services/calculationService';
-import { CheckCircle2, Circle, ArrowRight, BookOpen, Ruler, BarChart as BarChartIcon, FileText, FolderPlus } from 'lucide-react';
+import { ArrowRight, FileText, Settings2 } from 'lucide-react';
 import { NextStepsCard } from './ProjectStage';
 import { ProjectDashboardHeader } from './ProjectDashboardHeader';
-import { ProjectWizard } from './ProjectWizard';
+import { useAuth } from '../context/AuthContext';
 import { useBudgetKStore } from '../store/useBudgetKStore';
 
-const OnboardingChecklist: React.FC<{
-  materialsCount: number;
-  apusCount: number;
-  onNavigate?: (tab: string) => void;
-}> = ({ materialsCount, apusCount, onNavigate }) => {
-  const catalogDone = materialsCount > 0 && apusCount > 0;
-  const catalogInProgress = !catalogDone && (materialsCount > 0 || apusCount > 0);
-
-  const catalogStatus = catalogDone
-    ? { label: 'Listo para computar', cls: 'bg-emerald-100 text-emerald-700' }
-    : catalogInProgress
-      ? { label: 'En proceso', cls: 'bg-amber-100 text-amber-700' }
-      : { label: 'Pendiente', cls: 'bg-slate-100 text-slate-500' };
-
+const OnboardingChecklist: React.FC<{ onNavigate?: (tab: string) => void }> = ({ onNavigate }) => {
   interface SimpleStep {
     number: number;
     title: string;
@@ -31,7 +18,7 @@ const OnboardingChecklist: React.FC<{
   }
   const simpleSteps: SimpleStep[] = [
     {
-      number: 2,
+      number: 1,
       title: 'Medí tu proyecto',
       description: 'Cargá las medidas en el cómputo por dimensiones y mandá los ítems al presupuesto.',
       actionLabel: 'Iniciar cómputo',
@@ -39,7 +26,7 @@ const OnboardingChecklist: React.FC<{
       done: false,
     },
     {
-      number: 3,
+      number: 2,
       title: 'Valorizá la obra',
       description: 'Revisá los ítems del presupuesto, ajustá cantidades y precios.',
       actionLabel: 'Ver Presupuesto',
@@ -47,7 +34,7 @@ const OnboardingChecklist: React.FC<{
       done: false,
     },
     {
-      number: 4,
+      number: 3,
       title: 'Generá entregables',
       description: 'Descargá fichas APU, resúmenes de presupuesto y reportes de gestión.',
       actionLabel: 'Centro de Reportes',
@@ -60,70 +47,12 @@ const OnboardingChecklist: React.FC<{
     <div className="bg-white border border-blue-100 rounded-2xl shadow-sm overflow-hidden">
       {/* Header */}
       <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-5">
-        <h3 className="text-white font-bold text-lg">Empezá tu presupuesto en 4 pasos</h3>
+        <h3 className="text-white font-bold text-lg">Empezá tu presupuesto en 3 pasos</h3>
         <p className="text-blue-100 text-sm mt-0.5">
           Este proyecto todavía no tiene ítems. Seguí el flujo para presupuestar tu obra.
         </p>
       </div>
 
-      {/* Step 1 — expanded catalog step */}
-      <div className={`px-6 py-5 border-b border-slate-100 ${catalogDone ? 'bg-emerald-50/40' : 'bg-white'}`}>
-        <div className="flex items-start gap-4">
-          <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center mt-0.5 ${catalogDone ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-100 text-blue-600'}`}>
-            {catalogDone ? <CheckCircle2 size={18} /> : <span className="text-xs font-bold">1</span>}
-          </div>
-
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1">
-              <span className={`text-sm font-bold ${catalogDone ? 'text-emerald-700 line-through' : 'text-slate-800'}`}>
-                Configurá tu catálogo de trabajo
-              </span>
-              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${catalogStatus.cls}`}>
-                {catalogStatus.label}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mb-3">
-              Importá recursos globales, revisá tus materiales de empresa y elegí las APUs que vas a usar en este proyecto.
-            </p>
-
-            {/* Progress indicators */}
-            <div className="flex gap-4 mb-3">
-              <span className="text-xs text-slate-500">
-                Materiales: <span className={`font-bold ${materialsCount > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>{materialsCount > 0 ? materialsCount : '—'}</span>
-              </span>
-              <span className="text-xs text-slate-500">
-                APUs: <span className={`font-bold ${apusCount > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>{apusCount > 0 ? apusCount : '—'}</span>
-              </span>
-            </div>
-
-            {/* Three action buttons */}
-            {onNavigate && (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => onNavigate('admin_resources')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors"
-                >
-                  <ArrowRight size={12} /> Importar Recursos Globales
-                </button>
-                <button
-                  onClick={() => onNavigate('admin_catalog')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition-colors"
-                >
-                  <ArrowRight size={12} /> Ver Materiales de Empresa
-                </button>
-                <button
-                  onClick={() => onNavigate('admin_apu')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition-colors"
-                >
-                  <ArrowRight size={12} /> Importar / Crear APUs
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Steps 2–4 */}
       <div className="divide-y divide-slate-50">
         {simpleSteps.map((step, idx) => (
           <div
@@ -143,7 +72,7 @@ const OnboardingChecklist: React.FC<{
               <button
                 onClick={() => onNavigate(step.tab)}
                 className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${
-                  idx === 0 && catalogDone
+                  idx === 0
                     ? 'text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-200'
                     : 'text-slate-500 bg-slate-100 hover:bg-slate-200'
                 }`}
@@ -167,9 +96,8 @@ interface DashboardProps {
  * la lista de materiales y las fichas están en Reportes → Reporte completo.
  */
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
-  const { project, tasks, materials, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap, budgetItemsLoading, tasksLoaded } = useERP();
-  const [showWizard, setShowWizard] = useState(false);
-  const handleOpenWizard = () => setShowWizard(true);
+  const { project, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap, budgetItemsLoading, tasksLoaded } = useERP();
+  const { hasPermission } = useAuth();
 
   // 1. Cálculos de Estadísticas Globales
   // Gastos generales del Cuadro Empresario (GGD + GGI), los mismos que usa el presupuesto.
@@ -245,19 +173,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20">
-      {showWizard && <ProjectWizard onComplete={() => setShowWizard(false)} />}
-
       {/* Encabezado */}
       <div className="flex flex-col md:flex-row md:max-lg:flex-wrap justify-between items-start md:items-center gap-4">
         <div>
             <div className="flex items-center gap-2">
                 <h2 className="text-2xl font-bold text-slate-800">{project.name}</h2>
+                {onNavigate && hasPermission(['admin']) && (
                 <button
-                    onClick={handleOpenWizard}
+                    onClick={() => onNavigate('settings')}
                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors"
                 >
-                    <FolderPlus size={14} /> Configurar proyecto
+                    <Settings2 size={14} /> Ajustes de la obra
                 </button>
+                )}
             </div>
             <div className="flex items-center gap-2 mt-1">
                 <span className="text-sm text-slate-500">Cliente: {project.client}</span>
@@ -278,11 +206,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
       {/* ── TARJETA DE ARRANQUE — solo cuando el proyecto está vacío ─── */}
       {project.items.length === 0 && (
-        <OnboardingChecklist
-          materialsCount={materials.length}
-          apusCount={tasks.length}
-          onNavigate={onNavigate}
-        />
+        <OnboardingChecklist onNavigate={onNavigate} />
       )}
 
       {project.items.length > 0 && <ProjectDashboardHeader onNavigate={onNavigate} />}
