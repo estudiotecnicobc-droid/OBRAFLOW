@@ -202,7 +202,7 @@ export const HelpCenter: React.FC<HelpCenterProps> = ({ onNavigate, initialTab =
                 aria-selected={tab === t.id}
                 aria-controls={`help-panel-${t.id}`}
                 onClick={() => setTab(t.id)}
-                className={`flex items-center gap-2 whitespace-nowrap px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                className={`flex items-center gap-2 whitespace-nowrap px-2.5 sm:px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px focus-visible:outline-2 focus-visible:outline-blue-600 ${
                   tab === t.id ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
               >

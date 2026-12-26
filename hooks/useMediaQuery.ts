@@ -21,3 +21,6 @@ export const useIsMobile = () => useMediaQuery('(max-width: 767px)');
 
 /** Sin lugar para el índice y la tabla lado a lado: celular (también acostado) y tablet vertical. */
 export const useIsCompact = () => useMediaQuery('(max-width: 1023px)');
+
+/** Celular en vertical o acostado: el menú lateral se abre por encima del contenido. */
+export const useIsPhone = () => useMediaQuery('(max-width: 767px), (max-height: 500px) and (pointer: coarse)');

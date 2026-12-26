@@ -1174,7 +1174,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
       `}</style>
 
       {/* Header & Tabs */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="flex flex-col md:flex-row md:max-lg:flex-wrap justify-between items-start md:items-center gap-4">
         <div>
             <div className="flex items-center gap-2">
                 <h2 className="text-2xl font-bold text-slate-800">{project.name}</h2>
@@ -1191,7 +1191,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialView })
                 <span className="text-sm font-bold text-blue-600" title={`Costo directo $${stats.totalCost.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} más ${(indirectPct * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} % de gastos generales (GGD + GGI del Cuadro Empresario)`}>Total con indirectos: ${stats.totalCostWithIndirects.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
            <button 
              onClick={() => { setShowPreview(true); setSelectedSections({ summary: true, charts: true, budget: true, materials: true, apuSheets: true }); }}
              className="px-4 py-2 bg-slate-900 hover:bg-black text-white rounded-lg text-sm font-bold flex items-center gap-2 shadow-lg transition-all"

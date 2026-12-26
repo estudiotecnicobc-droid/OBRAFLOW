@@ -357,6 +357,13 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   const [highlightIds, setHighlightIds] = useState<Set<string>>(() => new Set(consumePendingHighlight()));
   useEffect(() => {
     if (highlightIds.size === 0) return;
+    // En tarjetas los rubros arrancan plegados: hay que abrir los de los ítems para poder mostrarlos.
+    if (isCompact) {
+      const rubrosToOpen = Object.keys(budgetData.grouped).filter(r => budgetData.grouped[r].some(row => highlightIds.has(row.item.id)));
+      setExpandedRubros(prev => new Set([...prev, ...rubrosToOpen]));
+      revealItems([...highlightIds], 0);
+      return;
+    }
     const first = document.querySelector(`[data-budget-item-id="${[...highlightIds][0]}"]`);
     first?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'start' });
     const t = setTimeout(() => setHighlightIds(new Set()), 5000);

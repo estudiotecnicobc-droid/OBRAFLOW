@@ -158,9 +158,9 @@ export const BudgetMobileList: React.FC<Props> = ({
             const expanded = expandedRubros.has(rubro);
             const code = rubroCode(rubro);
             return (
-              <section key={rubro} data-rubro-row={rubro} className="scroll-mt-14 md:scroll-mt-0 bg-white border border-slate-200 rounded-xl">
+              <section key={rubro} data-rubro-row={rubro} className="scroll-mt-[var(--app-bar,0px)] bg-white border border-slate-200 rounded-xl">
                 {/* El encabezado del rubro queda a la vista mientras se recorren sus ítems, debajo de la barra de la obra. */}
-                <h3 className="sticky top-[52px] md:top-0 z-10">
+                <h3 className="sticky top-[var(--app-bar,0px)] z-10">
                   <button
                     onClick={() => onToggleRubro(rubro)}
                     aria-expanded={expanded}

@@ -868,6 +868,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-celular-mas-pantallas',
+    date: '2026-12-26',
+    tag: 'mejora',
+    title: 'Más pantallas que entran completas en el celular',
+    body: 'Inicio, Ajustes de la obra, Catálogo maestro, Índices y Ayuda ya no se cortan a la derecha, y la actualización del presupuesto por índice muestra cada rubro en una ficha. Con el celular acostado, el menú se abre con el botón de arriba y deja toda la pantalla para trabajar.',
+    articleId: 'celular',
+  },
+  {
     id: '2026-12-25-presupuesto-celular',
     date: '2026-12-25',
     tag: 'mejora',
