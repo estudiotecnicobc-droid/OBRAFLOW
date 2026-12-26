@@ -1,11 +1,11 @@
 import React from 'react';
-import { ShieldCheck, LineChart } from 'lucide-react';
+import { Download, LineChart } from 'lucide-react';
 import { PriceIndicesAdmin } from './PriceIndicesAdmin';
 import { DataAdmin } from './DataAdmin';
 
 const TABS = [
   { id: 'admin_indices', label: 'Índices', icon: LineChart },
-  { id: 'admin_system', label: 'Sistema', icon: ShieldCheck },
+  { id: 'admin_system', label: 'Copia de tus datos', icon: Download },
 ];
 
 export const SettingsModule: React.FC<{ activeTab: string; onNavigate: (tab: string) => void }> = ({ activeTab, onNavigate }) => (

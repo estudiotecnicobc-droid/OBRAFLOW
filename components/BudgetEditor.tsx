@@ -143,6 +143,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
 
   // --- WIZARD STATE ---
   const [wizardDismissed, setWizardDismissed] = useState(false);
+  const [wizardMoreOpen, setWizardMoreOpen] = useState(false);
   useEffect(() => setWizardDismissed(false), [project.id]);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'ok' | 'error'>('idle');
   const [wizardRubroOpen, setWizardRubroOpen] = useState(false);
@@ -1227,20 +1228,6 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
           ) : (
             <div className="space-y-3">
 
-              {/* Opción 0 — continuar con trabajo previo */}
-              <button
-                onClick={() => setWizardDismissed(true)}
-                className="w-full flex items-start gap-4 p-4 bg-slate-900 border border-slate-700 rounded-xl hover:bg-slate-800 transition-all text-left group"
-              >
-                <div className="w-9 h-9 rounded-lg bg-slate-700 flex items-center justify-center flex-shrink-0">
-                  <ArrowRight size={18} className="text-white" />
-                </div>
-                <div>
-                  <p className="font-bold text-sm text-white">Continuar con el presupuesto →</p>
-                  <p className="text-xs text-slate-400 mt-0.5">Ya trabajé en este presupuesto. Ir directamente al editor.</p>
-                </div>
-              </button>
-
               {/* Presupuesto rápido — plantillas del sistema */}
               <button
                 onClick={() => setQuickOpen(true)}
@@ -1269,6 +1256,16 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                 </div>
               </button>
 
+              <button
+                type="button"
+                onClick={() => setWizardMoreOpen(v => !v)}
+                aria-expanded={wizardMoreOpen}
+                className="w-full flex items-center justify-center gap-1.5 min-h-11 text-sm font-semibold text-slate-600 hover:text-slate-900"
+              >
+                {wizardMoreOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />} Más opciones
+              </button>
+
+              {wizardMoreOpen && (<>
               {/* Opción 2 — rubros desde Base Maestra */}
               <button
                 onClick={() => { setWizardSelectedRubro(rubros[0] ?? ''); setWizardRubroOpen(true); }}
@@ -1316,11 +1313,12 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                   <p className="font-bold text-sm text-slate-800">Crear desde plantilla</p>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {budgetTemplates.length === 0
-                      ? 'No hay plantillas en tu organización. Creá una en la pestaña Plantillas de Administración.'
+                      ? 'No hay plantillas en tu organización. Creá una en Catálogo maestro → Plantillas.'
                       : `${budgetTemplates.length} plantilla${budgetTemplates.length !== 1 ? 's' : ''} disponible${budgetTemplates.length !== 1 ? 's' : ''}.`}
                   </p>
                 </div>
               </button>
+              </>)}
 
             </div>
           )}
