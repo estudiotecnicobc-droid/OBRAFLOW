@@ -30,14 +30,18 @@ const RULES: { slug: string; rubros: string[]; re: RegExp; seco?: boolean }[] = 
   { slug: 'cs-tab-70-1x12', rubros: ['06', '14'], re: /pared|tabique|placa/, seco: true },
   { slug: 'dem-mam', rubros: ['01'], re: /mamposter|muro|ladrillo|tabique/ },
   { slug: 'ms-exc', rubros: ['03', '04'], re: /excav|zanja/ },
+  { slug: 'ha-bas', rubros: ['04'], re: /(zapata|base)s? aislada/ },
+  { slug: 'mam-por18', rubros: ['04'], re: /vigas? de fundacion/ },
   { slug: 'ha-zap', rubros: ['04'], re: /zapata|cimiento|fundaci|base/ },
+  { slug: 'ha-eps', rubros: ['05'], re: /vigueta.*(poliestireno|telgopor|eps)/ },
   { slug: 'ha-los', rubros: ['05'], re: /vigueta|pretensad/ },
   { slug: 'ha-enc', rubros: ['05', '04'], re: /encadenad|viga/ },
   { slug: 'ha-col', rubros: ['05'], re: /columna/ },
   { slug: 'ha-lma', rubros: ['05'], re: /losa/ },
   { slug: 'mam-cap', rubros: ['06', '07', '93'], re: /capa aisladora|cajon hidrofugo|cajon/ },
+  { slug: 'mam-com30', rubros: ['06'], re: /ladrillo comun de 30/ },
   { slug: 'mam-com15', rubros: ['06'], re: /ladrillo comun|ladrillos comunes|\bcomun\b/ },
-  { slug: 'mam-por18', rubros: ['06'], re: /portante 18/ },
+  { slug: 'mam-por', rubros: ['06'], re: /portante 18/ },
   { slug: 'mam-hue12', rubros: ['06'], re: /hueco|ceramico/ },
   { slug: 'rev-ext', rubros: ['08'], re: /exterior|azotado/ },
   { slug: 'rev-int', rubros: ['08'], re: /revoque|grueso|fino/ },
@@ -73,7 +77,7 @@ const RULES: { slug: string; rubros: string[]; re: RegExp; seco?: boolean }[] = 
 ];
 
 // Se parecen por el nombre a otra tarea, pero la ficha de esa otra no les corresponde.
-const SIN_FICHA = /alveolar|nervurad|casetonad|aligerante|viguetas y bloques de poliestireno|encamisad|panderete|cantilever|cementicia de subsuelo|pilar de|demolicion de tabique de placa|bunas en revoque|arcilla expandida|hormigon celular|pvc o tpo|geotextil transitable|alero de|medidor de agua|agua de lluvia|perdida de agua|bomba cloacal|detector de gas|tanque de gas|tablero de medidores|frente integral|vidriera|puerta corrediza|puerta plegadiza|mesada gastronomica|portante 12|revestimiento autoportante|mortero hidrofugo bajo carpeta/;
+const SIN_FICHA = /alveolar|nervurad|casetonad|aligerante|encamisad|panderete|cantilever|cementicia de subsuelo|pilar de|demolicion de tabique de placa|bunas en revoque|arcilla expandida|hormigon celular|pvc o tpo|geotextil transitable|alero de|medidor de agua|agua de lluvia|perdida de agua|bomba cloacal|detector de gas|tanque de gas|tablero de medidores|frente integral|vidriera|puerta corrediza|puerta plegadiza|mesada gastronomica|portante 12|revestimiento autoportante|mortero hidrofugo bajo carpeta/;
 
 // Imagen representativa de cada rubro.
 const RUBRO_FICHA: Record<string, string> = {

@@ -2933,6 +2933,185 @@
   ]
  },
  {
+  "code": "HA-EPS",
+  "slug": "ha-eps",
+  "title": "Losa de viguetas con ladrillo sapo de telgopor",
+  "gremio": "Hormigón armado",
+  "unit": "m²",
+  "caption": "Corte. Esquema ilustrativo, sin escala.",
+  "has3d": true,
+  "description": "Losa de viguetas pretensadas con bloques de telgopor (EPS), también llamados ladrillo sapo. Pesa menos que la de bloque cerámico y se arma más rápido. El bloque solo rellena: resisten la vigueta, el nervio y la capa de compresión.",
+  "sections": [
+   {
+    "title": "Datos técnicos",
+    "rows": [
+     [
+      "Espesor total habitual",
+      "12 + 5 = 17 cm"
+     ],
+     [
+      "Separación de viguetas",
+      "≈ 0,50 m"
+     ],
+     [
+      "Bloque",
+      "12 × 42 × 100 cm, 2 por m²"
+     ],
+     [
+      "Luz máxima",
+      "según tabla del fabricante"
+     ]
+    ]
+   },
+   {
+    "title": "Notas de ejecución",
+    "items": [
+     "Usar telgopor autoextinguible, con certificado del fabricante.",
+     "No pisar los bloques: circular sobre tablones apoyados en las viguetas.",
+     "Apuntalar según la tabla del fabricante, antes de colocar los bloques.",
+     "Abajo, resolver el cielorraso con placa o con malla y puente de adherencia: el revoque directo no agarra.",
+     "La capa de compresión con malla se presupuesta aparte."
+    ]
+   }
+  ]
+ },
+ {
+  "code": "HA-BAS",
+  "slug": "ha-bas",
+  "title": "Base aislada de hormigón armado con chanfles",
+  "gremio": "Hormigón armado",
+  "unit": "m³",
+  "caption": "Corte. Esquema ilustrativo, sin escala.",
+  "has3d": true,
+  "description": "Base bajo columna con borde vertical y cara superior en pendiente hacia el tronco (tronco de pirámide). Usa menos hormigón que una base recta del mismo alto. Las medidas y la armadura las define el cálculo estructural.",
+  "sections": [
+   {
+    "title": "Datos técnicos",
+    "rows": [
+     [
+      "Lado, borde y alto total",
+      "según suelo y cálculo"
+     ],
+     [
+      "Armadura",
+      "parrilla inferior en dos direcciones, según cálculo"
+     ],
+     [
+      "Hormigón",
+      "H-21"
+     ],
+     [
+      "Recubrimiento mínimo",
+      "5 cm (contacto con suelo)"
+     ],
+     [
+      "Volumen",
+      "A × B × borde + chanfle ÷ 3 × (S1 + S2 + √(S1 × S2))"
+     ]
+    ]
+   },
+   {
+    "title": "Notas de ejecución",
+    "items": [
+     "S1 es la superficie de la base y S2 la del descanso superior; el chanfle es el alto de la parte inclinada.",
+     "Dejar un descanso plano de unos 5 cm alrededor de la columna para apoyar el encofrado.",
+     "Con pendiente suave el chanfle se forma a fratás, con hormigón de poco asentamiento; si es fuerte, lleva encofrado arriba.",
+     "Las barras de espera apoyan su pata en la parrilla y llevan estribos dentro de la base.",
+     "La excavación, el hormigón de limpieza y el relleno se presupuestan aparte."
+    ]
+   }
+  ]
+ },
+ {
+  "code": "MAM-POR",
+  "slug": "mam-por",
+  "title": "Muro de ladrillo cerámico portante de 18",
+  "gremio": "Mampostería",
+  "unit": "m²",
+  "caption": "Planta, vista y corte. Esquema ilustrativo, sin escala.",
+  "has3d": true,
+  "description": "Pared que recibe cargas, de ladrillo cerámico portante asentado con los huecos hacia arriba y las hiladas trabadas a media pieza.",
+  "sections": [
+   {
+    "title": "Datos técnicos",
+    "rows": [
+     [
+      "Ladrillo",
+      "18 × 19 × 33 cm, huecos verticales"
+     ],
+     [
+      "Espesor sin revoque",
+      "0,18 m"
+     ],
+     [
+      "Mortero de asiento",
+      "cemento de albañilería y arena, junta 1 cm"
+     ],
+     [
+      "Piezas por m²",
+      "≈ 15, más desperdicio"
+     ]
+    ]
+   },
+   {
+    "title": "Notas de ejecución",
+    "items": [
+     "Los huecos van siempre hacia arriba: acostado, el ladrillo pierde resistencia.",
+     "No canaletear en horizontal sin verificar la estructura.",
+     "Encadenados verticales y horizontales según cálculo.",
+     "Tapar los huecos de la última hilada antes de colar el encadenado."
+    ]
+   }
+  ]
+ },
+ {
+  "code": "MAM-COM30",
+  "slug": "mam-com30",
+  "title": "Muro de ladrillo común de 0,30 m",
+  "gremio": "Mampostería",
+  "unit": "m²",
+  "caption": "Plantas, vista y corte. Esquema ilustrativo, sin escala.",
+  "has3d": true,
+  "description": "Muro de ladrillo común macizo con hiladas alternadas: una de sogas, con dos ladrillos en paralelo, y otra de tizones, que atraviesan el espesor y atan las dos caras.",
+  "sections": [
+   {
+    "title": "Datos técnicos",
+    "rows": [
+     [
+      "Espesor sin revoque",
+      "0,25 m (un ladrillo de largo)"
+     ],
+     [
+      "Espesor nominal",
+      "0,30 m con revoques"
+     ],
+     [
+      "Piezas por m²",
+      "≈ 116, más desperdicio"
+     ],
+     [
+      "Peso aproximado",
+      "≈ 400 kg/m² sin revoque"
+     ],
+     [
+      "Mortero",
+      "MHR ¼ : 1 : 4 (cemento : cal : arena)"
+     ]
+    ]
+   },
+   {
+    "title": "Notas de ejecución",
+    "items": [
+     "Mojar los ladrillos antes de asentar.",
+     "Cada tizón pisa la junta vertical de la hilada de abajo; el cuarterón en la punta corre la traba.",
+     "Llenar de mezcla la junta interior entre las dos sogas.",
+     "Colocar dinteles en vanos y trabar con los muros transversales.",
+     "Como muro de carga, verificarlo con el cálculo estructural."
+    ]
+   }
+  ]
+ },
+ {
   "code": "MAM-POR18",
   "slug": "mam-por18",
   "title": "Muro portante cerámico de 18 con fundación, aislaciones y piso",
@@ -2940,7 +3119,7 @@
   "unit": "m²",
   "caption": "Corte. Esquema ilustrativo, sin escala.",
   "has3d": true,
-  "description": "Encuentro de un muro exterior de ladrillo cerámico portante con la viga de fundación y el piso sobre terreno. Muestra cómo se unen las capas que frenan la humedad y dónde va la aislación térmica. La tarea incluye solo la pared con su mezcla: las demás capas se presupuestan aparte.",
+  "description": "Encuentro de un muro exterior de ladrillo cerámico portante con la viga de fundación y el piso sobre terreno. Muestra cómo se unen las capas que frenan la humedad y dónde va la aislación térmica. Cada capa se presupuesta con su propia tarea.",
   "sections": [
    {
     "title": "Datos técnicos",

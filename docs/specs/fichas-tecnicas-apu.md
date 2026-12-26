@@ -24,7 +24,7 @@ Cada APU frecuente del catálogo general muestra una ficha técnica: esquema pro
 
 ## Detalles constructivos, tanda 1 (diciembre 2026)
 - `scripts/detalles/build.py` genera los cortes, las vistas 3D (`public/catalogo/fichas/3d`), los datos de `fichas.json` y la migración `20261226120100_fichas_detalles_constructivos.sql`. No editar esos archivos a mano.
-- Diez fichas con errores constructivos corregidos (CUB-MEM, CUB-CHA, CUB-TEJ, HA-LOS, HA-ZAP, HA-COL, HA-ENC, MAM-COM15, MAM-HUE12, MAM-CAP) y una nueva, MAM-POR18, para OF-MAM-107.
+- Diez fichas con errores constructivos corregidos (CUB-MEM, CUB-CHA, CUB-TEJ, HA-LOS, HA-ZAP, HA-COL, HA-ENC, MAM-COM15, MAM-HUE12, MAM-CAP) y cinco nuevas: HA-EPS (OF-EST-208), HA-BAS (OF-FUN-005), MAM-POR (OF-MAM-107), MAM-COM30 (OF-MAM-102) y MAM-POR18, el encuentro del muro portante con la viga y el piso (OF-FUN-004).
 - `technical_sheet.esquema3d`: ruta del SVG 3D. El servicio solo acepta archivos de `/catalogo/fichas/3d/`. Las fichas con 3D muestran el selector «Corte / 3D».
 - `20261226120000_catalogo_detalles_constructivos.sql` suma OF-TAB-201, OF-CAR-204 y OF-CUB-213 con insumos existentes. Los rendimientos de las dos primeras son estimados, a validar.
 - El corte y el 3D de la búsqueda de tareas salen de `public/`: cambian con el deploy. Los de «Ver ficha técnica» cambian al aplicar la migración.

@@ -42,7 +42,11 @@ from (values
   ('OF-CUB-011', 'CUB-TEJ'),
   ('OF-CUB-012', 'CUB-TEJ'),
   ('OF-CAR-001', 'PIS-CAR'),
-  ('OF-MAM-107', null)
+  ('OF-MAM-107', null),
+  ('OF-MAM-102', null),
+  ('OF-FUN-005', null),
+  ('OF-FUN-004', null),
+  ('OF-EST-208', null)
 ) v(code, ficha)
 where not exists (select 1 from public.master_tasks t where t.organization_id is null and t.code = v.code);
-update public.master_tasks set technical_sheet = null where organization_id is null and code = 'OF-AIS-201';
+update public.master_tasks set technical_sheet = null where organization_id is null and code in ('OF-AIS-201', 'OF-EST-208');

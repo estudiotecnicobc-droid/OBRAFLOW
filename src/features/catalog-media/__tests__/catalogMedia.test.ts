@@ -6,18 +6,18 @@ import fichas from '../fichas.json';
 const f = (name: string, category: string) => findFicha({ name, category })?.slug ?? null;
 
 describe('catalogMedia', () => {
-  it('carga las 45 fichas', () => { expect(fichas).toHaveLength(45); });
+  it('carga las 49 fichas', () => { expect(fichas).toHaveLength(49); });
 
-  it('las imágenes de cada ficha existen, y once tienen vista 3D', () => {
+  it('las imágenes de cada ficha existen, y quince tienen vista 3D', () => {
     const con3d = (fichas as Ficha[]).filter(x => ficha3dImage(x));
-    expect(con3d).toHaveLength(11);
+    expect(con3d).toHaveLength(15);
     for (const x of fichas as Ficha[]) expect(existsSync(`public${fichaImage(x)}`)).toBe(true);
     for (const x of con3d) expect(existsSync(`public${ficha3dImage(x)}`)).toBe(true);
   });
 
   it('el muro portante tiene ficha propia y no toma la del ladrillo hueco', () => {
     const rubro = '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS';
-    expect(f('Muro de ladrillo cerámico portante 18', rubro)).toBe('mam-por18');
+    expect(f('Muro de ladrillo cerámico portante 18', rubro)).toBe('mam-por');
     expect(f('Muro de ladrillo cerámico portante 12', rubro)).toBeNull();
     expect(f('Revestimiento autoportante de placa de yeso con lana de vidrio', rubro)).toBeNull();
     expect(f('Mortero hidrófugo bajo carpeta', '10 CARPETAS')).toBeNull();
@@ -42,6 +42,16 @@ describe('catalogMedia', () => {
     expect(f('Revoque exterior completo', '08 REVOQUES')).toBe('rev-ext');
     expect(f('Colocación de inodoro', '23 INSTALACIÓN SANITARIA')).toBe('san-ino');
     expect(f('Pintura látex interior', '34 PINTURA')).toBe('pin-lat');
+  });
+
+  it('distingue base aislada, viga de fundación, losa con telgopor y muro de 30', () => {
+    expect(f('Zapatas aisladas de H°A°', '04 FUNDACIONES')).toBe('ha-bas');
+    expect(f('Zapata corrida de hormigón armado', '04 FUNDACIONES')).toBe('ha-zap');
+    expect(f('Vigas de fundación de H°A°', '04 FUNDACIONES')).toBe('mam-por18');
+    expect(f('Losa de viguetas y bloques de poliestireno', '05 ESTRUCTURAS RESISTENTES')).toBe('ha-eps');
+    expect(f('Losa de viguetas pretensadas y ladrillo', '05 ESTRUCTURAS RESISTENTES')).toBe('ha-los');
+    expect(f('Muro de ladrillo común de 30', '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS')).toBe('mam-com30');
+    expect(f('Muro de ladrillo común de 15', '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS')).toBe('mam-com15');
   });
 
   it('no inventa ficha si no hay coincidencia', () => {
