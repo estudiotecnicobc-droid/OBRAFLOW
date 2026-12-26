@@ -6,6 +6,8 @@ Empresa «test», obras «QA · …».
 - [ ] Casa nueva de 70 m²: unas 170 tareas y alrededor de $ 98,6 millones de costo directo estimado.
 - [ ] Pasar a 140 m²: cambian el total, losas, muros, techo, pisos, pintura y bocas.
 - [ ] «Muros portantes»: desaparecen columnas y bases aisladas; aparecen muro portante, encadenado y zapata corrida.
+- [ ] «Zapata de hormigón armado» en «Sí»: entran la zapata armada y el hormigón de limpieza. En «No»: hormigón ciclópeo.
+- [ ] Losa plana: entran aislación térmica y barrera de vapor. Con «Aislación térmica en el techo plano» en «No» salen las dos. Con chapa o tejas, el campo no aparece.
 - [ ] Dos plantas: escalera, andamio y contrapiso sobre losa; el techo y la fundación bajan a la mitad.
 - [ ] «Medidas que calculamos por vos»: cambiar el perímetro recalcula; «Volver al calculado» lo repone.
 - [ ] Revisión: cambiar una cantidad, volver a las medidas y regresar. El cambio sigue y ofrece «Volver a …».

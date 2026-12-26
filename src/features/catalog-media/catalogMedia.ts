@@ -90,6 +90,8 @@ const RUBRO_FICHA: Record<string, string> = {
 export const fichaImage = (f: Ficha) => `/catalogo/fichas/${f.slug}.svg`;
 export const ficha3dImage = (f: Ficha) => (f.has3d ? `/catalogo/fichas/3d/${f.slug}.svg` : null);
 
+export const fichaBySlug = (slug: string): Ficha | null => BY_SLUG.get(slug) ?? null;
+
 /** Ficha técnica que corresponde a la tarea; null si no hay una específica. */
 export function findFicha(task: TaskLike): Ficha | null {
   const name = norm(task.name);

@@ -1,5 +1,6 @@
 import { buildRows, defaultValues } from '../quickBudget/engine';
 import type { QuickInput, QuickRow, QuickTemplate, V } from '../quickBudget/types';
+import { DETAIL_TEMPLATE } from './detailTemplate';
 import { STEEL_TEMPLATE } from './steelTemplate';
 
 /**
@@ -119,6 +120,7 @@ const sistema: ObraInput[] = [
   opt('fun', 'Fundación', 'sistema', v => (v.sis === 1 ? 1 : v.sis === 2 ? 2 : 3),
     [[1, 'Bases aisladas con vigas'], [2, 'Zapata corrida'], [3, 'Platea'], [4, 'Pilotines con cabezales']],
     { allowed: v => (v.sis === 1 ? [1, 3, 4] : [2, 3, 4]), show: v => v.ubic !== 2, note: 'La define el estudio de suelos y el cálculo estructural.' }),
+  yes('zar', 'Zapata de hormigón armado', 'sistema', 1, { show: v => v.fun === 2 && v.ubic !== 2, note: 'Con hormigón de limpieza abajo. Si elegís «No», se presupuesta de hormigón ciclópeo, sin hierros.' }),
   opt('mext', 'Muros exteriores', 'sistema', v => (v.sis === 2 ? 2 : 1),
     [[1, 'Ladrillo hueco de 18'], [2, 'Ladrillo portante de 18'], [3, 'Ladrillo común de 30'], [4, 'Ladrillo común de 15'], [5, 'Bloque de hormigón de 20'], [6, 'Ladrillo común a la vista']],
     { show: v => v.sis !== 3, allowed: v => (v.sis === 2 ? [2, 3, 5] : [1, 2, 3, 4, 5, 6]) }),
@@ -130,6 +132,7 @@ const sistema: ObraInput[] = [
     { show: v => !heavyRoof(v), allowed: v => (v.sis === 3 ? [1] : [1, 2]) }),
   opt('los', 'Losas', 'sistema', 1, [[1, 'Viguetas pretensadas'], [2, 'Losa maciza de H°A°']],
     { show: v => v.sis !== 3 && (heavyRoof(v) || v.pl > 1) }),
+  yes('atl', 'Aislación térmica en el techo plano', 'sistema', 1, { show: v => v.sis !== 3 && heavyRoof(v), note: 'Placas de telgopor y barrera de vapor sobre la losa.' }),
   yes('ter', 'Aislación térmica en muros exteriores', 'sistema', 0, { show: v => v.sis !== 3, note: 'Placas de poliestireno. En steel frame ya viene incluida la lana de vidrio.' }),
 ];
 
@@ -308,7 +311,7 @@ const splits = (v: V) => {
   return { pre, s30: v.aa === 2 ? v.dorm ?? 0 : 0, s45: v.aa === 2 && v.sup <= 120 ? 1 : 0, s60: v.aa === 2 && v.sup > 120 ? 1 : 0, dco: 3 * pre };
 };
 
-function building(v: V): { rubros: RubroInputs; steel?: V } {
+function building(v: V): { rubros: RubroInputs; steel?: V; detail?: V } {
   const casa = v.ubic === undefined;
   const upper = v.ubic === 2;
   const pl = v.pl ?? 1, sp = v.sup / pl, h = v.h, per = v.per, lint = v.lint;
@@ -419,8 +422,13 @@ function building(v: V): { rubros: RubroInputs; steel?: V } {
   }
   if (v.tram) rubros['38'] = { fin: 1, man: 0 };
 
+  const strip = !upper && v.fun === 2;
   return {
     rubros,
+    detail: {
+      ...(azotea ? { saz: sp, atl: v.atl } : {}),
+      ...(strip ? { vzc: r2(lvf * rubros['04'].azc * rubros['04'].hzc), slz: r2(lvf * rubros['04'].azc), zar: v.zar } : {}),
+    },
     steel: steel ? { sext: r2(sext), spor: r2(spor), sent: r2(sp * (pl - 1)), shum: r2(Math.min(sext + 2 * spor, 3 * h * v.ban + (cocina ? 2.5 * h : 0))), pl, ter: v.tes } : undefined,
   };
 }
@@ -519,7 +527,7 @@ function commercial(v: V): { rubros: RubroInputs } {
   return { rubros };
 }
 
-export function obraRubros(id: ObraTipo, v: V): { rubros: RubroInputs; steel?: V } {
+export function obraRubros(id: ObraTipo, v: V): { rubros: RubroInputs; steel?: V; detail?: V } {
   if (id === 'reforma') return refurbish(v);
   if (id === 'local') return commercial(v);
   const b = building(v);
@@ -558,19 +566,21 @@ export function rubroTemplate(templates: readonly QuickTemplate[], n: string): Q
  * incluir (con cantidad 0 o la que tendrían) para que el usuario pueda sumarlas al revisar.
  */
 export function buildObraRows(id: ObraTipo, v: V, templates: readonly QuickTemplate[]): QuickRow[] {
-  const { rubros, steel } = obraRubros(id, v);
+  const { rubros, steel, detail } = obraRubros(id, v);
   const parts: { n: string; rows: QuickRow[] }[] = Object.keys(rubros).sort().flatMap(n => {
     const t = rubroTemplate(templates, n);
     return t ? [{ n, rows: buildRows(t, { ...defaultValues(t), ...rubros[n] }) }] : [];
   });
-  if (steel) {
-    for (const r of buildRows(STEEL_TEMPLATE, steel)) {
-      const n = r.rubro.slice(0, 2);
-      const at = parts.findIndex(p => p.n >= n);
-      if (at < 0) parts.push({ n, rows: [r] });
-      else if (parts[at].n === n) parts[at].rows.unshift(r);
-      else parts.splice(at, 0, { n, rows: [r] });
-    }
+  const extra = [
+    ...(steel ? buildRows(STEEL_TEMPLATE, steel) : []),
+    ...(detail ? buildRows(DETAIL_TEMPLATE, detail).filter(r => r.quantity > 0 && !(r.task.code === 'OF-FUN-001' && !r.included)).reverse() : []),
+  ];
+  for (const r of extra) {
+    const n = r.rubro.slice(0, 2);
+    const at = parts.findIndex(p => p.n >= n);
+    if (at < 0) parts.push({ n, rows: [r] });
+    else if (parts[at].n === n) parts[at].rows.unshift(r);
+    else parts.splice(at, 0, { n, rows: [r] });
   }
   const excluded = EXCLUDED[id];
   const seen = new Map<string, QuickRow>();
@@ -583,6 +593,7 @@ export function buildObraRows(id: ObraTipo, v: V, templates: readonly QuickTempl
         || (n === '02' && code === 'OF-AUX-001')
         || (n === '01' && code === 'OF-AUX-002')
         || (n === '16' && v.tcu <= 2 && /^OF-CUB-(008|011|012|014)$/.test(code))
+        || (detail?.zar === 1 && code === 'OF-FUN-002')
         || (v.tram === 0 && TRAMITES.has(code))
         || (id === 'reforma' && !v.rs && code === 'OF-SAN-006')
         || (id === 'reforma' && !v.tac && r.rubro.endsWith('Agua caliente'));
