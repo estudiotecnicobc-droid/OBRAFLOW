@@ -165,7 +165,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         type: 'ul',
         items: [
-          '**Inicio:** el resumen de la obra abierta.',
+          '**Inicio:** el resumen de la obra abierta: total, plazo, curva de avance y próximos pasos.',
           '**Presupuesto:** cómputo, ítems y análisis de costos. Es donde vas a pasar la mayor parte del tiempo.',
           '**Obra:** planificación, avance y control, personal de la obra, reportes y ajustes. Planificación y avance se habilitan al aprobar el presupuesto.',
           '**Más herramientas:** subcontratistas, recepción de remitos, equipos, control de calidad y documentación.',
@@ -590,6 +590,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         type: 'ul',
         items: [
+          '**Reporte completo:** todo junto en un documento: resumen de costos, gráficos por familia y por rubro, presupuesto, insumos y fichas APU. Elegís las secciones antes de imprimir.',
           '**Presupuesto:** para el cliente (sin el detalle de tu costo), técnico o interno.',
           '**Por rubros:** el costo de cada rubro y su incidencia.',
           '**Materiales:** la lista de compras, el pedido de cotización y la explosión de insumos.',
@@ -599,7 +600,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       },
       { type: 'tip', text: 'El **pedido de cotización** se puede armar por tipo de material, por rubro o por tarea, para mandarle a cada proveedor solo lo que vende. Por tipo, usa la categoría de cada material; si no tiene, la deduce del nombre (áridos y cementos, sanitarios, electricidad, pinturas…).' },
       { type: 'p', text: 'Los alquileres de equipos y los servicios (placa vibrante, vibrador, volquete) van en su propio grupo, **Alquileres y servicios**. Las tasas y los trámites (aviso de obra, derechos) aparecen en la lista de compras como **Trámites y tasas**, pero no entran en el pedido de cotización. El cemento y la cal, si el material no tiene unidad comercial cargada, se compran en bolsas (cemento portland de 50 kg, de albañilería de 40 kg y cal de 25 kg).' },
-      { type: 'p', text: 'El **reporte ejecutivo** muestra el costo directo, los indirectos con el mismo porcentaje del Cuadro Empresario, el precio de venta con su coeficiente K, el estado de la obra, el avance y lo certificado. La planilla va ordenada por número de rubro. Si lo abrís desde Reportes, al cerrarlo volvés a Reportes.' },
+      { type: 'p', text: 'El **reporte completo** (Reportes → Obra completa) muestra el costo directo, los indirectos con el mismo porcentaje del Cuadro Empresario, el precio de venta con su coeficiente K, el estado de la obra, el avance y lo certificado, gráficos por familia y por rubro, la planilla ordenada por número de rubro, los insumos y las fichas APU. Elegís las secciones antes de imprimir.' },
     ],
   },
 
@@ -865,6 +866,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-26-inicio-y-reporte-completo',
+    date: '2026-12-26',
+    tag: 'mejora',
+    title: 'Inicio más simple y reporte completo en Reportes',
+    body: 'Inicio muestra lo que importa de la obra: el total, el plazo, la curva de avance y los próximos pasos. Las estadísticas de costos, la lista de materiales y las fichas pasaron a Reportes → Obra completa → Reporte completo, que se abre ahí mismo, con vista previa y elección de secciones.',
+    articleId: 'reportes',
+  },
   {
     id: '2026-12-23-invitaciones-email',
     date: '2026-12-23',
