@@ -871,6 +871,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-aislacion-y-zapata',
+    date: '2026-12-26',
+    tag: 'mejora',
+    title: 'El asistente suma la aislación del techo plano y la zapata armada',
+    body: 'En una obra completa con losa plana, el presupuesto ahora incluye la aislación térmica y la barrera de vapor. La zapata corrida se presupuesta de hormigón armado, con hormigón de limpieza abajo. Las dos vienen incluidas: podés pasarlas a «No» en «Sistema constructivo» o destildar las tareas al revisar. Los presupuestos que ya tenés no cambian.',
+    articleId: 'crear-obra',
+  },
+  {
     id: '2026-12-26-detalles-constructivos',
     date: '2026-12-26',
     tag: 'nuevo',
