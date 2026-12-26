@@ -326,19 +326,19 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
         <div className="flex space-x-1 bg-slate-100 p-1 rounded-xl">
             <button 
                 onClick={() => setActiveTab('general')}
-                className={`flex-1 py-2 px-4 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${activeTab === 'general' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:bg-slate-200'}`}
+                className={`flex-1 min-w-0 py-2 px-1 sm:px-4 rounded-lg text-xs sm:text-sm font-bold transition-all flex max-sm:flex-col items-center justify-center gap-1 sm:gap-2 ${activeTab === 'general' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:bg-slate-200'}`}
             >
                 <Building size={16} /> General y Técnico
             </button>
             <button 
                 onClick={() => setActiveTab('financial')}
-                className={`flex-1 py-2 px-4 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${activeTab === 'financial' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:bg-slate-200'}`}
+                className={`flex-1 min-w-0 py-2 px-1 sm:px-4 rounded-lg text-xs sm:text-sm font-bold transition-all flex max-sm:flex-col items-center justify-center gap-1 sm:gap-2 ${activeTab === 'financial' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:bg-slate-200'}`}
             >
                 <DollarSign size={16} /> Financiero
             </button>
             <button 
                 onClick={() => setActiveTab('calendar')}
-                className={`flex-1 py-2 px-4 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${activeTab === 'calendar' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:bg-slate-200'}`}
+                className={`flex-1 min-w-0 py-2 px-1 sm:px-4 rounded-lg text-xs sm:text-sm font-bold transition-all flex max-sm:flex-col items-center justify-center gap-1 sm:gap-2 ${activeTab === 'calendar' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:bg-slate-200'}`}
             >
                 <Calendar size={16} /> Calendario
             </button>

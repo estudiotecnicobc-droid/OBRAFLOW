@@ -219,10 +219,10 @@ export const BudgetBusinessPanel: React.FC<BudgetBusinessPanelProps> = ({
       {/* ── Barra de título / toggle ── */}
       <button
         onClick={onToggle}
-        className="w-full flex items-center justify-between px-6 py-3
+        className="w-full flex items-center justify-between gap-2 px-4 lg:px-6 py-3
                    hover:bg-slate-700 transition-colors text-left"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <TrendingUp size={16} className="text-blue-400" />
           <span className="text-sm font-bold text-slate-200 uppercase tracking-wide">
             Cuadro Empresario
@@ -247,7 +247,7 @@ export const BudgetBusinessPanel: React.FC<BudgetBusinessPanelProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y md:divide-y-0 md:divide-x divide-slate-200">
 
             {/* ── Columna izquierda: parámetros editables ── */}
-            <div className="p-6 space-y-5">
+            <div className="p-4 lg:p-6 space-y-5">
               <div className="flex items-center gap-2 mb-4">
                 <h3 className="text-xs font-black text-slate-600 uppercase tracking-widest">
                   Parámetros
@@ -314,7 +314,7 @@ export const BudgetBusinessPanel: React.FC<BudgetBusinessPanelProps> = ({
             </div>
 
             {/* ── Columna derecha: resultados en cascada ── */}
-            <div className="p-6">
+            <div className="p-4 lg:p-6">
               <h3 className="text-xs font-black text-slate-600 uppercase tracking-widest mb-4">
                 Resumen
               </h3>
