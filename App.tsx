@@ -61,7 +61,12 @@ const AppContent = () => {
   const { activeProjectId, project } = useERP();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [openedLocked, setOpenedLocked] = useState<string[]>([]);
-  const [loginMode, setLoginMode] = useState<'signin' | 'signup' | null>(null);
+  const [loginMode, setLoginMode] = useState<'signin' | 'signup' | null>(() => {
+    // Enlace directo al alta desde el test de redes (/?registro=1)
+    if (!new URLSearchParams(window.location.search).has('registro')) return null;
+    window.history.replaceState({}, '', window.location.pathname);
+    return 'signup';
+  });
   const legalDoc = legalDocFromPath(window.location.pathname);
   const [adminOpen, setAdminOpen] = useState(() => isAdminPath());
 
