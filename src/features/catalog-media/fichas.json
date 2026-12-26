@@ -168,11 +168,14 @@
    {
     "title": "Notas de ejecución",
     "items": [
+     "La armadura principal va transversal al muro, en la cara inferior.",
      "Separadores para respetar el recubrimiento.",
-     "Vibrar o varillar; curado húmedo al menos 7 días."
+     "Vibrar o varillar; curado húmedo al menos 7 días.",
+     "El hormigón de limpieza, la mampostería de cimiento y el cajón hidrófugo se presupuestan aparte."
     ]
    }
-  ]
+  ],
+  "has3d": true
  },
  {
   "code": "HA-LOS",
@@ -237,11 +240,14 @@
    {
     "title": "Notas de ejecución",
     "items": [
-     "Apuntalar según tabla del fabricante (en general cada 1,50 m).",
-     "Mojar los bloques antes de hormigonar."
+     "Los bloques apoyan en las alas de la vigueta y los nervios se llenan junto con la capa de compresión.",
+     "Apuntalar según la tabla del fabricante, antes de cargar los bloques.",
+     "Mojar los bloques antes de hormigonar.",
+     "La capa de compresión con malla se presupuesta aparte."
     ]
    }
-  ]
+  ],
+  "has3d": true
  },
  {
   "code": "HA-ENC",
@@ -256,12 +262,12 @@
     "title": "Datos técnicos",
     "rows": [
      [
-      "Sección habitual",
-      "0,15 × 0,20 m"
+      "Sección",
+      "ancho del muro × 0,20 m o más, según cálculo"
      ],
      [
-      "Armadura mínima",
-      "4 Ø 10 + estribos Ø 6 c/ 20 cm"
+      "Armadura",
+      "4 barras mínimo, según cálculo"
      ],
      [
       "Hormigón",
@@ -306,11 +312,13 @@
    {
     "title": "Notas de ejecución",
     "items": [
+     "Tapar los tubos del ladrillo y mojar el muro antes de colar.",
      "Atar los hierros en esquinas con escuadras.",
      "Desencofrar los laterales a las 48 h."
     ]
    }
-  ]
+  ],
+  "has3d": true
  },
  {
   "code": "HA-COL",
@@ -318,19 +326,23 @@
   "title": "Columna de hormigón armado 0,20 × 0,20",
   "gremio": "Hormigón armado",
   "unit": "ml",
-  "caption": "Planta (corte horizontal). Esquema ilustrativo, sin escala.",
+  "caption": "Sección y vista. Esquema ilustrativo, sin escala.",
   "description": "Columna de hormigón armado hormigonada en encofrado de madera, con armadura longitudinal y estribos. Sección y armadura mínimas de referencia; las define el cálculo estructural.",
   "sections": [
    {
     "title": "Datos técnicos",
     "rows": [
      [
-      "Sección habitual",
-      "0,20 × 0,20 m"
+      "Sección",
+      "según cálculo; habitual desde 0,20 × 0,20 m"
      ],
      [
-      "Armadura mínima",
-      "4 Ø 12 + estribos Ø 6 c/ 15 cm"
+      "Barras longitudinales",
+      "según cálculo, mínimo 4 Ø 12"
+     ],
+     [
+      "Separación de estribos",
+      "hasta 12 diámetros de la barra longitudinal (Ø 12: 14 cm), 48 del estribo o el lado menor, lo que dé menos"
      ],
      [
       "Recubrimiento",
@@ -375,11 +387,13 @@
    {
     "title": "Notas de ejecución",
     "items": [
+     "Los estribos cierran con gancho a 135° hacia adentro.",
      "Aplomar el encofrado en dos direcciones.",
-     "Hormigonar en capas y vibrar; desencofrar a las 48 h."
+     "Hormigonar en capas y vibrar."
     ]
    }
-  ]
+  ],
+  "has3d": true
  },
  {
   "code": "HA-LMA",
@@ -510,10 +524,12 @@
     "title": "Notas de ejecución",
     "items": [
      "Continuidad total: sin cortes en esquinas ni en vanos de puertas.",
-     "Las verticales deben unirse con las horizontales."
+     "El azotado exterior y el mortero hidrófugo del piso se unen al cajón.",
+     "La capa superior queda al menos 5 cm sobre el piso interior terminado."
     ]
    }
-  ]
+  ],
+  "has3d": true
  },
  {
   "code": "MAM-COM15",
@@ -521,7 +537,7 @@
   "title": "Muro de ladrillo común de 0,15 m",
   "gremio": "Mampostería",
   "unit": "m²",
-  "caption": "Elevación y corte. Esquema ilustrativo, sin escala.",
+  "caption": "Vista y corte. Esquema ilustrativo, sin escala.",
   "description": "Muro de ladrillos comunes macizos asentados con mortero de cal reforzado, en aparejo trabado. Muy usado en medianeras, muros de carga de baja altura y tabiques que necesitan masa.",
   "sections": [
    {
@@ -529,15 +545,19 @@
     "rows": [
      [
       "Espesor sin revoque",
-      "0,15 m"
+      "0,12 m (ladrillo de soga)"
+     ],
+     [
+      "Espesor nominal",
+      "0,15 m con revoques"
      ],
      [
       "Peso aproximado",
-      "≈ 240 kg/m²"
+      "≈ 190 kg/m² sin revoque"
      ],
      [
       "Mortero",
-      "MHR 1/4 : 1 : 4 (cemento : cal : arena)"
+      "MHR ¼ : 1 : 4 (cemento : cal : arena)"
      ]
     ]
    },
@@ -579,10 +599,12 @@
     "title": "Notas de ejecución",
     "items": [
      "Mojar los ladrillos antes de asentar.",
-     "Trabar con muros transversales; colocar dinteles en vanos."
+     "Trabar con muros transversales; colocar dinteles en vanos.",
+     "No usarlo como portante sin verificación estructural."
     ]
    }
-  ]
+  ],
+  "has3d": true
  },
  {
   "code": "MAM-HUE12",
@@ -590,7 +612,7 @@
   "title": "Muro de ladrillo cerámico hueco 12 × 18 × 33",
   "gremio": "Mampostería",
   "unit": "m²",
-  "caption": "Elevación y corte. Esquema ilustrativo, sin escala.",
+  "caption": "Vista y corte. Esquema ilustrativo, sin escala.",
   "description": "Tabique o muro de cerramiento de ladrillos cerámicos huecos no portantes. Es liviano y rápido de levantar; se usa en divisiones interiores y en cerramientos dentro de estructura de hormigón.",
   "sections": [
    {
@@ -647,11 +669,13 @@
    {
     "title": "Notas de ejecución",
     "items": [
-     "Anclar a columnas con hierros cada 3–4 hiladas.",
+     "Los tubos van horizontales. No es portante.",
+     "Anclar a columnas con hierros cada 3 o 4 hiladas.",
      "Encadenado superior si el muro es alto o largo."
     ]
    }
-  ]
+  ],
+  "has3d": true
  },
  {
   "code": "REV-INT",
@@ -1471,7 +1495,7 @@
   "title": "Cubierta de chapa sobre correas metálicas",
   "gremio": "Cubiertas e impermeabilizaciones",
   "unit": "m²",
-  "caption": "Corte. Esquema ilustrativo, sin escala.",
+  "caption": "Cortes. Esquema ilustrativo, sin escala.",
   "description": "Techo liviano de chapa de acero prepintada o cincalum fijada con tornillos autoperforantes a correas C, con aislación térmica y barrera de vapor debajo. Las correas y su separación salen del cálculo según luz y viento.",
   "sections": [
    {
@@ -1524,11 +1548,14 @@
    {
     "title": "Notas de ejecución",
     "items": [
-     "Fijar en la cresta de la onda, nunca en el valle.",
+     "Los canales de la chapa bajan en el sentido de la pendiente.",
+     "Fijar en la cresta de la onda, nunca en el valle, y siempre a la correa.",
+     "La barrera de vapor va en la cara interior de la aislación.",
      "Trabajo en altura: arnés y línea de vida."
     ]
    }
-  ]
+  ],
+  "has3d": true
  },
  {
   "code": "CUB-MEM",
@@ -1585,11 +1612,14 @@
    {
     "title": "Notas de ejecución",
     "items": [
-     "Carpeta seca y limpia; no trabajar con lluvia o rocío.",
-     "Resolver embudos y babetas antes de los paños."
+     "La pendiente va hacia el embudo, nunca hacia el parapeto.",
+     "En los solapes, el paño de arriba monta sobre el de abajo, en el sentido del agua.",
+     "La barrera de vapor va debajo de la aislación térmica, del lado interior.",
+     "Carpeta seca y limpia. Trabajo con soplete: tener matafuego a mano."
     ]
    }
-  ]
+  ],
+  "has3d": true
  },
  {
   "code": "IMP-BAÑ",
@@ -1723,11 +1753,14 @@
    {
     "title": "Notas de ejecución",
     "items": [
+     "La alfajía separa la clavadera de la barrera para que el agua corra hasta la canaleta.",
+     "Cada teja monta sobre la de abajo; la separación de clavaderas la da el fabricante.",
      "Fijar las tejas de borde y cumbrera con alambre o clavo.",
      "Resolver cumbreras, limatesas y canaletas con piezas específicas."
     ]
    }
-  ]
+  ],
+  "has3d": true
  },
  {
   "code": "SAN-CLO",
@@ -2895,6 +2928,97 @@
     "items": [
      "Verificar niveles con el umbral y el cordón existentes.",
      "Vallar y señalizar durante la obra."
+    ]
+   }
+  ]
+ },
+ {
+  "code": "MAM-POR18",
+  "slug": "mam-por18",
+  "title": "Muro portante cerámico de 18 con fundación, aislaciones y piso",
+  "gremio": "Mampostería",
+  "unit": "m²",
+  "caption": "Corte. Esquema ilustrativo, sin escala.",
+  "has3d": true,
+  "description": "Encuentro de un muro exterior de ladrillo cerámico portante con la viga de fundación y el piso sobre terreno. Muestra cómo se unen las capas que frenan la humedad y dónde va la aislación térmica. La tarea incluye solo la pared con su mezcla: las demás capas se presupuestan aparte.",
+  "sections": [
+   {
+    "title": "Datos técnicos",
+    "rows": [
+     [
+      "Viga portamuro",
+      "H°A°, sección y armadura según cálculo"
+     ],
+     [
+      "Capas aisladoras y cajón",
+      "mortero 1:3 + hidrófugo, 1,5 cm"
+     ],
+     [
+      "Fieltro asfáltico",
+      "1 mm, en la capa superior"
+     ],
+     [
+      "Ladrillo portante",
+      "18 × 19 × 33 cm, tubos verticales"
+     ],
+     [
+      "Mortero de asiento",
+      "cemento de albañilería y arena, junta 1 cm"
+     ],
+     [
+      "Azotado exterior",
+      "1 : 3 (cemento : arena) + hidrófugo, 5 a 7 mm"
+     ],
+     [
+      "Revoque grueso",
+      "¼ : 1 : 3 (cemento : cal : arena), 1,5 cm"
+     ],
+     [
+      "Revoque fino",
+      "⅛ : 1 : 3 (cemento : cal aérea : arena fina), 0,5 cm"
+     ],
+     [
+      "Estructura interior",
+      "solera 35 y montante 34 mm cada 0,40 m, separada 2 cm del muro"
+     ],
+     [
+      "Lana de vidrio",
+      "50 mm, en la cámara de 54 mm"
+     ],
+     [
+      "Barrera de vapor",
+      "polietileno 200 µm, lado interior"
+     ],
+     [
+      "Placa de yeso",
+      "12,5 mm"
+     ],
+     [
+      "Film bajo contrapiso",
+      "polietileno 200 µm"
+     ],
+     [
+      "Contrapiso",
+      "¼ : 1 : 4 : 8 (cemento : cal : arena : cascote), 12 cm"
+     ],
+     [
+      "Mortero hidrófugo bajo carpeta",
+      "1:3 + hidrófugo, 1,5 cm"
+     ],
+     [
+      "Carpeta",
+      "1 : ¼ : 3 (cemento : cal : arena), 2 cm"
+     ]
+    ]
+   },
+   {
+    "title": "Notas de ejecución",
+    "items": [
+     "La aislación hidrófuga tiene que ser continua: capa inferior, cajón, capa superior y azotado exterior se unen sin cortes.",
+     "La barrera de vapor va del lado interior de la lana, con juntas encintadas.",
+     "Los tubos del ladrillo portante van verticales. No canaletear en horizontal sin verificar la estructura.",
+     "Verificar la transmitancia térmica (K) y la condensación para cada obra, con los montantes metálicos incluidos.",
+     "«Revoque completo exterior a la cal» ya reúne azotado, grueso y fino: no sumarlos además."
     ]
    }
   ]

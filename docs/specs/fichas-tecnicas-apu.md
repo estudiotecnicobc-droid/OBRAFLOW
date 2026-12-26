@@ -21,3 +21,10 @@ Cada APU frecuente del catálogo general muestra una ficha técnica: esquema pro
 ## Interfaz
 - `services/technicalSheetService.ts`: lee la ficha del APU; si no tiene, la del catálogo general con el mismo código. Sin la migración aplicada devuelve `null`.
 - `TechnicalSheetSection` dentro de `APUTechnicalReportDrawer` (botón "Ver ficha técnica" de la base de tareas). El esquema se muestra con `<img>` (data URI), así que no ejecuta contenido aunque una empresa edite su copia.
+
+## Detalles constructivos, tanda 1 (diciembre 2026)
+- `scripts/detalles/build.py` genera los cortes, las vistas 3D (`public/catalogo/fichas/3d`), los datos de `fichas.json` y la migración `20261226120100_fichas_detalles_constructivos.sql`. No editar esos archivos a mano.
+- Diez fichas con errores constructivos corregidos (CUB-MEM, CUB-CHA, CUB-TEJ, HA-LOS, HA-ZAP, HA-COL, HA-ENC, MAM-COM15, MAM-HUE12, MAM-CAP) y una nueva, MAM-POR18, para OF-MAM-107.
+- `technical_sheet.esquema3d`: ruta del SVG 3D. El servicio solo acepta archivos de `/catalogo/fichas/3d/`. Las fichas con 3D muestran el selector «Corte / 3D».
+- `20261226120000_catalogo_detalles_constructivos.sql` suma OF-TAB-201, OF-CAR-204 y OF-CUB-213 con insumos existentes. Los rendimientos de las dos primeras son estimados, a validar.
+- El corte y el 3D de la búsqueda de tareas salen de `public/`: cambian con el deploy. Los de «Ver ficha técnica» cambian al aplicar la migración.

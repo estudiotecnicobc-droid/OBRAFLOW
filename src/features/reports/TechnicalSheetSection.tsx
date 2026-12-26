@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { getTechnicalSheet } from '../../../services/technicalSheetService';
+import { EsquemaSelector, type VistaEsquema } from '../catalog-media/EsquemaSelector';
 import type { TechnicalSheet } from '../../../types';
 
 interface Props {
@@ -11,9 +12,11 @@ interface Props {
 /** Ficha técnica del APU: esquema, descripción, datos técnicos y notas. No muestra nada si el APU no tiene ficha. */
 export function TechnicalSheetSection({ masterTaskId, taskCode }: Props) {
   const [sheet, setSheet] = useState<TechnicalSheet | null>(null);
+  const [vista, setVista] = useState<VistaEsquema>('corte');
 
   useEffect(() => {
     let alive = true;
+    setVista('corte');
     getTechnicalSheet(masterTaskId, taskCode)
       .then(s => { if (alive) setSheet(s); })
       .catch(() => { if (alive) setSheet(null); });
@@ -22,7 +25,8 @@ export function TechnicalSheetSection({ masterTaskId, taskCode }: Props) {
 
   if (!sheet) return null;
 
-  const imgSrc = sheet.esquemaSvg
+  const ver3d = vista === '3d' && !!sheet.esquema3d;
+  const imgSrc = ver3d ? sheet.esquema3d! : sheet.esquemaSvg
     ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sheet.esquemaSvg)}`
     : null;
 
@@ -37,8 +41,9 @@ export function TechnicalSheetSection({ masterTaskId, taskCode }: Props) {
       <div className="grid grid-cols-1 md:grid-cols-2">
         {imgSrc && (
           <figure className="m-0 p-3 bg-slate-50/50 border-b md:border-b-0 md:border-r border-slate-200">
+            {sheet.esquema3d && <div className="mb-2"><EsquemaSelector vista={vista} onChange={setVista} /></div>}
             <img src={imgSrc} alt={sheet.titulo} className="w-full h-auto" loading="lazy" />
-            {sheet.pie && <figcaption className="text-[11px] text-slate-400 mt-1">{sheet.pie}</figcaption>}
+            {(ver3d || sheet.pie) && <figcaption className="text-[11px] text-slate-400 mt-1">{ver3d ? 'Vista 3D por capas. Esquema ilustrativo, sin escala.' : sheet.pie}</figcaption>}
           </figure>
         )}
 
@@ -70,7 +75,7 @@ export function TechnicalSheetSection({ masterTaskId, taskCode }: Props) {
 
           {sheet.relacionadas.length > 0 && (
             <div>
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Ficha compartida con</h4>
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">{sheet.relacionadasTitulo ?? 'Ficha compartida con'}</h4>
               <ul className="text-xs space-y-0.5">
                 {sheet.relacionadas.map(r => (
                   <li key={r.codigo}>

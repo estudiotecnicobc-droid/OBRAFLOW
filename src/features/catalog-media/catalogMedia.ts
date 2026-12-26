@@ -6,7 +6,7 @@ import fichasData from './fichas.json';
 export interface FichaSection { title: string; rows?: string[][]; items?: string[] }
 export interface Ficha {
   code: string; slug: string; title: string; gremio: string; unit: string;
-  caption: string; description: string; sections: FichaSection[];
+  caption: string; has3d?: boolean; description: string; sections: FichaSection[];
 }
 export interface TaskLike { code?: string | null; name?: string | null; category?: string | null }
 
@@ -37,6 +37,7 @@ const RULES: { slug: string; rubros: string[]; re: RegExp; seco?: boolean }[] = 
   { slug: 'ha-lma', rubros: ['05'], re: /losa/ },
   { slug: 'mam-cap', rubros: ['06', '07', '93'], re: /capa aisladora|cajon hidrofugo|cajon/ },
   { slug: 'mam-com15', rubros: ['06'], re: /ladrillo comun|ladrillos comunes|\bcomun\b/ },
+  { slug: 'mam-por18', rubros: ['06'], re: /portante 18/ },
   { slug: 'mam-hue12', rubros: ['06'], re: /hueco|ceramico/ },
   { slug: 'rev-ext', rubros: ['08'], re: /exterior|azotado/ },
   { slug: 'rev-int', rubros: ['08'], re: /revoque|grueso|fino/ },
@@ -72,7 +73,7 @@ const RULES: { slug: string; rubros: string[]; re: RegExp; seco?: boolean }[] = 
 ];
 
 // Se parecen por el nombre a otra tarea, pero la ficha de esa otra no les corresponde.
-const SIN_FICHA = /alveolar|nervurad|casetonad|aligerante|viguetas y bloques de poliestireno|encamisad|panderete|cantilever|cementicia de subsuelo|pilar de|demolicion de tabique de placa|bunas en revoque|arcilla expandida|hormigon celular|pvc o tpo|geotextil transitable|alero de|medidor de agua|agua de lluvia|perdida de agua|bomba cloacal|detector de gas|tanque de gas|tablero de medidores|frente integral|vidriera|puerta corrediza|puerta plegadiza|mesada gastronomica/;
+const SIN_FICHA = /alveolar|nervurad|casetonad|aligerante|viguetas y bloques de poliestireno|encamisad|panderete|cantilever|cementicia de subsuelo|pilar de|demolicion de tabique de placa|bunas en revoque|arcilla expandida|hormigon celular|pvc o tpo|geotextil transitable|alero de|medidor de agua|agua de lluvia|perdida de agua|bomba cloacal|detector de gas|tanque de gas|tablero de medidores|frente integral|vidriera|puerta corrediza|puerta plegadiza|mesada gastronomica|portante 12|revestimiento autoportante|mortero hidrofugo bajo carpeta/;
 
 // Imagen representativa de cada rubro.
 const RUBRO_FICHA: Record<string, string> = {
@@ -83,6 +84,7 @@ const RUBRO_FICHA: Record<string, string> = {
 };
 
 export const fichaImage = (f: Ficha) => `/catalogo/fichas/${f.slug}.svg`;
+export const ficha3dImage = (f: Ficha) => (f.has3d ? `/catalogo/fichas/3d/${f.slug}.svg` : null);
 
 /** Ficha técnica que corresponde a la tarea; null si no hay una específica. */
 export function findFicha(task: TaskLike): Ficha | null {

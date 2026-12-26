@@ -1,11 +1,27 @@
 import { describe, it, expect } from 'vitest';
-import { findFicha, rubroFicha, rubroNumber } from '../catalogMedia';
+import { existsSync } from 'node:fs';
+import { ficha3dImage, fichaImage, findFicha, rubroFicha, rubroNumber, type Ficha } from '../catalogMedia';
 import fichas from '../fichas.json';
 
 const f = (name: string, category: string) => findFicha({ name, category })?.slug ?? null;
 
 describe('catalogMedia', () => {
-  it('carga las 44 fichas', () => { expect(fichas).toHaveLength(44); });
+  it('carga las 45 fichas', () => { expect(fichas).toHaveLength(45); });
+
+  it('las imágenes de cada ficha existen, y once tienen vista 3D', () => {
+    const con3d = (fichas as Ficha[]).filter(x => ficha3dImage(x));
+    expect(con3d).toHaveLength(11);
+    for (const x of fichas as Ficha[]) expect(existsSync(`public${fichaImage(x)}`)).toBe(true);
+    for (const x of con3d) expect(existsSync(`public${ficha3dImage(x)}`)).toBe(true);
+  });
+
+  it('el muro portante tiene ficha propia y no toma la del ladrillo hueco', () => {
+    const rubro = '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS';
+    expect(f('Muro de ladrillo cerámico portante 18', rubro)).toBe('mam-por18');
+    expect(f('Muro de ladrillo cerámico portante 12', rubro)).toBeNull();
+    expect(f('Revestimiento autoportante de placa de yeso con lana de vidrio', rubro)).toBeNull();
+    expect(f('Mortero hidrófugo bajo carpeta', '10 CARPETAS')).toBeNull();
+  });
 
   it('toma el número de rubro aunque varíe el acento', () => {
     expect(rubroNumber('06 MAMPOSTERIA, Y OTROS CERRAMIENTOS')).toBe('06');
