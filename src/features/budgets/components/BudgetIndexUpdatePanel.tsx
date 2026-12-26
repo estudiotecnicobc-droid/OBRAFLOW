@@ -308,7 +308,7 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
         </div>
       )}
 
-      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+      <section className="bg-white border border-slate-200 rounded-xl p-4 lg:p-5 space-y-4">
         <h3 className="font-bold text-slate-800">1 · ¿Con qué querés actualizar?</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {MODES.map(m => (
@@ -345,7 +345,7 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
       </section>
 
       {mode !== 'custom' && (
-        <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <section className="bg-white border border-slate-200 rounded-xl p-4 lg:p-5 space-y-4">
           <h3 className="font-bold text-slate-800">2 · Período y coeficiente</h3>
           {needsManual && <IndexSyncStatus onSynced={() => setReloadKey(k => k + 1)} />}
           {loading && <p className="text-sm text-slate-500 flex items-center gap-2"><RefreshCw size={14} className="animate-spin" /> Leyendo índices…</p>}
@@ -393,11 +393,11 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
       )}
 
       {factors && updatedTotals && updByCat && (
-        <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <section className="bg-white border border-slate-200 rounded-xl p-4 lg:p-5 space-y-4">
           <h3 className="font-bold text-slate-800">{mode === 'custom' ? '2' : '3'} · Resultado por rubro</h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[820px]">
-              <thead>
+            <table className="w-full text-sm lg:min-w-[820px] max-lg:block">
+              <thead className="max-lg:hidden">
                 <tr className="bg-slate-50 text-xs text-slate-500 text-right">
                   <th className="p-2 text-left font-semibold">RUBRO</th>
                   <th className="p-2 font-semibold">MATERIALES</th>
@@ -408,29 +408,29 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
                   <th className="p-2 font-semibold">VAR.</th>
                 </tr>
               </thead>
-              <tbody className="tabular-nums">
+              <tbody className="tabular-nums max-lg:block">
                 {[...origByCat.entries()].map(([cat, o]) => {
                   const u = updByCat.get(cat)!;
                   return (
-                    <tr key={cat} className="border-t border-slate-100 text-right">
-                      <td className="p-2 text-left font-medium text-slate-800">{cat}</td>
-                      <td className="p-2 text-slate-500">{money(o.materials)}</td>
-                      <td className="p-2 text-slate-500">{money(o.labor)}</td>
-                      <td className="p-2">{money(o.total)}</td>
-                      <td className="p-2 font-semibold">{money(u.total)}</td>
-                      <td className="p-2 text-amber-700">{money(u.total - o.total)}</td>
-                      <td className="p-2 text-amber-700">{o.total > 0 ? pct(u.total / o.total - 1) : '—'}</td>
+                    <tr key={cat} className="border-t border-slate-100 text-right max-lg:grid max-lg:grid-cols-3 max-lg:py-2 max-lg:text-xs">
+                      <td className="p-2 max-lg:px-1 max-lg:col-span-3 text-left font-medium text-slate-800">{cat}</td>
+                      <td className="p-2 text-slate-500 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Materiales'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(o.materials)}</td>
+                      <td className="p-2 text-slate-500 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Mano_de_obra'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(o.labor)}</td>
+                      <td className="p-2 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Original'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(o.total)}</td>
+                      <td className="p-2 font-semibold max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Actualizado'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(u.total)}</td>
+                      <td className="p-2 text-amber-700 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Diferencia'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(u.total - o.total)}</td>
+                      <td className="p-2 text-amber-700 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Variación'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{o.total > 0 ? pct(u.total / o.total - 1) : '—'}</td>
                     </tr>
                   );
                 })}
-                <tr className="border-t-2 border-slate-200 text-right font-bold">
-                  <td className="p-2 text-left">Costo directo</td>
-                  <td className="p-2">{money(originalTotals.materials)}</td>
-                  <td className="p-2">{money(originalTotals.labor)}</td>
-                  <td className="p-2">{money(originalTotals.direct)}</td>
-                  <td className="p-2">{money(updatedTotals.direct)}</td>
-                  <td className="p-2 text-amber-700">{money(updatedTotals.direct - originalTotals.direct)}</td>
-                  <td className="p-2 text-amber-700">{originalTotals.direct > 0 ? pct(updatedTotals.direct / originalTotals.direct - 1) : '—'}</td>
+                <tr className="border-t-2 border-slate-200 text-right font-bold max-lg:grid max-lg:grid-cols-3 max-lg:py-2 max-lg:text-xs">
+                  <td className="p-2 max-lg:px-1 max-lg:col-span-3 text-left">Costo directo</td>
+                  <td className="p-2 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Materiales'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(originalTotals.materials)}</td>
+                  <td className="p-2 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Mano_de_obra'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(originalTotals.labor)}</td>
+                  <td className="p-2 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Original'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(originalTotals.direct)}</td>
+                  <td className="p-2 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Actualizado'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(updatedTotals.direct)}</td>
+                  <td className="p-2 text-amber-700 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Diferencia'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(updatedTotals.direct - originalTotals.direct)}</td>
+                  <td className="p-2 text-amber-700 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Variación'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{originalTotals.direct > 0 ? pct(updatedTotals.direct / originalTotals.direct - 1) : '—'}</td>
                 </tr>
               </tbody>
             </table>
@@ -461,11 +461,11 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
       )}
 
       {versions.length > 0 && (
-        <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+        <section className="bg-white border border-slate-200 rounded-xl p-4 lg:p-5 space-y-3">
           <h3 className="font-bold text-slate-800">Versiones guardadas</h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[640px]">
-              <thead>
+            <table className="w-full text-sm lg:min-w-[640px] max-lg:block">
+              <thead className="max-lg:hidden">
                 <tr className="bg-slate-50 text-xs text-slate-500 text-right">
                   <th className="p-2 text-left font-semibold">VERSIÓN</th>
                   <th className="p-2 text-left font-semibold">FECHA</th>
@@ -474,13 +474,13 @@ export const BudgetIndexUpdatePanel: React.FC = () => {
                   <th className="p-2"></th>
                 </tr>
               </thead>
-              <tbody className="tabular-nums">
+              <tbody className="tabular-nums max-lg:block">
                 {versions.map(v => (
-                  <tr key={v.id} className="border-t border-slate-100 text-right">
+                  <tr key={v.id} className="border-t border-slate-100 text-right max-lg:grid max-lg:grid-cols-2 max-lg:py-2">
                     <td className="p-2 text-left font-medium text-slate-800">{v.label}</td>
                     <td className="p-2 text-left text-slate-500">{new Date(v.createdAt).toLocaleDateString('es-AR')}</td>
-                    <td className="p-2">{money(v.totals.direct)}</td>
-                    <td className="p-2">{money(v.totals.sale)}</td>
+                    <td className="p-2 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Costo_directo'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(v.totals.direct)}</td>
+                    <td className="p-2 max-lg:py-1 max-lg:px-1 max-lg:whitespace-nowrap max-lg:text-left max-lg:before:content-['Precio_de_venta'] max-lg:before:block max-lg:before:text-[10px] max-lg:before:font-sans max-lg:before:font-normal max-lg:before:text-slate-500">{money(v.totals.sale)}</td>
                     <td className="p-2"><button onClick={() => printVersion(v)} className="text-blue-700 text-xs font-semibold hover:underline">Ver reporte</button></td>
                   </tr>
                 ))}

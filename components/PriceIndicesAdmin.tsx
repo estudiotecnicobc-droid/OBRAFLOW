@@ -92,7 +92,7 @@ export const PriceIndicesAdmin: React.FC = () => {
       )}
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-        <table className="w-full text-sm min-w-[480px]">
+        <table className="w-full text-sm sm:min-w-[480px] max-sm:[&_td]:p-2 max-sm:[&_th]:p-2 max-sm:[&_td]:break-words">
           <thead>
             <tr className="bg-slate-50 text-xs text-slate-500 text-left">
               <th className="p-3 font-semibold">MES</th>
