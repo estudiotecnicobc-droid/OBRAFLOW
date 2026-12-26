@@ -45,6 +45,13 @@ describe('getTechnicalSheet', () => {
     expect(s?.datosTecnicos).toHaveLength(1);
   });
 
+  it('toma la vista 3D solo si es un archivo del catálogo', async () => {
+    rows[0].technical_sheet = { ...SHEET, esquema3d: '/catalogo/fichas/3d/mam-com15.svg' };
+    expect((await getTechnicalSheet('global', 'OF-MAM-101'))?.esquema3d).toBe('/catalogo/fichas/3d/mam-com15.svg');
+    rows[0].technical_sheet = { ...SHEET, esquema3d: 'https://otro-sitio.com/x.svg' };
+    expect((await getTechnicalSheet('global', 'OF-MAM-101'))?.esquema3d).toBeUndefined();
+  });
+
   it('una copia de empresa sin ficha usa la del catálogo general por código', async () => {
     const s = await getTechnicalSheet('copia', 'OF-MAM-101');
     expect(s?.titulo).toBe('Muro');

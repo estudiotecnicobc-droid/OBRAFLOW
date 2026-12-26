@@ -6,7 +6,7 @@ import fichasData from './fichas.json';
 export interface FichaSection { title: string; rows?: string[][]; items?: string[] }
 export interface Ficha {
   code: string; slug: string; title: string; gremio: string; unit: string;
-  caption: string; description: string; sections: FichaSection[];
+  caption: string; has3d?: boolean; description: string; sections: FichaSection[];
 }
 export interface TaskLike { code?: string | null; name?: string | null; category?: string | null }
 
@@ -30,13 +30,18 @@ const RULES: { slug: string; rubros: string[]; re: RegExp; seco?: boolean }[] = 
   { slug: 'cs-tab-70-1x12', rubros: ['06', '14'], re: /pared|tabique|placa/, seco: true },
   { slug: 'dem-mam', rubros: ['01'], re: /mamposter|muro|ladrillo|tabique/ },
   { slug: 'ms-exc', rubros: ['03', '04'], re: /excav|zanja/ },
+  { slug: 'ha-bas', rubros: ['04'], re: /(zapata|base)s? aislada/ },
+  { slug: 'mam-por18', rubros: ['04'], re: /vigas? de fundacion/ },
   { slug: 'ha-zap', rubros: ['04'], re: /zapata|cimiento|fundaci|base/ },
+  { slug: 'ha-eps', rubros: ['05'], re: /vigueta.*(poliestireno|telgopor|eps)/ },
   { slug: 'ha-los', rubros: ['05'], re: /vigueta|pretensad/ },
   { slug: 'ha-enc', rubros: ['05', '04'], re: /encadenad|viga/ },
   { slug: 'ha-col', rubros: ['05'], re: /columna/ },
   { slug: 'ha-lma', rubros: ['05'], re: /losa/ },
   { slug: 'mam-cap', rubros: ['06', '07', '93'], re: /capa aisladora|cajon hidrofugo|cajon/ },
+  { slug: 'mam-com30', rubros: ['06'], re: /ladrillo comun de 30/ },
   { slug: 'mam-com15', rubros: ['06'], re: /ladrillo comun|ladrillos comunes|\bcomun\b/ },
+  { slug: 'mam-por', rubros: ['06'], re: /portante 18/ },
   { slug: 'mam-hue12', rubros: ['06'], re: /hueco|ceramico/ },
   { slug: 'rev-ext', rubros: ['08'], re: /exterior|azotado/ },
   { slug: 'rev-int', rubros: ['08'], re: /revoque|grueso|fino/ },
@@ -72,7 +77,7 @@ const RULES: { slug: string; rubros: string[]; re: RegExp; seco?: boolean }[] = 
 ];
 
 // Se parecen por el nombre a otra tarea, pero la ficha de esa otra no les corresponde.
-const SIN_FICHA = /alveolar|nervurad|casetonad|aligerante|viguetas y bloques de poliestireno|encamisad|panderete|cantilever|cementicia de subsuelo|pilar de|demolicion de tabique de placa|bunas en revoque|arcilla expandida|hormigon celular|pvc o tpo|geotextil transitable|alero de|medidor de agua|agua de lluvia|perdida de agua|bomba cloacal|detector de gas|tanque de gas|tablero de medidores|frente integral|vidriera|puerta corrediza|puerta plegadiza|mesada gastronomica/;
+const SIN_FICHA = /alveolar|nervurad|casetonad|aligerante|encamisad|panderete|cantilever|cementicia de subsuelo|pilar de|demolicion de tabique de placa|bunas en revoque|arcilla expandida|hormigon celular|pvc o tpo|geotextil transitable|alero de|medidor de agua|agua de lluvia|perdida de agua|bomba cloacal|detector de gas|tanque de gas|tablero de medidores|frente integral|vidriera|puerta corrediza|puerta plegadiza|mesada gastronomica|portante 12|revestimiento autoportante|mortero hidrofugo bajo carpeta/;
 
 // Imagen representativa de cada rubro.
 const RUBRO_FICHA: Record<string, string> = {
@@ -83,6 +88,9 @@ const RUBRO_FICHA: Record<string, string> = {
 };
 
 export const fichaImage = (f: Ficha) => `/catalogo/fichas/${f.slug}.svg`;
+export const ficha3dImage = (f: Ficha) => (f.has3d ? `/catalogo/fichas/3d/${f.slug}.svg` : null);
+
+export const fichaBySlug = (slug: string): Ficha | null => BY_SLUG.get(slug) ?? null;
 
 /** Ficha técnica que corresponde a la tarea; null si no hay una específica. */
 export function findFicha(task: TaskLike): Ficha | null {

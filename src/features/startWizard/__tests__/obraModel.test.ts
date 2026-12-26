@@ -42,10 +42,34 @@ describe('obra completa desde la superficie', () => {
   it('el sistema constructivo cambia la estructura, los muros y los revoques', () => {
     const indep = codes('casa', { sup: 100, sis: 1 }), port = codes('casa', { sup: 100, sis: 2 }), steel = codes('casa', { sup: 100, sis: 3 });
     expect(indep).toEqual(expect.arrayContaining(['OF-EST-001', 'OF-EST-002', 'OF-MAM-002', 'OF-FUN-005']));
-    expect(port).toEqual(expect.arrayContaining(['OF-MAM-107', 'OF-MAM-112', 'OF-FUN-002']));
+    expect(port).toEqual(expect.arrayContaining(['OF-MAM-107', 'OF-MAM-112', 'OF-FUN-104']));
     for (const c of ['OF-EST-001', 'OF-EST-002', 'OF-FUN-005', 'OF-MAM-113']) expect(port, c).not.toContain(c);
     expect(steel).toEqual(expect.arrayContaining(['OF-STF-101', 'OF-STF-102', 'OF-STF-103', 'OF-STF-104', 'OF-FUN-101', 'OF-CUB-010', 'OF-TAB-004']));
     expect(steel.filter(c => /^OF-(MAM|EST)-|^OF-REV-0/.test(c!))).toEqual([]);
+  });
+
+  it('el techo plano lleva aislación térmica y barrera de vapor, y se pueden destildar', () => {
+    for (const tcu of [1, 2]) {
+      expect(qty('casa', { sup: 70, tcu }, 'OF-CUB-020')).toBe(70);
+      expect(qty('casa', { sup: 70, tcu }, 'OF-CUB-213')).toBe(70);
+    }
+    const sin = codes('casa', { sup: 70, atl: 0 });
+    expect(sin).not.toContain('OF-CUB-020');
+    expect(sin).not.toContain('OF-CUB-213');
+    expect(codes('casa', { sup: 70, tcu: 3 })).not.toContain('OF-CUB-020');
+    expect(qty('casa', { sup: 160, pl: 2 }, 'OF-CUB-020')).toBe(80);
+  });
+
+  it('la zapata corrida va armada, con hormigón de limpieza, salvo que se destilde', () => {
+    const port = { sup: 100, sis: 2 };
+    const armada = codes('casa', port), ciclopea = codes('casa', { ...port, zar: 0 });
+    expect(armada).toEqual(expect.arrayContaining(['OF-FUN-104', 'OF-FUN-001']));
+    expect(armada).not.toContain('OF-FUN-002');
+    expect(ciclopea).toContain('OF-FUN-002');
+    expect(ciclopea).not.toContain('OF-FUN-104');
+    expect(ciclopea).not.toContain('OF-FUN-001');
+    expect(qty('casa', port, 'OF-FUN-104')).toBeCloseTo(qty('casa', { ...port, zar: 0 }, 'OF-FUN-002'), 2);
+    expect(codes('casa', { sup: 100 })).not.toContain('OF-FUN-104');
   });
 
   it('dos plantas: mitad de techo y fundación, dos losas, escalera y andamio', () => {
