@@ -7,7 +7,7 @@ import { useSave } from '../context/SaveContext';
 import { getProjectStage } from './ProjectStage';
 import { BUDGET_MODULE_TABS } from './BudgetModule';
 import { ProjectCover } from '../src/features/projects/ProjectCover';
-import { useIsMobile } from '../hooks/useMediaQuery';
+import { useIsPhone } from '../hooks/useMediaQuery';
 import { useHasUnseenChangelog } from '../src/features/help/helpSeen';
 
 interface NavItem {
@@ -33,7 +33,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
     try { return localStorage.getItem(SIDEBAR_KEY) !== '0'; } catch { return true; }
   });
-  const isMobile = useIsMobile();
+  const isMobile = useIsPhone();
   const [mobileOpen, setMobileOpen] = useState(false);
   const expanded = isMobile || isSidebarOpen;
   const goTo = (tab: string) => { setActiveTab(tab); if (isMobile) setMobileOpen(false); };
@@ -309,7 +309,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
         </div>
       </aside>
 
-      <main className="flex-1 min-w-0 overflow-auto bg-slate-100 relative flex flex-col">
+      <main style={{ '--app-bar': isMobile ? '52px' : '0px' } as React.CSSProperties} className="flex-1 min-w-0 overflow-auto bg-slate-100 relative flex flex-col">
         {isMobile && (
           <div className="sticky top-0 z-20 flex items-center gap-2 bg-slate-900 text-white px-3 py-2 shadow print:hidden">
             <button onClick={() => setMobileOpen(true)} aria-label="Abrir menú" className="p-2 -ml-1 rounded-lg hover:bg-slate-800">

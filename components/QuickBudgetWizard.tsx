@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, ArrowLeft, ArrowRight, Check, Zap, Loader2, Info, Search, Layers, Ban, BedDouble, Bath, DoorClosed, DoorOpen, AppWindow, CalendarDays } from 'lucide-react';
+import { X, ArrowLeft, ArrowRight, Check, Zap, Loader2, Info, Search, ChevronDown, Layers, Ban, BedDouble, Bath, DoorClosed, DoorOpen, AppWindow, CalendarDays } from 'lucide-react';
 import type { MasterTask, Project } from '../types';
 import { todayInBuenosAires } from '../services/evmCurve';
 import { masterTasksService } from '../services/masterTasksSupabaseService';
@@ -17,6 +17,7 @@ import { FIELD_HELP, OPTION_HELP } from '../src/features/startWizard/plainHelp';
 import { STEEL_MARKER_CODE } from '../src/features/startWizard/steelTemplate';
 import type { ObraAnswers } from '../src/features/startWizard/pendingBudget';
 import { DecimalInput } from './DecimalInput';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { FichaThumb } from '../src/features/catalog-media/TaskTechnicalDetail';
 import { fichaImage, rubroFicha } from '../src/features/catalog-media/catalogMedia';
 
@@ -92,28 +93,28 @@ const WizardField: React.FC<{
   const measure = illustrated && inp.kind === 'number' ? measureImage(inp.key) : null;
   return (
   <div className={measure ? 'flex items-start gap-3' : undefined}>
-  {measure && <img src={measure} alt="" width={600} height={400} loading="lazy" className="w-28 h-auto rounded-lg shrink-0" />}
-  <div className="space-y-1 min-w-0">
+  {measure && <img src={measure} alt="" width={600} height={400} loading="lazy" className="w-20 sm:w-28 h-auto rounded-lg shrink-0" />}
+  <div className="space-y-1 min-w-0 flex-1">
     <label htmlFor={id} className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
       {illustrated && !measure && FIELD_ICON[inp.key] && <span className="text-slate-400" aria-hidden="true">{FIELD_ICON[inp.key]}</span>}
       {inp.label}
     </label>
     {illustrated && FIELD_HELP[inp.key] && <p className="text-xs text-slate-500">{FIELD_HELP[inp.key]}</p>}
     {inp.kind === 'option' && options && illustrated && hasOptionImages(inp.key) ? (
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1" role="radiogroup" aria-label={inp.label}>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1" role="radiogroup" aria-label={inp.label}>
         {options.map(o => {
           const on = value === o.value, image = optionImage(inp.key, o.value);
           return (
             <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
-              className={`text-left rounded-lg border overflow-hidden flex flex-col ${on ? 'border-orange-500 ring-1 ring-orange-500 bg-orange-50' : 'border-slate-200 hover:border-slate-400'}`}>
-              <span className="relative block w-full">
+              className={`relative text-left rounded-lg border overflow-hidden flex items-center sm:items-stretch sm:flex-col ${on ? 'border-orange-500 ring-1 ring-orange-500 bg-orange-50' : 'border-slate-200 hover:border-slate-400'}`}>
+              <span className="block w-24 shrink-0 self-stretch sm:self-auto sm:w-full sm:relative">
                 {image
-                  ? <img src={image} alt="" width={600} height={400} loading="lazy" className="w-full h-auto block" />
-                  : <span className="flex aspect-[3/2] items-center justify-center bg-slate-100 text-slate-400"><Ban size={28} /></span>}
-                {on && <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-orange-600 text-white flex items-center justify-center"><Check size={13} /></span>}
+                  ? <img src={image} alt="" width={600} height={400} loading="lazy" className="w-full h-full object-cover sm:h-auto block" />
+                  : <span className="flex h-full min-h-[64px] sm:h-auto sm:aspect-[3/2] items-center justify-center bg-slate-100 text-slate-400"><Ban size={28} /></span>}
+                {on && <span className="absolute top-1/2 -translate-y-1/2 right-2.5 sm:top-1.5 sm:right-1.5 sm:translate-y-0 w-5 h-5 rounded-full bg-orange-600 text-white flex items-center justify-center"><Check size={13} /></span>}
               </span>
-              <span className="block px-2.5 py-2">
-                <span className={`block text-xs font-semibold ${on ? 'text-orange-900' : 'text-slate-800'}`}>{o.label}</span>
+              <span className="block min-w-0 flex-1 pl-3 pr-10 py-2 sm:px-2.5">
+                <span className={`block text-sm sm:text-xs font-semibold ${on ? 'text-orange-900' : 'text-slate-800'}`}>{o.label}</span>
                 {OPTION_HELP[inp.key]?.[o.value] && <span className="block text-xs text-slate-600 mt-0.5 leading-snug">{OPTION_HELP[inp.key][o.value]}</span>}
               </span>
             </button>
@@ -124,7 +125,7 @@ const WizardField: React.FC<{
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label={inp.label}>
         {options.map(o => (
           <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-            className={`text-left text-xs px-3 py-2 rounded-lg border ${value === o.value ? 'border-orange-500 bg-orange-50 text-orange-800 font-semibold' : 'border-slate-200 text-slate-600 hover:border-slate-300'}`}>
+            className={`text-left text-sm lg:text-xs px-3 py-3 lg:py-2 rounded-lg border ${value === o.value ? 'border-orange-500 bg-orange-50 text-orange-800 font-semibold' : 'border-slate-200 text-slate-600 hover:border-slate-300'}`}>
             {o.label}
           </button>
         ))}
@@ -133,7 +134,7 @@ const WizardField: React.FC<{
       <div className="flex gap-2" role="radiogroup" aria-label={inp.label}>
         {([[1, 'Sí'], [0, 'No']] as const).map(([val, lab]) => (
           <button key={val} type="button" role="radio" aria-checked={value === val} onClick={() => onChange(val)}
-            className={`text-xs px-4 py-1.5 rounded-lg border ${value === val ? 'border-orange-500 bg-orange-50 text-orange-800 font-semibold' : 'border-slate-200 text-slate-600'}`}>
+            className={`text-sm lg:text-xs px-6 lg:px-4 py-3 lg:py-1.5 rounded-lg border ${value === val ? 'border-orange-500 bg-orange-50 text-orange-800 font-semibold' : 'border-slate-200 text-slate-600'}`}>
             {lab}
           </button>
         ))}
@@ -143,11 +144,11 @@ const WizardField: React.FC<{
         {/* Acepta coma o punto decimal: con type="number", «8.66» quedaba en «066» (QA obra 6). */}
         <span className="w-28 block">
           <DecimalInput id={id} value={value} step={inp.unit === 'u' || inp.unit === 'meses' ? 1 : 0.1} onValue={onChange}
-            className="px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
+            className="px-3 h-11 lg:h-auto lg:py-1.5 text-base lg:text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
         </span>
         <span className="text-xs text-slate-500">{inp.unit}</span>
         {onReset && (
-          <button type="button" onClick={onReset} className="text-xs text-blue-700 hover:underline">Volver al calculado</button>
+          <button type="button" onClick={onReset} className="min-h-[44px] lg:min-h-0 text-left text-xs text-blue-700 hover:underline">Volver al calculado</button>
         )}
       </div>
     )}
@@ -202,6 +203,14 @@ export const QuickBudgetWizard: React.FC<Props> = ({
   const [existingAtOpen] = useState(existing);
   const [result, setResult] = useState('');
   const [error, setError] = useState('');
+  // Celular y tablet vertical: el asistente ocupa toda la pantalla y muestra una sección por vez.
+  const isCompact = useMediaQuery('(max-width: 1023px)');
+  const [pickTab, setPickTab] = useState<'obra' | 'puntual' | 'rubro'>(!creating && initialRubro ? 'rubro' : 'obra');
+  const [openGroup, setOpenGroup] = useState<ObraGroup | null>('medidas');
+  const showGroup = (g: ObraGroup | null) => {
+    setOpenGroup(g);
+    if (g) requestAnimationFrame(() => document.getElementById(`qb-sec-${g}`)?.scrollIntoView({ block: 'start' }));
+  };
 
   useEffect(() => {
     masterTasksService.listGlobal().then(ts => {
@@ -255,6 +264,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({
   const pickObra = (id: ObraTipo) => {
     if (id !== obra) {
       const saved = answers?.type === id ? answers.touched : {};
+      setOpenGroup('medidas');
       setTouched({ ...saved, ...(surface && surface > 0 && saved.sup === undefined ? { sup: surface, ...(constructionSystem ? { sis: systemFromName(constructionSystem) } : {}) } : {}) });
       setOverrides({});
     }
@@ -360,6 +370,35 @@ export const QuickBudgetWizard: React.FC<Props> = ({
     return out;
   }, [rows, obra, showAll, overrides, rowKeys]);
 
+  // En celular las tareas se juntan por rubro («03 MOVIMIENTO DE SUELOS»), con sus etapas adentro.
+  const rubroGroups = useMemo(() => {
+    const out: { rubro: string; parts: { stage: string; items: { row: QuickSelection; idx: number }[] }[] }[] = [];
+    for (const g of groups) {
+      const [rubro, ...rest] = g.rubro.split(' · ');
+      let r = out.find(x => x.rubro === rubro);
+      if (!r) { r = { rubro, parts: [] }; out.push(r); }
+      r.parts.push({ stage: rest.join(' · '), items: g.items });
+    }
+    return out;
+  }, [groups]);
+
+  /** Preguntas de una sección que corresponden a lo elegido hasta ahora. */
+  const groupInputs = (g: ObraGroup): ObraInput[] => (type && obraV
+    ? type.inputs.filter(i => i.group === g && (!i.show || i.show(obraV))
+      // Con una sola posibilidad no hay nada que elegir.
+      && (i.allowed?.(obraV).length ?? 2) > 1)
+    : []);
+
+  const visibleGroups = GROUPS.filter(g => groupInputs(g).length > 0);
+
+  /** Lo elegido en una sección, para leerlo con la sección cerrada. */
+  const groupSummary = (inputs: ObraInput[]) => inputs.map(i => {
+    const n = obraV?.[i.key] ?? 0;
+    if (i.kind === 'option') return i.options?.find(o => o.value === n)?.label;
+    if (i.kind === 'bool') return n ? i.label : undefined;
+    return n > 0 ? `${i.label} ${fmt(n)}${i.unit && i.unit !== 'u' ? ` ${i.unit}` : ''}` : undefined;
+  }).filter(Boolean).join(' · ');
+
   const setOv = (i: number, patch: { included?: boolean; quantity?: number }) =>
     setOverrides(o => ({ ...o, [rowKeys[i]]: { ...o[rowKeys[i]], ...patch } }));
   const clearQty = (i: number) =>
@@ -400,60 +439,119 @@ export const QuickBudgetWizard: React.FC<Props> = ({
     }
   };
 
+  const renderRow = (row: QuickSelection, idx: number) => (
+    <li key={idx} className={`px-4 py-3 flex flex-wrap sm:flex-nowrap gap-3 items-start ${row.included ? '' : 'opacity-50'}`}>
+      <input type="checkbox" checked={row.included} aria-label={`Incluir ${row.task.name}`}
+        onChange={e => setOv(idx, { included: e.target.checked })} className="mt-1 max-lg:mt-0 max-lg:w-6 max-lg:h-6 shrink-0 accent-orange-600" />
+      <div className="flex-1 min-w-[70%] sm:min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-slate-800">{row.task.name}</span>
+          <span title={SOURCE_BADGE[row.source.kind].title} className={`text-[10px] px-1.5 py-0.5 border rounded ${row.source.kind === 'global' ? 'max-lg:hidden' : ''} ${SOURCE_BADGE[row.source.kind].cls}`}>
+            {SOURCE_BADGE[row.source.kind].label}
+          </span>
+          {row.already && (
+            <span title="Ya está: no se agrega salvo que la tildes. Si la tildás, se agrega como otro ítem y el que ya está no cambia." className="text-[10px] px-1.5 py-0.5 border rounded bg-amber-50 text-amber-700 border-amber-200">
+              {row.alreadyAs?.inThisLoad ? 'Repetida en esta carga' : 'Ya incluida'}
+            </span>
+          )}
+        </div>
+        <div className="flex gap-3 items-start mt-0.5">
+          <p className="text-xs text-slate-600 flex-1">{row.task.includes}</p>
+          <FichaThumb task={{ name: row.task.name, category: row.rubro }} size="md" />
+        </div>
+        {row.task.note && <p className="text-[11px] text-slate-400 mt-0.5">{row.task.note}</p>}
+        {row.already && row.alreadyAs?.name && (
+          <p className="text-[11px] text-amber-700 mt-0.5">
+            {row.alreadyAs.inThisLoad ? 'Ya la trae otra tarea de esta carga' : 'Ya está en el presupuesto'}: «{row.alreadyAs.name}»{row.alreadyAs.reason !== 'misma tarea' ? ` (${row.alreadyAs.reason})` : ''}.
+          </p>
+        )}
+        {row.already && row.included && (
+          <p className="text-[11px] text-amber-700 mt-0.5">Se agrega como otro ítem; el que ya está en el presupuesto no cambia. Para corregir su cantidad, editala en el presupuesto.</p>
+        )}
+      </div>
+      <div className="shrink-0 text-right max-sm:w-full max-sm:pl-9 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-between max-sm:gap-x-3 sm:ml-auto">
+      <div className="flex items-center justify-end gap-1">
+        <span className="w-28 sm:w-20 block">
+          <DecimalInput value={row.quantity} aria-label={`Cantidad de ${row.task.name}`} step={0.1}
+            onValue={n => setOv(idx, { quantity: n })}
+            className="px-2 h-11 lg:h-auto lg:py-1 text-base lg:text-sm text-right border border-slate-200 rounded-lg" />
+        </span>
+        <span className="text-xs text-slate-500 w-7 text-left">{row.task.unit}</span>
+      </div>
+      {pricesReady && row.included && (unitCost(row.source) !== undefined
+        ? <p className="text-sm font-semibold text-slate-700 sm:text-xs sm:font-normal sm:text-slate-500 sm:mt-1">{money(costOf(row))}</p>
+        : <p className="text-xs text-amber-700 mt-1">Sin precio</p>)}
+      {overrides[rowKeys[idx]]?.quantity !== undefined && overrides[rowKeys[idx]]?.quantity !== baseRows[idx].quantity && (
+        <button type="button" onClick={() => clearQty(idx)} className="max-lg:min-h-[44px] text-xs text-blue-700 hover:underline mt-0.5">Volver a {fmt(baseRows[idx].quantity)}</button>
+      )}
+      </div>
+    </li>
+  );
+
   const titles = creating
     ? ['Datos de la obra', 'Elegí qué vas a presupuestar', 'Medidas y opciones', 'Revisá las tareas']
     : ['', 'Elegí qué vas a presupuestar', 'Medidas y opciones', 'Revisá las tareas', 'Listo'];
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="qb-title">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-orange-100 flex items-center justify-center"><Zap size={18} className="text-orange-600" /></div>
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center lg:p-4" role="dialog" aria-modal="true" aria-labelledby="qb-title">
+      <div className="bg-white lg:rounded-2xl shadow-2xl w-full lg:max-w-5xl h-[100dvh] lg:h-auto lg:max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="pl-4 pr-1 py-1.5 lg:px-6 lg:py-4 border-b border-slate-200 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-orange-100 hidden lg:flex items-center justify-center"><Zap size={18} className="text-orange-600" /></div>
           <div className="flex-1 min-w-0">
-            <h2 id="qb-title" className="font-bold text-slate-800">{creating ? info.name.trim() || 'Nueva obra' : 'Presupuesto rápido'}{tpl && step > 1 ? ` · ${tpl.name}` : ''}</h2>
+            <h2 id="qb-title" className="font-bold text-slate-800 max-lg:truncate">{isCompact && !creating && tpl && step > 1 ? tpl.name : <>{creating ? info.name.trim() || 'Nueva obra' : 'Presupuesto rápido'}{tpl && step > 1 ? ` · ${tpl.name}` : ''}</>}</h2>
             <p className="text-xs text-slate-500">Paso {creating ? step + 1 : step} de 4 · {titles[step]}</p>
           </div>
-          <button onClick={onClose} aria-label="Cerrar" className="p-2 rounded-full hover:bg-slate-100 text-slate-500"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Cerrar" className="w-11 h-11 lg:w-auto lg:h-auto shrink-0 flex items-center justify-center lg:p-2 rounded-full hover:bg-slate-100 text-slate-500"><X size={18} /></button>
         </div>
 
-        <div className="flex-1 overflow-auto p-6">
+        <div key={step} className="flex-1 min-h-0 overflow-auto p-4 lg:p-6">
           {step === 0 && (
             <form className="max-w-xl space-y-4" onSubmit={e => { e.preventDefault(); if (info.name.trim()) setStep(1); }} id="qb-info">
               <div>
                 <label htmlFor="qb-name" className="text-sm font-semibold text-slate-700 block mb-1">Nombre de la obra</label>
                 <input id="qb-name" autoFocus required value={info.name} onChange={e => setInfo(i => ({ ...i, name: e.target.value }))} placeholder="Ej.: Casa Belgrano"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                  className="w-full px-3 h-11 lg:h-auto lg:py-2 text-base lg:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="qb-client" className="text-sm font-semibold text-slate-700 block mb-1">Cliente <span className="font-normal text-slate-500">(opcional)</span></label>
                   <input id="qb-client" value={info.client} onChange={e => setInfo(i => ({ ...i, client: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                    className="w-full px-3 h-11 lg:h-auto lg:py-2 text-base lg:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
                 </div>
                 <div>
                   <label htmlFor="qb-start" className="text-sm font-semibold text-slate-700 block mb-1">Inicio previsto</label>
                   <input id="qb-start" type="date" required value={info.startDate} onChange={e => setInfo(i => ({ ...i, startDate: e.target.value || i.startDate }))}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                    className="w-full px-3 h-11 lg:h-auto lg:py-2 text-base lg:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
                 </div>
               </div>
               <div>
                 <label htmlFor="qb-address" className="text-sm font-semibold text-slate-700 block mb-1">Dirección <span className="font-normal text-slate-500">(opcional)</span></label>
                 <input id="qb-address" value={info.address} onChange={e => setInfo(i => ({ ...i, address: e.target.value }))}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                  className="w-full px-3 h-11 lg:h-auto lg:py-2 text-base lg:text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400" />
               </div>
             </form>
           )}
 
           {step === 1 && (
-            <div className="space-y-6">
-              <section>
-                <h3 className="text-sm font-bold text-slate-800">Una obra completa</h3>
+            <div className="space-y-6 max-lg:space-y-4">
+              {isCompact && (
+                <div role="group" aria-label="Qué vas a presupuestar" className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1 text-sm font-bold">
+                  {([['obra', 'Obra completa'], ['puntual', 'Un trabajo'], ['rubro', 'Por rubro']] as const).map(([id, label]) => (
+                    <button key={id} type="button" onClick={() => setPickTab(id)} aria-pressed={pickTab === id}
+                      className={`min-h-[44px] px-1 leading-tight rounded-md ${pickTab === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {(!isCompact || pickTab === 'obra') && <section>
+                <h3 className="text-sm font-bold text-slate-800 hidden lg:block">Una obra completa</h3>
                 <p className="text-xs text-slate-500 mb-2">Cargás la superficie, el sistema constructivo y las terminaciones, y se calculan las cantidades de todos los rubros.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {OBRA_TYPES.map(t => (
                     <button key={t.id} onClick={() => pickObra(t.id)} disabled={rubroTemplates.length === 0}
-                      className="text-left p-4 border border-slate-200 rounded-xl hover:border-orange-400 hover:shadow-sm transition-all flex gap-3 items-start disabled:opacity-50">
-                      <img src={obraTypeImage(t.id)} alt="" width={600} height={400} className="w-32 h-auto rounded-lg shrink-0" />
+                      className="text-left p-3 lg:p-4 border border-slate-200 rounded-xl hover:border-orange-400 hover:shadow-sm transition-all flex gap-3 items-start disabled:opacity-50">
+                      <img src={obraTypeImage(t.id)} alt="" width={600} height={400} className="w-28 lg:w-32 h-auto rounded-lg shrink-0" />
                       <span className="min-w-0">
                         <span className="block font-bold text-sm text-slate-800">{t.name}</span>
                         <span className="block text-xs text-slate-500 mt-1 leading-relaxed">{t.description}</span>
@@ -461,16 +559,16 @@ export const QuickBudgetWizard: React.FC<Props> = ({
                     </button>
                   ))}
                 </div>
-              </section>
+              </section>}
 
-              <section>
-                <h3 className="text-sm font-bold text-slate-800 mb-2">Un trabajo puntual</h3>
+              {(!isCompact || pickTab === 'puntual') && <section>
+                <h3 className="text-sm font-bold text-slate-800 mb-2 hidden lg:block">Un trabajo puntual</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {TEMPLATES.map(t => {
                     const n = t.rubros.reduce((a, r) => a + r.tasks.length, 0);
                     return (
                       <button key={t.id} onClick={() => pick([t])}
-                        className="text-left p-4 border border-slate-200 rounded-xl hover:border-orange-400 hover:shadow-sm transition-all flex gap-3 items-start">
+                        className="text-left p-3 lg:p-4 border border-slate-200 rounded-xl hover:border-orange-400 hover:shadow-sm transition-all flex gap-3 items-start">
                         {workImage(t.id) && <img src={workImage(t.id)!} alt="" className="w-24 h-16 object-cover rounded-lg shrink-0" loading="lazy" />}
                         <span className="min-w-0">
                           <span className="block font-bold text-sm text-slate-800">{t.name}</span>
@@ -481,22 +579,22 @@ export const QuickBudgetWizard: React.FC<Props> = ({
                     );
                   })}
                 </div>
-              </section>
+              </section>}
 
-              <section>
+              {(!isCompact || pickTab === 'rubro') && <section>
                 <div className="flex flex-wrap items-end gap-3 mb-2">
                   <div className="flex-1 min-w-[200px]">
-                    <h3 className="text-sm font-bold text-slate-800">Por rubro</h3>
+                    <h3 className="text-sm font-bold text-slate-800 hidden lg:block">Por rubro</h3>
                     <p className="text-xs text-slate-500">
                       Elegí uno o varios rubros: cada uno trae todas sus tareas con opciones y cantidades {answers || (surface && surface > 0)
                         ? 'calculadas con las medidas de esta obra' : 'de una vivienda tipo de 70 m²'} para que las ajustes.
                     </p>
                   </div>
-                  <div className="relative">
+                  <div className="relative max-lg:w-full">
                     <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar rubro o tarea"
                       aria-label="Buscar rubro o tarea"
-                      className="pl-8 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg w-56 focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                      className="pl-8 pr-3 h-11 lg:h-auto lg:py-1.5 text-base lg:text-sm border border-slate-200 rounded-lg w-full lg:w-56 focus:outline-none focus:ring-2 focus:ring-orange-400" />
                   </div>
                 </div>
                 {rubroTemplates.length === 0 ? (
@@ -509,7 +607,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({
                       return (
                         <label key={t.id}
                           className={`flex gap-2 items-start p-3 border rounded-xl cursor-pointer transition-all ${on ? 'border-orange-500 bg-orange-50' : 'border-slate-200 hover:border-slate-300'}`}>
-                          <input type="checkbox" checked={on} onChange={() => toggleChecked(t.id)} className="mt-0.5 accent-orange-600" />
+                          <input type="checkbox" checked={on} onChange={() => toggleChecked(t.id)} className="mt-0.5 max-lg:w-5 max-lg:h-5 shrink-0 accent-orange-600" />
                           <span className="min-w-0">
                             <span className="block font-semibold text-sm text-slate-800">{t.name}</span>
                             <span className="block text-[11px] text-slate-500 leading-snug">{t.description}</span>
@@ -522,38 +620,64 @@ export const QuickBudgetWizard: React.FC<Props> = ({
                     {visibleRubros.length === 0 && <p className="text-xs text-slate-400">No hay rubros ni tareas con ese nombre.</p>}
                   </div>
                 )}
-              </section>
+              </section>}
             </div>
           )}
 
           {step === 2 && type && obraV && (
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-              <div className="lg:col-span-3 space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 lg:gap-6">
+              <div className="lg:col-span-3 space-y-2 lg:space-y-4">
                 {GROUPS.map(g => {
-                  const inputs = type.inputs.filter(i => i.group === g && (!i.show || i.show(obraV))
-                    // Con una sola posibilidad no hay nada que elegir.
-                    && (i.allowed?.(obraV).length ?? 2) > 1);
+                  const inputs = groupInputs(g);
                   if (inputs.length === 0) return null;
-                  return (
+                  const fields = (
+                    <div id={`qb-body-${g}`} className="p-4 space-y-4">
+                      {g === 'estimado' && <p className="text-xs text-slate-500">Salen de lo que cargaste arriba. Si tenés el plano, corregilas acá y se recalcula todo.</p>}
+                      <div className={g === 'medidas' || g === 'estimado' || g === 'alcance' ? 'grid grid-cols-1 sm:grid-cols-2 gap-4' : 'space-y-4'}>
+                        {inputs.map(i => {
+                          const allowed = i.allowed?.(obraV);
+                          const options = i.options?.filter(o => (!allowed || allowed.includes(o.value)) && !(i.key === 'sis' && o.value === 3 && !hasSteel));
+                          return (
+                            <div key={i.key} className={(g === 'medidas' || g === 'alcance') && i.kind === 'option' ? 'sm:col-span-2' : undefined}>
+                              <WizardField illustrated id={`qb-obra-${i.key}`} input={i} value={obraV[i.key]} options={options}
+                                onChange={n => setAnswer(i.key, n)} hint={i.hint?.(obraV)}
+                                onReset={i.auto && i.kind === 'number' && touched[i.key] !== undefined ? () => resetAnswer(i.key) : undefined} />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                  if (!isCompact) return (
                     <details key={g} open={g !== 'estimado'} className="border border-slate-200 rounded-xl">
                       <summary className="px-4 py-2 bg-slate-50 text-sm font-bold text-slate-700 cursor-pointer rounded-xl">{GROUP_LABEL[g]}</summary>
-                      <div className="p-4 space-y-4">
-                        {g === 'estimado' && <p className="text-xs text-slate-500">Salen de lo que cargaste arriba. Si tenés el plano, corregilas acá y se recalcula todo.</p>}
-                        <div className={g === 'medidas' || g === 'estimado' || g === 'alcance' ? 'grid grid-cols-1 sm:grid-cols-2 gap-4' : 'space-y-4'}>
-                          {inputs.map(i => {
-                            const allowed = i.allowed?.(obraV);
-                            const options = i.options?.filter(o => (!allowed || allowed.includes(o.value)) && !(i.key === 'sis' && o.value === 3 && !hasSteel));
-                            return (
-                              <div key={i.key} className={(g === 'medidas' || g === 'alcance') && i.kind === 'option' ? 'sm:col-span-2' : undefined}>
-                                <WizardField illustrated id={`qb-obra-${i.key}`} input={i} value={obraV[i.key]} options={options}
-                                  onChange={n => setAnswer(i.key, n)} hint={i.hint?.(obraV)}
-                                  onReset={i.auto && i.kind === 'number' && touched[i.key] !== undefined ? () => resetAnswer(i.key) : undefined} />
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
+                      {fields}
                     </details>
+                  );
+                  const open = openGroup === g;
+                  const next = visibleGroups[visibleGroups.indexOf(g) + 1];
+                  return (
+                    <section key={g} id={`qb-sec-${g}`} className="border border-slate-200 rounded-xl">
+                      <h3 className={open ? 'sticky -top-4 z-10' : ''}>
+                        <button type="button" onClick={() => showGroup(open ? null : g)} aria-expanded={open} aria-controls={open ? `qb-body-${g}` : undefined}
+                          className={`w-full min-h-[52px] px-4 py-2 flex items-center gap-3 text-left bg-slate-50 ${open ? 'rounded-t-xl border-b border-slate-200' : 'rounded-xl'}`}>
+                          <span className="flex-1 min-w-0">
+                            <span className="block text-sm font-bold text-slate-800">{GROUP_LABEL[g]}</span>
+                            {!open && <span className="text-xs text-slate-600 line-clamp-2">{g === 'estimado' ? 'Perímetro, tabiques y aberturas: corregilos si tenés el plano.' : groupSummary(inputs)}</span>}
+                          </span>
+                          <ChevronDown size={18} className={`shrink-0 text-slate-500 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                        </button>
+                      </h3>
+                      {open && fields}
+                      {open && next && (
+                        <div className="px-4 pb-4">
+                          <button type="button" onClick={() => showGroup(next)}
+                            className="w-full min-h-[44px] rounded-lg border border-slate-300 text-sm font-bold text-slate-700 active:bg-slate-100">
+                            Seguir con {GROUP_LABEL[next].toLowerCase()}
+                          </button>
+                        </div>
+                      )}
+                    </section>
                   );
                 })}
               </div>
@@ -593,7 +717,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({
                 const vals = inputsBy[t.id] ?? {};
                 return (
                   <details key={t.id} open={picked.length <= 2} className="border border-slate-200 rounded-xl">
-                    <summary className="px-4 py-2 bg-slate-50 text-sm font-bold text-slate-700 cursor-pointer rounded-t-xl">
+                    <summary className="px-4 py-3.5 lg:py-2 bg-slate-50 text-sm font-bold text-slate-700 cursor-pointer rounded-t-xl">
                       {t.name} <span className="font-normal text-xs text-slate-400">· {t.inputs.length} datos</span>
                     </summary>
                     <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 p-4">
@@ -631,7 +755,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({
           )}
 
           {step === 3 && (
-            <div className="space-y-5">
+            <div className="space-y-2 lg:space-y-5">
               {pricesReady && (
                 <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
                   <p className="text-lg font-bold text-slate-900">{money(estimate.total)} <span className="text-sm font-normal text-slate-600">de costo directo estimado</span></p>
@@ -641,18 +765,45 @@ export const QuickBudgetWizard: React.FC<Props> = ({
               )}
               <div className="flex flex-wrap gap-2 text-xs items-center">
                 {(['org', 'global', 'none'] as const).map(k => (
-                  <span key={k} title={SOURCE_BADGE[k].title} className={`px-2 py-1 border rounded ${SOURCE_BADGE[k].cls}`}>
+                  (!isCompact || (counts[k] ?? 0) > 0) && <span key={k} title={SOURCE_BADGE[k].title} className={`px-2 py-1 border rounded ${SOURCE_BADGE[k].cls}`}>
                     {SOURCE_BADGE[k].label}: {counts[k] ?? 0}
                   </span>
                 ))}
                 {obra && (
-                  <label className="ml-auto flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-                    <input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} className="accent-orange-600" />
+                  <label className="lg:ml-auto max-lg:w-full max-lg:min-h-[44px] flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                    <input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} className="max-lg:w-5 max-lg:h-5 shrink-0 accent-orange-600" />
                     Mostrar también lo que no va, para sumarlo
                   </label>
                 )}
               </div>
-              {groups.map((g, gi) => {
+              {isCompact && rubroGroups.map(r => {
+                const all = r.parts.flatMap(x => x.items);
+                const on = all.filter(({ row }) => row.included);
+                const subtotal = on.reduce((acc, { row }) => acc + costOf(row), 0);
+                return (
+                  <details key={r.rubro} open={on.length > 0 && !obra && rubroGroups.length === 1} className="group border border-slate-200 rounded-xl">
+                    <summary className="sticky -top-4 z-10 min-h-[52px] px-4 py-2 bg-slate-50 rounded-xl group-open:rounded-b-none group-open:border-b border-slate-200 flex items-center gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-bold leading-tight text-slate-800">{r.rubro}</span>
+                        <span className="block text-xs text-slate-600">
+                          {on.length === 0
+                            ? (all.every(({ row }) => row.already) ? 'Ya está en el presupuesto' : 'No va')
+                            : on.length === all.length ? `${on.length} ${on.length === 1 ? 'tarea' : 'tareas'}` : `${on.length} de ${all.length} tareas`}
+                        </span>
+                      </span>
+                      {pricesReady && subtotal > 0 && <span className="shrink-0 text-sm font-bold tabular-nums text-slate-800">{money(subtotal)}</span>}
+                      <ChevronDown size={18} className="shrink-0 text-slate-500 group-open:rotate-180" aria-hidden="true" />
+                    </summary>
+                    {r.parts.map((part, pi) => (
+                      <div key={`${part.stage}-${pi}`}>
+                        {part.stage && <p className="px-4 pt-3 text-xs font-bold text-slate-600">{part.stage}</p>}
+                        <ul className="divide-y divide-slate-100">{part.items.map(({ row, idx }) => renderRow(row, idx))}</ul>
+                      </div>
+                    ))}
+                  </details>
+                );
+              })}
+              {!isCompact && groups.map((g, gi) => {
                 const subtotal = g.items.reduce((acc, { row }) => acc + (row.included ? costOf(row) : 0), 0);
                 const anyIncluded = g.items.some(({ row }) => row.included);
                 return (
@@ -662,54 +813,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({
                       {pricesReady && subtotal > 0 && <span className="float-right font-semibold text-slate-700">{money(subtotal)}</span>}
                     </summary>
                     <ul className="divide-y divide-slate-100">
-                      {g.items.map(({ row, idx }) => (
-                        <li key={idx} className={`px-4 py-3 flex flex-wrap sm:flex-nowrap gap-3 items-start ${row.included ? '' : 'opacity-50'}`}>
-                          <input type="checkbox" checked={row.included} aria-label={`Incluir ${row.task.name}`}
-                            onChange={e => setOv(idx, { included: e.target.checked })} className="mt-1 accent-orange-600" />
-                          <div className="flex-1 min-w-[70%] sm:min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-slate-800">{row.task.name}</span>
-                              <span title={SOURCE_BADGE[row.source.kind].title} className={`text-[10px] px-1.5 py-0.5 border rounded ${SOURCE_BADGE[row.source.kind].cls}`}>
-                                {SOURCE_BADGE[row.source.kind].label}
-                              </span>
-                              {row.already && (
-                                <span title="Ya está: no se agrega salvo que la tildes. Si la tildás, se agrega como otro ítem y el que ya está no cambia." className="text-[10px] px-1.5 py-0.5 border rounded bg-amber-50 text-amber-700 border-amber-200">
-                                  {row.alreadyAs?.inThisLoad ? 'Repetida en esta carga' : 'Ya incluida'}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex gap-3 items-start mt-0.5">
-                              <p className="text-xs text-slate-600 flex-1">{row.task.includes}</p>
-                              <FichaThumb task={{ name: row.task.name, category: row.rubro }} size="md" />
-                            </div>
-                            {row.task.note && <p className="text-[11px] text-slate-400 mt-0.5">{row.task.note}</p>}
-                            {row.already && row.alreadyAs?.name && (
-                              <p className="text-[11px] text-amber-700 mt-0.5">
-                                {row.alreadyAs.inThisLoad ? 'Ya la trae otra tarea de esta carga' : 'Ya está en el presupuesto'}: «{row.alreadyAs.name}»{row.alreadyAs.reason !== 'misma tarea' ? ` (${row.alreadyAs.reason})` : ''}.
-                              </p>
-                            )}
-                            {row.already && row.included && (
-                              <p className="text-[11px] text-amber-700 mt-0.5">Se agrega como otro ítem; el que ya está en el presupuesto no cambia. Para corregir su cantidad, editala en el presupuesto.</p>
-                            )}
-                          </div>
-                          <div className="shrink-0 text-right ml-auto">
-                          <div className="flex items-center justify-end gap-1">
-                            <span className="w-20 block">
-                              <DecimalInput value={row.quantity} aria-label={`Cantidad de ${row.task.name}`} step={0.1}
-                                onValue={n => setOv(idx, { quantity: n })}
-                                className="px-2 py-1 text-sm text-right border border-slate-200 rounded-lg" />
-                            </span>
-                            <span className="text-xs text-slate-500 w-7 text-left">{row.task.unit}</span>
-                          </div>
-                          {pricesReady && row.included && (unitCost(row.source) !== undefined
-                            ? <p className="text-xs text-slate-500 mt-1">{money(costOf(row))}</p>
-                            : <p className="text-xs text-amber-700 mt-1">Sin precio</p>)}
-                          {overrides[rowKeys[idx]]?.quantity !== undefined && overrides[rowKeys[idx]]?.quantity !== baseRows[idx].quantity && (
-                            <button type="button" onClick={() => clearQty(idx)} className="text-xs text-blue-700 hover:underline mt-0.5">Volver a {fmt(baseRows[idx].quantity)}</button>
-                          )}
-                          </div>
-                        </li>
-                      ))}
+                      {g.items.map(({ row, idx }) => renderRow(row, idx))}
                     </ul>
                   </details>
                 );
@@ -728,7 +832,7 @@ export const QuickBudgetWizard: React.FC<Props> = ({
 
         {error && <div className="mx-6 mb-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</div>}
 
-        <div className="px-4 sm:px-6 py-4 border-t border-slate-200 flex items-center gap-2 sm:gap-3">
+        <div className={`px-4 lg:px-6 py-2.5 lg:py-4 pb-[calc(0.625rem+env(safe-area-inset-bottom))] lg:pb-4 border-t border-slate-200 items-center gap-2 sm:gap-3 ${!creating && step === 1 && checked.length === 0 ? 'hidden lg:flex' : 'flex'}`}>
           {step === 3 && (
             <p className="text-xs text-slate-500 hidden sm:flex items-center gap-1 flex-1">
               <Info size={14} /> {selected.length} tareas seleccionadas. Podés cambiar cantidades y precios después en el presupuesto.
@@ -738,50 +842,51 @@ export const QuickBudgetWizard: React.FC<Props> = ({
           {step === 2 && obra && pricesReady && (
             <p className="lg:hidden text-sm font-bold text-slate-900 flex-1"><span className="whitespace-nowrap">{money(estimate.total)}</span><span className="block text-xs font-normal text-slate-500">costo directo estimado</span></p>
           )}
-          {step !== 3 && <div className={`flex-1 ${step === 2 && obra ? 'hidden lg:block' : ''}`} />}
-          {creating && step <= 1 && (
+          {step !== 3 && <div className={`flex-1 ${step === 2 && obra ? 'hidden lg:block' : ''} ${creating && step <= 1 ? 'max-lg:hidden' : ''}`} />}
+          {creating && step <= 1 && !(isCompact && checked.length > 0) && (
             <button onClick={() => create(false)} disabled={!info.name.trim()}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg disabled:opacity-40">
+              className="max-lg:mr-auto max-lg:text-left px-2 lg:px-4 py-2 min-h-[44px] lg:min-h-0 justify-center text-sm lg:text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg disabled:opacity-40">
               Crear la obra sin presupuesto
             </button>
           )}
           {step > firstStep && step < 4 && (
             <button onClick={() => setStep(s => (s - 1) as 0 | 1 | 2 | 3)} disabled={busy}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center gap-1">
+              className="px-4 py-2 min-h-[44px] lg:min-h-0 justify-center text-sm lg:text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center gap-1">
               <ArrowLeft size={14} /> Volver
             </button>
           )}
           {step === 0 && (
             <button type="submit" form="qb-info" disabled={!info.name.trim()}
-              className="px-4 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-lg flex items-center gap-1 disabled:opacity-40">
+              className="px-4 py-2 min-h-[44px] lg:min-h-0 justify-center text-sm lg:text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-lg flex items-center gap-1 disabled:opacity-40">
               Continuar <ArrowRight size={14} />
             </button>
           )}
           {step === 1 && checked.length > 0 && (
             <button onClick={() => pick(rubroTemplates.filter(t => checked.includes(t.id)))}
-              className="px-4 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-lg flex items-center gap-1">
+              className="px-4 py-2 min-h-[44px] lg:min-h-0 justify-center text-sm lg:text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-lg flex items-center gap-1">
               <Layers size={14} /> Continuar con {checked.length} {checked.length === 1 ? 'rubro' : 'rubros'} <ArrowRight size={14} />
             </button>
           )}
           {step === 2 && (
             <button onClick={() => setStep(3)} disabled={!!obraV && !(obraV.sup > 0)}
-              className="px-4 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-lg flex items-center gap-1 disabled:opacity-40">
+              className="px-4 py-2 min-h-[44px] lg:min-h-0 justify-center text-sm lg:text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-lg flex items-center gap-1 disabled:opacity-40">
               Ver tareas <ArrowRight size={14} />
             </button>
           )}
           {step === 3 && (
             <button onClick={apply} disabled={busy || selected.length === 0}
-              className="px-4 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-lg flex items-center gap-1 disabled:opacity-40">
+              className="px-4 py-2 min-h-[44px] lg:min-h-0 justify-center text-sm lg:text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-lg flex items-center gap-1 disabled:opacity-40">
               {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
               {busy && progress
                 ? progress.phase === 'catalog'
                   ? `Copiando análisis de precio ${progress.done} de ${progress.total}…`
                   : `Agregando ${Math.min(progress.done + 1, progress.total)} de ${progress.total}…`
-                : creating ? `Crear la obra con ${selected.length} tareas` : `Agregar ${selected.length} tareas al presupuesto`}
+                : creating ? <span>Crear <span className="hidden lg:inline">la obra </span>con {selected.length} tareas</span>
+                : <span>Agregar {selected.length} tareas<span className="hidden lg:inline"> al presupuesto</span></span>}
             </button>
           )}
           {step === 4 && (
-            <button onClick={onClose} className="px-4 py-2 text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 rounded-lg">Ver presupuesto</button>
+            <button onClick={onClose} className="px-4 py-2 min-h-[44px] lg:min-h-0 justify-center text-sm lg:text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 rounded-lg">Ver presupuesto</button>
           )}
         </div>
       </div>
