@@ -9,6 +9,7 @@ import { LegalPage, legalDocFromPath } from './src/features/legal/LegalPage';
 import { Dashboard } from './components/Dashboard';
 import { BudgetModule } from './components/BudgetModule';
 import { CompanyLaborModule } from './src/features/labor-cost/CompanyLaborModule';
+import { CompanyTeam } from './components/CompanyTeam';
 import { getProjectStage, StageLockedNotice } from './components/ProjectStage';
 import { Planning } from './components/Planning';
 import { DataAdmin } from './components/DataAdmin';
@@ -229,6 +230,8 @@ const AppContent = () => {
         return <ProtectedRoute allowedRoles={['admin']}><ProjectSettings key="project_labor" initialTab="labor" /></ProtectedRoute>;
       case 'reports_view':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker', 'client']}><ReportsHub key="reports_view" onNavigate={setActiveTab} /></ProtectedRoute>;
+      case 'company_team':
+        return <ProtectedRoute allowedRoles={['admin']}><CompanyTeam /></ProtectedRoute>;
       case 'admin_indices':
       case 'admin_system':
         return <ProtectedRoute allowedRoles={['admin']}><SettingsModule activeTab={activeTab} onNavigate={setActiveTab} /></ProtectedRoute>;

@@ -165,14 +165,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         type: 'ul',
         items: [
-          '**Inicio:** el resumen de la obra abierta.',
+          '**Inicio:** el resumen de la obra abierta: total, plazo, curva de avance y próximos pasos.',
           '**Presupuesto:** cómputo, ítems y análisis de costos. Es donde vas a pasar la mayor parte del tiempo.',
           '**Obra:** planificación, avance y control, personal de la obra, reportes y ajustes. Planificación y avance se habilitan al aprobar el presupuesto.',
           '**Más herramientas:** subcontratistas, recepción de remitos, equipos, control de calidad y documentación.',
-          '**Empresa:** lo que vale para todas tus obras: **Mano de obra**, **Catálogo maestro** y **Configuración**.',
+          '**Empresa:** lo que vale para todas tus obras: **Mano de obra**, **Catálogo maestro**, **Equipo y permisos** y **Configuración**.',
         ],
       },
-      { type: 'p', text: 'Arriba de la barra está la obra abierta: tocala para cambiar de obra. Abajo están **Guardar** y **Cerrar sesión**.' },
+      { type: 'p', text: 'Arriba de la barra está la obra abierta: tocala para cambiar de obra. Abajo está **Cerrar sesión**.' },
       { type: 'tip', text: 'Podés achicar la barra para ganar espacio. Si la achicás, pasá el mouse por cada ícono para ver su nombre.' },
     ],
   },
@@ -591,6 +591,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         type: 'ul',
         items: [
+          '**Reporte completo:** todo junto en un documento: resumen de costos, gráficos por familia y por rubro, presupuesto, insumos y fichas APU. Elegís las secciones antes de imprimir.',
           '**Presupuesto:** para el cliente (sin el detalle de tu costo), técnico o interno.',
           '**Por rubros:** el costo de cada rubro y su incidencia.',
           '**Materiales:** la lista de compras, el pedido de cotización y la explosión de insumos.',
@@ -600,7 +601,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       },
       { type: 'tip', text: 'El **pedido de cotización** se puede armar por tipo de material, por rubro o por tarea, para mandarle a cada proveedor solo lo que vende. Por tipo, usa la categoría de cada material; si no tiene, la deduce del nombre (áridos y cementos, sanitarios, electricidad, pinturas…).' },
       { type: 'p', text: 'Los alquileres de equipos y los servicios (placa vibrante, vibrador, volquete) van en su propio grupo, **Alquileres y servicios**. Las tasas y los trámites (aviso de obra, derechos) aparecen en la lista de compras como **Trámites y tasas**, pero no entran en el pedido de cotización. El cemento y la cal, si el material no tiene unidad comercial cargada, se compran en bolsas (cemento portland de 50 kg, de albañilería de 40 kg y cal de 25 kg).' },
-      { type: 'p', text: 'El **reporte ejecutivo** muestra el costo directo, los indirectos con el mismo porcentaje del Cuadro Empresario, el precio de venta con su coeficiente K, el estado de la obra, el avance y lo certificado. La planilla va ordenada por número de rubro. Si lo abrís desde Reportes, al cerrarlo volvés a Reportes.' },
+      { type: 'p', text: 'El **reporte completo** (Reportes → Obra completa) muestra el costo directo, los indirectos con el mismo porcentaje del Cuadro Empresario, el precio de venta con su coeficiente K, el estado de la obra, el avance y lo certificado, gráficos por familia y por rubro, la planilla ordenada por número de rubro, los insumos y las fichas APU. Elegís las secciones antes de imprimir.' },
     ],
   },
 
@@ -680,7 +681,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         type: 'ul',
         items: [
-          'Arriba tenés una barra con **☰** (menú), el nombre de la obra y **Guardar**. Tocá ☰ para ir a otra sección; tocá afuera para cerrarlo.',
+          'Arriba tenés una barra con **☰** (menú), el nombre de la obra y, en las pantallas que se guardan a mano, el botón de guardar. Tocá ☰ para ir a otra sección; tocá afuera para cerrarlo.',
           'En **Presupuesto**, los ítems se ven como tarjetas agrupadas por rubro. Tocá un rubro para abrirlo, tocá la cantidad para cambiarla y tocá ⋮ para ver el detalle y las demás acciones. El total queda siempre abajo: tocalo para ver materiales, mano de obra y precio de venta.',
           'El botón **Rubros** abre el índice a pantalla completa: ahí saltás a un rubro, agregás uno nuevo o cambiás el orden.',
           'Algunas tablas anchas se deslizan de costado con el dedo.',
@@ -728,7 +729,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'guardar',
     category: 'general',
     question: '¿Tengo que tocar «Guardar»?',
-    answer: 'Depende de la pantalla. Si el botón de abajo de la barra lateral dice **Auto-guardado**, esa pantalla se guarda sola. Si dice **Guardar**, tocalo antes de salir o de cerrar la pestaña.',
+    answer: 'Solo donde hay un botón para guardar: **Guardar Cambios** en Ajustes de la obra y Personal de la obra, **Guardar plan** en Planificación y **Guardar** al editar un análisis de precio. Tocalo antes de salir o de cerrar la pestaña. El presupuesto se guarda solo.',
   },
   // Cuenta y obras
   {
@@ -875,6 +876,21 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Análisis de costos: el desglose de cada tarea se vuelve a abrir',
     body: 'Desplegás una tarea y ves cada material, oficio y equipo con su cantidad y su costo por unidad. Desde ahí podés entrar a editar su APU. Además, con la tablet acostada o en una ventana angosta, el presupuesto se ve en tarjetas y el índice de rubros se abre con un botón.',
     articleId: 'analisis-costos',
+  },
+  {
+    id: '2026-12-26-botones-ordenados',
+    date: '2026-12-26',
+    tag: 'mejora',
+    title: 'Menos botones y cada uno en su lugar',
+    body: 'En Inicio, el botón de al lado del nombre ahora abre Ajustes de la obra. Los usuarios y sus permisos tienen su propia pantalla: Empresa → Equipo y permisos. El presupuesto vacío muestra dos formas de empezar y deja el resto en Más opciones. Eliminar obra pasó al pie de Ajustes, lejos de Guardar. Se quitaron el botón Guardar de la barra lateral, que casi siempre estaba apagado, y de Configuración los de restaurar, restablecer y cargar datos de prueba. La descarga de una copia de tus datos sigue ahí.',
+  },
+  {
+    id: '2026-12-26-inicio-y-reporte-completo',
+    date: '2026-12-26',
+    tag: 'mejora',
+    title: 'Inicio más simple y reporte completo en Reportes',
+    body: 'Inicio muestra lo que importa de la obra: el total, el plazo, la curva de avance y los próximos pasos. Las estadísticas de costos, la lista de materiales y las fichas pasaron a Reportes → Obra completa → Reporte completo, que se abre ahí mismo, con vista previa y elección de secciones.',
+    articleId: 'reportes',
   },
   {
     id: '2026-12-26-asistente-celular',

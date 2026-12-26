@@ -247,6 +247,7 @@ export const BudgetGrid: React.FC = () => {
       const task = row.original.originalItem.taskData;
       const comp = buildApuComposition(
         task, yieldsIndex[task.id] ?? [], materialsMap, taskLaborYieldsIndex[task.id] ?? [], laborCategoriesMap, toolYieldsIndex[task.id] ?? [], toolsMap,
+        9, taskCrewYieldsIndex[task.id] ?? [], crewsMap,
       );
       const analysis = calculateUnitPrice(task, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap, 9, taskLaborYieldsIndex);
       const empty = analysis.totalUnitCost === 0 && comp.materials.length + comp.labor.length + comp.tools.length === 0;

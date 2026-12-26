@@ -19,6 +19,7 @@ import {
   exportApuSheets, exportLabor, exportPurchaseList, exportQuoteRequest,
 } from './ReportDocuments';
 import { type BudgetPrintMode, type HubReportId, setReportIntent, takeReportIntent } from './reportIntents';
+import { ExecutiveReportModal } from '../../../components/ExecutiveReport';
 
 type Role = 'admin' | 'project_manager' | 'worker' | 'client';
 const STAFF: Role[] = ['admin', 'project_manager'];
@@ -42,6 +43,13 @@ interface Card {
 }
 
 const SECTIONS: { title: string; hint: string; cards: Card[] }[] = [
+  {
+    title: 'Obra completa',
+    hint: 'Todo junto en un solo documento.',
+    cards: [
+      { title: 'Reporte completo', description: 'Resumen de costos (materiales, mano de obra, equipos, subcontratos e indirectos), gráficos por familia y por rubro, presupuesto, lista de insumos y fichas APU. Elegís las secciones antes de imprimir.', icon: TrendingUp, formats: ['PDF'], roles: ALL, action: { type: 'executive' } },
+    ],
+  },
   {
     title: 'Presupuesto',
     hint: 'Se abren en la vista de impresión del presupuesto, con el modo ya elegido.',
@@ -81,7 +89,6 @@ const SECTIONS: { title: string; hint: string; cards: Card[] }[] = [
     hint: 'Plazos, avance y reportes para presentar.',
     cards: [
       { title: 'Plan de trabajos', description: 'Diagrama de Gantt de la planificación de la obra.', icon: CalendarRange, formats: ['PDF'], roles: FIELD, action: { type: 'planning' } },
-      { title: 'Reporte ejecutivo', description: 'Resumen de la obra con gráficos, presupuesto, materiales y fichas técnicas.', icon: TrendingUp, formats: ['PDF'], roles: ALL, action: { type: 'executive' } },
       { title: 'Presupuesto a una fecha de costos', description: 'Costos de cada ítem recalculados con los precios vigentes a la fecha que elijas.', icon: History, formats: ['Excel', 'CSV'], roles: STAFF, action: { type: 'open', report: 'desglose-fecha' } },
     ],
   },
@@ -105,10 +112,12 @@ export const ReportsHub: React.FC<{ onNavigate: (tab: string) => void }> = ({ on
   const organizationId = activeOrganizationId ?? user?.organizationId ?? '';
   const role = (user?.role ?? 'worker') as Role;
   const [open, setOpen] = useState<HubReportId | null>(null);
+  const [showExecutive, setShowExecutive] = useState(false);
   const yieldsBlocked = useYieldsBlocked();
   useEffect(() => {
     const intent = takeReportIntent('hub');
     if (intent) setOpen(intent.report);
+    if (takeReportIntent('executive')) setShowExecutive(true);
   }, []);
 
   const { project } = erp;
@@ -116,14 +125,16 @@ export const ReportsHub: React.FC<{ onNavigate: (tab: string) => void }> = ({ on
 
   const run = (a: Action) => {
     if (a.type === 'open') return setOpen(a.report);
+    if (a.type === 'executive') return setShowExecutive(true);
     setReportIntent(a.type === 'budget' ? { kind: 'budget', mode: a.mode } : { kind: a.type });
-    onNavigate(a.type === 'budget' ? 'budget' : a.type === 'planning' ? 'planning' : 'dashboard');
+    onNavigate(a.type === 'budget' ? 'budget' : 'planning');
   };
 
   if (open) return <ReportViewer report={open} organizationId={organizationId} onBack={() => setOpen(null)} />;
 
   return (
     <div className="space-y-8 pb-10">
+      {showExecutive && <ExecutiveReportModal onClose={() => setShowExecutive(false)} />}
       <YieldsErrorBanner />
       <div>
         <h1 className="text-2xl font-black text-slate-800 tracking-tight">Reportes</h1>

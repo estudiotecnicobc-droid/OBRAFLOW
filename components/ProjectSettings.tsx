@@ -165,7 +165,7 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
   };
 
   const handleDeleteProject = () => {
-      if (window.confirm("¿Está seguro de eliminar este proyecto permanentemente? Esta acción no se puede deshacer.")) {
+      if (window.confirm("¿Está seguro de eliminar esta obra permanentemente? Esta acción no se puede deshacer.")) {
           deleteProject(project.id);
       }
   };
@@ -302,17 +302,9 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
                 </p>
             </div>
             <div className="flex gap-2">
-                {!laborOnly && (
-                <button 
-                    onClick={handleDeleteProject}
-                    className="flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg text-sm font-bold transition-all"
-                >
-                    <Trash2 size={18} /> Eliminar Proyecto
-                </button>
-                )}
                 <button 
                     id="save-btn"
-                    onClick={handleSave}
+                    onClick={() => handleSave().catch(err => { console.error('[ProjectSettings.handleSave]', err); alert('No se pudo guardar. Revisá la conexión y probá de nuevo.'); })}
                     className="flex items-center gap-2 px-6 py-2 bg-blue-600 text-white hover:bg-blue-700 rounded-lg text-sm font-bold shadow-lg shadow-blue-200 transition-all"
                 >
                     <Save size={18} /> Guardar Cambios
@@ -678,6 +670,21 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
             )}
 
         </div>
+
+        {!laborOnly && (
+        <div className="bg-white p-6 rounded-xl border border-red-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <h3 className="font-bold text-slate-800">Eliminar esta obra</h3>
+                <p className="text-sm text-slate-500">Se borra la obra con su presupuesto y su avance. No se puede deshacer.</p>
+            </div>
+            <button
+                onClick={handleDeleteProject}
+                className="flex items-center justify-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg text-sm font-bold transition-colors shrink-0"
+            >
+                <Trash2 size={18} /> Eliminar obra
+            </button>
+        </div>
+        )}
 
         {/* Crew Editor Modal */}
         {isCrewModalOpen && (
