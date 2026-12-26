@@ -402,7 +402,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
           'Entrá a la pestaña **Análisis de costos**.',
           'Los ítems están agrupados por rubro, igual que en el presupuesto. Desplegá un rubro con la flecha.',
           'Cada fila muestra la cantidad (con su etiqueta), el precio unitario, el subtotal y la incidencia sobre el total.',
-          'Desplegá una tarea para ver su análisis: materiales, mano de obra y equipos.',
+          'Desplegá una tarea con la flecha para ver su análisis: cada material, oficio y equipo con su cantidad y su costo por unidad.',
+          'Para cambiar algo del análisis, tocá **Editar APU** debajo del desglose.',
         ],
       },
       { type: 'p', text: 'La cantidad no se edita acá. Si hacés clic en ella, se abre la planilla de medición.' },
@@ -867,6 +868,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-26-desglose-costos',
+    date: '2026-12-26',
+    tag: 'corrección',
+    title: 'Análisis de costos: el desglose de cada tarea se vuelve a abrir',
+    body: 'Desplegás una tarea y ves cada material, oficio y equipo con su cantidad y su costo por unidad. Desde ahí podés entrar a editar su APU. Además, con la tablet acostada o en una ventana angosta, el presupuesto se ve en tarjetas y el índice de rubros se abre con un botón.',
+    articleId: 'analisis-costos',
+  },
   {
     id: '2026-12-26-asistente-celular',
     date: '2026-12-26',

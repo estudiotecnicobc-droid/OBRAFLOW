@@ -31,4 +31,11 @@ Probar a 360×740, 390×844, acostado (844×390) y tablet vertical (820×1180). 
 - [ ] Planilla de medición, Editar APU y Análisis de costos: todos los campos a la vista.
 - [ ] Imprimir: la hoja entra a lo ancho; Opciones alterna con la configuración. El impreso sale a tamaño normal.
 - [ ] iPhone: tocar un campo no acerca la pantalla.
-- [ ] Escritorio (≥1024 px): Presupuesto igual que antes.
+- [ ] Tablet acostada o ventana de 1024 a 1279 px: Presupuesto en tarjetas, como en el celular.
+- [ ] Escritorio (≥1280 px): Presupuesto con índice y tabla.
+
+## Análisis de costos: desglose
+
+- [ ] Desplegar una tarea muestra materiales, mano de obra y equipos; la suma da el precio unitario de la fila.
+- [ ] «Editar APU» abre el editor de esa tarea; al guardar, cambian el desglose, la fila y el total.
+- [ ] Una tarea sin recursos avisa que están sin cargar.

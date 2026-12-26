@@ -8,6 +8,9 @@ import { QuantitySourceBadge } from './QuantitySourceBadge';
 import { getQuantitySource } from '../utils/quantitySource';
 import { officialRubro } from '../src/features/budgets/rubroMap';
 import { sortRubros } from '../src/features/budgets/rubroGroups';
+import { buildApuComposition } from '../utils/apuComposition';
+import { APUCompositionPanel } from './APUCompositionPanel';
+import { APUBuilder } from './APUBuilder';
 import { useIsCompact } from '../hooks/useMediaQuery';
 import { 
   useReactTable, 
@@ -17,10 +20,8 @@ import {
   flexRender,
   Row
 } from '@tanstack/react-table';
-import { 
-  ChevronRight, ChevronDown, Package, Hammer, Wrench, 
-  Save, Camera, History, ArrowUpRight, ArrowDownRight,
-  TrendingUp, CircleDollarSign, Table as TableIcon, Printer, X, ZoomIn, ZoomOut
+import {
+  ChevronRight, ChevronDown, PenTool, Camera, History, ArrowUpRight, ArrowDownRight, Table as TableIcon, Printer, X, ZoomIn, ZoomOut,
 } from 'lucide-react';
 
 // --- Helper Types for the Grid ---
@@ -41,9 +42,7 @@ interface GridRow {
 // --- Component ---
 export const BudgetGrid: React.FC = () => {
   const { 
-    project, tasks, materials,
-    addTaskYield, updateMaterial, snapshots, createSnapshot,
-    addTaskToolYield, updateTool, updateTask,
+    project, tasks, snapshots, createSnapshot,
     // Indexes
     yieldsIndex, materialsMap, toolYieldsIndex, toolsMap,
     laborCategoriesMap, taskCrewYieldsIndex, crewsMap, taskLaborYieldsIndex,
@@ -51,6 +50,7 @@ export const BudgetGrid: React.FC = () => {
   } = useERP();
 
   const [expanded, setExpanded] = useState({});
+  const [apuTaskId, setApuTaskId] = useState<string | null>(null);
   const [measuringItemId, setMeasuringItemId] = useState<string | null>(null);
   
   // PDF Preview State
@@ -108,7 +108,7 @@ export const BudgetGrid: React.FC = () => {
     });
 
     return result;
-  }, [project.items, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap]);
+  }, [project.items, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap, taskLaborYieldsIndex]);
 
   // 2. Total Project Cost Calculation
   const totalProjectCost = useMemo(() => 
@@ -130,6 +130,8 @@ export const BudgetGrid: React.FC = () => {
             {row.getCanExpand() && (
               <button
                 onClick={row.getToggleExpandedHandler()}
+                aria-expanded={row.getIsExpanded()}
+                aria-label={`${row.getIsExpanded() ? 'Ocultar' : 'Ver'} ${isRubro ? 'las tareas' : 'el desglose'} de ${row.original.name}`}
                 className="p-1 rounded hover:bg-slate-200 text-slate-500 transition-colors"
               >
                 {row.getIsExpanded() ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
@@ -227,6 +229,8 @@ export const BudgetGrid: React.FC = () => {
     state: { expanded },
     onExpandedChange: setExpanded,
     getSubRows: (row) => row.subRows,
+    getRowId: (row) => row.id,
+    getRowCanExpand: () => true,
     getCoreRowModel: getCoreRowModel(),
     getExpandedRowModel: getExpandedRowModel(),
   });
@@ -238,152 +242,27 @@ export const BudgetGrid: React.FC = () => {
   const lastSnapshot = snapshots.length > 0 ? snapshots[0] : null;
   const deviation = lastSnapshot ? totalProjectCost - lastSnapshot.totalCost : 0;
 
-  // --- Sub-Component: Resource Editor (The "Details" View) ---
-  const renderResourceEditor = (row: Row<GridRow>) => {
-      if (row.original.type !== 'task') return null;
-
+  // --- Desglose de la tarea: misma composición que el panel del ítem, solo lectura. Se edita en el APU. ---
+  const renderBreakdown = (row: Row<GridRow>) => {
       const task = row.original.originalItem.taskData;
-      const taskId = task.id;
-
-      // Get current resources linked to this task
-      const taskMats = (yieldsIndex[taskId] || []).map(y => ({ ...y, detail: materialsMap[y.materialId] }));
-      const taskTools = (toolYieldsIndex[taskId] || []).map(y => ({ ...y, detail: toolsMap[y.toolId] }));
+      const comp = buildApuComposition(
+        task, yieldsIndex[task.id] ?? [], materialsMap, taskLaborYieldsIndex[task.id] ?? [], laborCategoriesMap, toolYieldsIndex[task.id] ?? [], toolsMap,
+      );
+      const analysis = calculateUnitPrice(task, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap, 9, taskLaborYieldsIndex);
+      const empty = analysis.totalUnitCost === 0 && comp.materials.length + comp.labor.length + comp.tools.length === 0;
 
       return (
-          <div className="bg-slate-50 p-6 border-b border-slate-200 animate-in slide-in-from-top-2 duration-200 shadow-inner">
-             <div className="flex items-center gap-2 mb-4">
-                <Wrench size={16} className="text-slate-400" />
-                <h4 className="text-xs font-bold uppercase text-slate-500 tracking-widest">Análisis de Recursos (APU) - {task.name}</h4>
-             </div>
-             
-             <div className="bg-white rounded-lg border border-slate-200 overflow-x-auto shadow-sm max-w-4xl">
-                 <table className="w-full text-sm text-left">
-                     <thead className="bg-slate-100 text-xs text-slate-500 font-semibold uppercase">
-                         <tr>
-                             <th className="p-3 pl-4">Recurso</th>
-                             <th className="p-3">Categoría</th>
-                             <th className="p-3 text-right">Rendimiento (Consumo)</th>
-                             <th className="p-3 text-right">Costo Unit. (Base)</th>
-                             <th className="p-3 text-right">Incidencia</th>
-                         </tr>
-                     </thead>
-                     <tbody className="divide-y divide-slate-100">
-                         {/* Mano de Obra (Native Task prop) */}
-                         <tr className="hover:bg-slate-50 group">
-                             <td className="p-3 pl-4 flex items-center gap-2">
-                                 <div className="p-1 bg-emerald-100 text-emerald-600 rounded"><Hammer size={14}/></div>
-                                 <span className="font-medium text-slate-700">Mano de Obra Directa</span>
-                             </td>
-                             <td className="p-3 text-slate-500 text-xs">Labor</td>
-                             <td className="p-3 text-right">
-                                 {/* Yield Editing (Update Task) */}
-                                 <div className="flex items-center justify-end gap-1">
-                                    <input 
-                                        type="number" 
-                                        className="w-16 text-right p-1 border border-transparent hover:border-slate-300 focus:border-blue-500 rounded bg-transparent focus:bg-white focus:ring-0 transition-all font-medium text-slate-700"
-                                        value={task.dailyYield}
-                                        onChange={(e) => updateTask(taskId, { dailyYield: parseFloat(e.target.value) })}
-                                    />
-                                    <span className="text-xs text-slate-400">u/día</span>
-                                 </div>
-                             </td>
-                             <td className="p-3 text-right">
-                                  {/* Cost Editing (Update Task) */}
-                                  <div className="flex items-center justify-end gap-1">
-                                    <span className="text-xs text-slate-400">$</span>
-                                    <input 
-                                        type="number" 
-                                        className="w-20 text-right p-1 border border-transparent hover:border-slate-300 focus:border-blue-500 rounded bg-transparent focus:bg-white focus:ring-0 transition-all font-mono text-slate-600"
-                                        value={task.laborCost}
-                                        onChange={(e) => updateTask(taskId, { laborCost: parseFloat(e.target.value) })}
-                                    />
-                                 </div>
-                             </td>
-                             <td className="p-3 text-right font-mono font-bold text-slate-800">
-                                 ${(task.laborCost || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                             </td>
-                         </tr>
-
-                         {/* Materials */}
-                         {taskMats.map((m) => (
-                             <tr key={m.materialId} className="hover:bg-slate-50 group">
-                                 <td className="p-3 pl-4 flex items-center gap-2">
-                                     <div className="p-1 bg-blue-100 text-blue-600 rounded"><Package size={14}/></div>
-                                     <span className="font-medium text-slate-700">{m.detail?.name}</span>
-                                 </td>
-                                 <td className="p-3 text-slate-500 text-xs">Material</td>
-                                 <td className="p-3 text-right">
-                                    {/* Yield Editing */}
-                                    <div className="flex items-center justify-end gap-1">
-                                        <input 
-                                            type="number" 
-                                            className="w-16 text-right p-1 border border-transparent hover:border-slate-300 focus:border-blue-500 rounded bg-transparent focus:bg-white focus:ring-0 transition-all font-medium text-slate-700"
-                                            value={m.quantity}
-                                            onChange={(e) => addTaskYield({ taskId, materialId: m.materialId, quantity: parseFloat(e.target.value) })}
-                                        />
-                                        <span className="text-xs text-slate-400">{m.detail?.unit}</span>
-                                    </div>
-                                 </td>
-                                 <td className="p-3 text-right">
-                                    {/* Price Editing (Updates MASTER material price) */}
-                                    <div className="flex items-center justify-end gap-1">
-                                        <span className="text-xs text-slate-400">$</span>
-                                        <input 
-                                            type="number" 
-                                            className="w-20 text-right p-1 border border-transparent hover:border-slate-300 focus:border-blue-500 rounded bg-transparent focus:bg-white focus:ring-0 transition-all font-mono text-slate-600"
-                                            value={m.detail?.cost}
-                                            onChange={(e) => m.detail && updateMaterial(m.detail.id, { cost: parseFloat(e.target.value) })}
-                                        />
-                                    </div>
-                                 </td>
-                                 <td className="p-3 text-right font-mono font-bold text-slate-800">
-                                     ${((m.detail?.cost || 0) * m.quantity).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                 </td>
-                             </tr>
-                         ))}
-
-                         {/* Tools */}
-                         {taskTools.map((t) => (
-                             <tr key={t.toolId} className="hover:bg-slate-50 group">
-                                 <td className="p-3 pl-4 flex items-center gap-2">
-                                     <div className="p-1 bg-purple-100 text-purple-600 rounded"><Wrench size={14}/></div>
-                                     <span className="font-medium text-slate-700">{t.detail?.name}</span>
-                                 </td>
-                                 <td className="p-3 text-slate-500 text-xs">Equipo</td>
-                                 <td className="p-3 text-right">
-                                    <div className="flex items-center justify-end gap-1">
-                                        <input 
-                                            type="number" 
-                                            className="w-16 text-right p-1 border border-transparent hover:border-slate-300 focus:border-blue-500 rounded bg-transparent focus:bg-white focus:ring-0 transition-all font-medium text-slate-700"
-                                            value={t.hoursPerUnit}
-                                            onChange={(e) => addTaskToolYield({ taskId, toolId: t.toolId, hoursPerUnit: parseFloat(e.target.value) })}
-                                        />
-                                        <span className="text-xs text-slate-400">hs/u</span>
-                                    </div>
-                                 </td>
-                                 <td className="p-3 text-right">
-                                     <div className="flex items-center justify-end gap-1">
-                                        <span className="text-xs text-slate-400">$</span>
-                                        <input 
-                                            type="number" 
-                                            className="w-20 text-right p-1 border border-transparent hover:border-slate-300 focus:border-blue-500 rounded bg-transparent focus:bg-white focus:ring-0 transition-all font-mono text-slate-600"
-                                            value={t.detail?.costPerHour}
-                                            onChange={(e) => t.detail && updateTool(t.detail.id, { costPerHour: parseFloat(e.target.value) })}
-                                        />
-                                    </div>
-                                 </td>
-                                 <td className="p-3 text-right font-mono font-bold text-slate-800">
-                                     ${((t.detail?.costPerHour || 0) * t.hoursPerUnit).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                 </td>
-                             </tr>
-                         ))}
-                     </tbody>
-                 </table>
-                 <div className="bg-slate-50 p-2 text-center border-t border-slate-200">
-                     <p className="text-[10px] text-slate-400 italic">
-                         Nota: La edición de precios base actualiza el catálogo global. La edición de consumo solo afecta a esta tarea.
-                     </p>
-                 </div>
+          <div className="bg-slate-50 px-3 pb-4 xl:px-12 xl:pb-5">
+             <div className="max-w-3xl bg-white rounded-lg border border-slate-200 px-3 pb-3 xl:px-4 xl:pb-4">
+                 {empty
+                    ? <p className="pt-3 text-sm text-amber-800">Esta tarea todavía no tiene recursos cargados. Completalos en su APU.</p>
+                    : <APUCompositionPanel comp={comp} analysis={analysis} />}
+                 <button
+                    onClick={() => setApuTaskId(task.id)}
+                    className="mt-3 w-full xl:w-auto min-h-[44px] xl:min-h-0 px-4 py-2 flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50"
+                 >
+                    <PenTool size={14} /> Editar APU
+                 </button>
              </div>
           </div>
       );
@@ -392,6 +271,13 @@ export const BudgetGrid: React.FC = () => {
   return (
     <div className="space-y-6">
       {measuringItemId && <MeasurementDrawer budgetItemId={measuringItemId} onClose={() => setMeasuringItemId(null)} />}
+      {apuTaskId && (
+        <div className="!m-0 fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center xl:p-4">
+          <div className="bg-white w-full max-w-5xl h-[100dvh] xl:h-[90vh] xl:rounded-2xl shadow-2xl overflow-hidden">
+            <APUBuilder taskId={apuTaskId} onClose={() => setApuTaskId(null)} />
+          </div>
+        </div>
+      )}
       {askSnapshot && (
         <AskDialog
           title="Fijar una línea base"
@@ -417,7 +303,7 @@ export const BudgetGrid: React.FC = () => {
       `}</style>
 
       {/* Header Panel */}
-      <div className="bg-white p-4 lg:p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col lg:flex-row justify-between lg:items-center gap-4">
+      <div className="bg-white p-4 xl:p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col xl:flex-row justify-between xl:items-center gap-4">
          <div>
             <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
                 <TableIcon className="text-blue-600" /> Análisis de costos
@@ -426,15 +312,15 @@ export const BudgetGrid: React.FC = () => {
          </div>
          
          {/* KPI & Actions */}
-         <div className="grid grid-cols-2 lg:flex lg:items-center gap-2">
-             <div className="col-span-2 flex flex-wrap items-center gap-4 bg-slate-50 p-2 rounded-lg border border-slate-200 lg:mr-2">
-                 <div className="px-2 lg:px-4 lg:border-r border-slate-200">
+         <div className="grid grid-cols-2 xl:flex xl:items-center gap-2">
+             <div className="col-span-2 flex flex-wrap items-center gap-4 bg-slate-50 p-2 rounded-lg border border-slate-200 xl:mr-2">
+                 <div className="px-2 xl:px-4 xl:border-r border-slate-200">
                      <p className="text-[10px] uppercase font-bold text-slate-400">Costo directo</p>
                      <p className="text-xl font-mono font-bold text-slate-800">${totalProjectCost.toLocaleString('es-AR', { maximumFractionDigits: 0 })}</p>
                  </div>
                  
                  {lastSnapshot && (
-                     <div className="px-2 lg:px-4">
+                     <div className="px-2 xl:px-4">
                         <p className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">Vs. {lastSnapshot.name}</p>
                         <div className={`flex items-center gap-1 font-bold font-mono text-sm ${deviation > 0 ? 'text-red-500' : 'text-emerald-500'}`}>
                             {deviation > 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
@@ -446,7 +332,7 @@ export const BudgetGrid: React.FC = () => {
 
              <button 
                 onClick={handleSnapshot}
-                className="flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] lg:min-h-0 bg-slate-900 text-white hover:bg-black rounded-lg text-sm font-bold transition-all shadow-md"
+                className="flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] xl:min-h-0 bg-slate-900 text-white hover:bg-black rounded-lg text-sm font-bold transition-all shadow-md"
                 title="Guardar estado actual como Línea Base"
              >
                  <Camera size={16} /> Snapshot
@@ -454,7 +340,7 @@ export const BudgetGrid: React.FC = () => {
              
              <button 
                 onClick={() => setShowPdfPreview(true)}
-                className="flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] lg:min-h-0 bg-red-600 text-white hover:bg-red-700 rounded-lg text-sm font-bold transition-all shadow-md"
+                className="flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] xl:min-h-0 bg-red-600 text-white hover:bg-red-700 rounded-lg text-sm font-bold transition-all shadow-md"
                 title="Exportar PDF Detallado"
              >
                  <Printer size={16} /> Exportar PDF
@@ -473,7 +359,7 @@ export const BudgetGrid: React.FC = () => {
             return (
                <Fragment key={row.id}>
                   <div className={isRubro ? 'bg-slate-50' : ''}>
-                     <button onClick={row.getToggleExpandedHandler()} aria-expanded={row.getIsExpanded()} disabled={!isRubro}
+                     <button onClick={row.getToggleExpandedHandler()} aria-expanded={row.getIsExpanded()}
                         className={`w-full min-h-[48px] flex items-start gap-2 px-3 text-left ${isRubro ? 'py-3' : 'pt-3 pb-1'}`}>
                         {row.getCanExpand() && (row.getIsExpanded() ? <ChevronDown size={16} className="mt-0.5 shrink-0 text-slate-500" /> : <ChevronRight size={16} className="mt-0.5 shrink-0 text-slate-500" />)}
                         <span className={`flex-1 min-w-0 break-words text-sm leading-snug ${isRubro ? 'font-bold text-slate-800' : 'font-medium text-slate-700'}`}>{r.name}</span>
@@ -492,6 +378,7 @@ export const BudgetGrid: React.FC = () => {
                         </div>
                      )}
                   </div>
+                  {row.getIsExpanded() && !isRubro && renderBreakdown(row)}
                </Fragment>
             );
          })}
@@ -524,7 +411,7 @@ export const BudgetGrid: React.FC = () => {
                       {row.getIsExpanded() && row.original.type === 'task' && (
                           <tr>
                               <td colSpan={columns.length} className="p-0">
-                                  {renderResourceEditor(row)}
+                                  {renderBreakdown(row)}
                               </td>
                           </tr>
                       )}
@@ -568,10 +455,10 @@ export const BudgetGrid: React.FC = () => {
              <style>{`@media print{@page{size:A4 landscape;margin:0;}#bg-print-modal{background-color:white!important;backdrop-filter:none!important;display:block!important;}#bg-print-toolbar{display:none!important;}#bg-print-scroll{display:block!important;overflow:visible!important;background-color:transparent!important;padding:0!important;}#pdf-portal{transform:none!important;zoom:1!important;box-shadow:none!important;width:297mm!important;min-height:auto!important;padding:10mm!important;margin:0 auto!important;}}`}</style>
 
              {/* Toolbar */}
-             <div id="bg-print-toolbar" className="h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-2 px-3 lg:px-6 flex-shrink-0">
+             <div id="bg-print-toolbar" className="h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-2 px-3 xl:px-6 flex-shrink-0">
                 <div className="flex items-center gap-4">
-                   <h3 className="hidden lg:flex font-bold text-slate-800 items-center gap-2"><Printer size={20} className="text-red-600" /> Exportar Presupuesto</h3>
-                   <div className="hidden lg:block h-6 w-px bg-slate-200 mx-2"></div>
+                   <h3 className="hidden xl:flex font-bold text-slate-800 items-center gap-2"><Printer size={20} className="text-red-600" /> Exportar Presupuesto</h3>
+                   <div className="hidden xl:block h-6 w-px bg-slate-200 mx-2"></div>
                    
                    <div className="flex bg-slate-100 rounded-lg p-1 gap-1">
                       <button onClick={() => setPrintScale(s => Math.max(isCompact ? 0.25 : 0.5, s - 0.1))} className="p-1.5 hover:bg-white rounded shadow-sm text-slate-600"><ZoomOut size={16}/></button>
@@ -583,16 +470,16 @@ export const BudgetGrid: React.FC = () => {
                 <div className="flex items-center gap-4">
                     <button 
                        onClick={() => window.print()}
-                       className="flex items-center gap-2 px-4 lg:px-6 py-2 bg-blue-600 text-white rounded-lg font-bold shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all"
+                       className="flex items-center gap-2 px-4 xl:px-6 py-2 bg-blue-600 text-white rounded-lg font-bold shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all"
                     >
-                       <Printer size={18} /> <span className="hidden lg:inline">Imprimir / Guardar PDF</span><span className="lg:hidden">Imprimir</span>
+                       <Printer size={18} /> <span className="hidden xl:inline">Imprimir / Guardar PDF</span><span className="xl:hidden">Imprimir</span>
                     </button>
                     <button onClick={() => setShowPdfPreview(false)} className="p-2 hover:bg-slate-100 rounded-full text-slate-500"><X size={24}/></button>
                 </div>
              </div>
 
              {/* Preview Area (Simulating the PDF Layout) */}
-             <div id="bg-print-scroll" className="flex-1 overflow-auto bg-slate-500/10 p-3 lg:p-8 flex justify-center items-start">
+             <div id="bg-print-scroll" className="flex-1 overflow-auto bg-slate-500/10 p-3 xl:p-8 flex justify-center items-start">
                 <div 
                    id="pdf-portal"
                    className="bg-white shadow-2xl transition-transform origin-top duration-200"

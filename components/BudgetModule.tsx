@@ -21,7 +21,7 @@ export const BudgetModule: React.FC<{ activeTab: string; onNavigate: (tab: strin
   const tab = activeTab === 'measurements' ? 'budget' : activeTab;
   return (
   <div className="space-y-3 md:space-y-4">
-    <div role="tablist" aria-label="Secciones del presupuesto" className="grid grid-cols-3 lg:flex lg:flex-wrap gap-1 border-b border-slate-200 print:hidden">
+    <div role="tablist" aria-label="Secciones del presupuesto" className="grid grid-cols-3 xl:flex xl:flex-wrap gap-1 border-b border-slate-200 print:hidden">
       {TABS.map(t => {
         const selected = tab === t.id;
         return (
@@ -32,7 +32,7 @@ export const BudgetModule: React.FC<{ activeTab: string; onNavigate: (tab: strin
             aria-label={t.label}
             title={t.hint}
             onClick={() => onNavigate(t.id)}
-            className={`flex items-center justify-center gap-2 px-1 lg:px-4 py-3 text-sm font-semibold border-b-[3px] -mb-px transition-colors ${
+            className={`flex items-center justify-center gap-2 px-1 xl:px-4 py-3 text-sm font-semibold border-b-[3px] -mb-px transition-colors ${
               selected ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -41,9 +41,9 @@ export const BudgetModule: React.FC<{ activeTab: string; onNavigate: (tab: strin
                 {t.step}
               </span>
             )}
-            <t.icon size={16} className="hidden lg:block" />
-            <span className="lg:hidden">{t.short}</span>
-            <span className="hidden lg:inline">{t.label}</span>
+            <t.icon size={16} className="hidden xl:block" />
+            <span className="xl:hidden">{t.short}</span>
+            <span className="hidden xl:inline">{t.label}</span>
           </button>
         );
       })}

@@ -533,7 +533,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     }
 
     return { grouped, categoryTotals };
-  }, [project.items, tasks, pinnedRubros, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap]);
+  }, [project.items, tasks, pinnedRubros, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap, taskLaborYieldsIndex]);
 
   // ── Adicionales: con la obra aprobada, lo que no está en la línea base vigente ──
   const isWorks = getProjectStage(project.status) === 'works';
@@ -1338,12 +1338,12 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
               ['interno', 'Interno', 'Desglose completo'],
               ['resumido', 'Por rubros', 'Solo totales de cada rubro'],
           ] as [BudgetPrintMode, string, string][]).map(([mode, label, desc]) => (
-              <button key={mode} role="menuitem" onClick={() => openBudgetPrint(mode)} className="w-full text-left px-4 py-2.5 lg:py-1.5 hover:bg-slate-50 flex items-start gap-2.5">
+              <button key={mode} role="menuitem" onClick={() => openBudgetPrint(mode)} className="w-full text-left px-4 py-2.5 xl:py-1.5 hover:bg-slate-50 flex items-start gap-2.5">
                   <FileText size={15} className="text-slate-400 mt-0.5" />
                   <span><span className="font-semibold text-slate-800 block">{label}</span><span className="text-xs text-slate-500">{desc}</span></span>
               </button>
           ))}
-          <button role="menuitem" onClick={() => openBudgetPrint()} className="w-full text-left px-4 py-2.5 lg:py-1.5 hover:bg-slate-50 text-xs text-slate-500 pl-11">
+          <button role="menuitem" onClick={() => openBudgetPrint()} className="w-full text-left px-4 py-2.5 xl:py-1.5 hover:bg-slate-50 text-xs text-slate-500 pl-11">
               Personalizar columnas y formato…
           </button>
           {onNavigate && (
@@ -1355,12 +1355,12 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                       ['cotizacion', 'Pedido de cotización', Package],
                       ['mano-obra', 'Mano de obra por oficio', HardHat],
                   ] as [HubReportId, string, typeof Package][]).map(([id, label, Icon]) => (
-                      <button key={id} role="menuitem" onClick={() => openHubReport(id)} className="w-full text-left px-4 py-2.5 lg:py-1.5 hover:bg-slate-50 flex items-center gap-2.5 font-semibold text-slate-800">
+                      <button key={id} role="menuitem" onClick={() => openHubReport(id)} className="w-full text-left px-4 py-2.5 xl:py-1.5 hover:bg-slate-50 flex items-center gap-2.5 font-semibold text-slate-800">
                           <Icon size={15} className="text-slate-400" /> {label}
                       </button>
                   ))}
                   <div className="my-2 border-t border-slate-100" />
-                  <button role="menuitem" onClick={() => openHubReport()} className="w-full text-left px-4 py-2.5 lg:py-1.5 hover:bg-slate-50 text-blue-600 font-semibold flex items-center gap-2.5">
+                  <button role="menuitem" onClick={() => openHubReport()} className="w-full text-left px-4 py-2.5 xl:py-1.5 hover:bg-slate-50 text-blue-600 font-semibold flex items-center gap-2.5">
                       <ArrowRight size={15} /> Ver todos los reportes
                   </button>
               </>
@@ -1492,7 +1492,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
           {/* COMPARISON PANEL */}
           {showComparison && (
               <div className={isCompact ? '' : 'flex-1 min-h-0 overflow-auto bg-slate-50/50 p-6'}>
-                  <div className="mb-4 hidden lg:block">
+                  <div className="mb-4 hidden xl:block">
                       <h1 className="text-2xl font-black text-slate-800 tracking-tight">Cómputo y Presupuesto Profesional</h1>
                       <div className="text-sm text-slate-500 mt-1 flex items-center gap-2">
                           <Clock size={14} /> Última actualización: {new Date().toLocaleDateString()}
@@ -1507,7 +1507,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
           {/* SALUD DEL PRESUPUESTO */}
           {/* Mientras cargan los rendimientos los precios no son confiables: no se evalúa. */}
           {!showComparison && !yieldsBlocked && (
-              <div className="lg:px-6 lg:pt-3 shrink-0">
+              <div className="xl:px-6 xl:pt-3 shrink-0">
                   <BudgetHealthBar
                       issues={healthIssues}
                       itemCount={healthRows.length}
@@ -1900,7 +1900,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                       </div>
 
                       {/* Panel Body */}
-                      <div className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-6">
+                      <div className="flex-1 overflow-y-auto p-4 xl:p-6 space-y-6">
                           {configPanel.mode === 'add' && isWorks && (
                               <div role="note" className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                                   <strong>La obra ya está aprobada:</strong> lo que agregues entra como <strong>adicional</strong>.
@@ -2309,8 +2309,8 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
 
           {/* MASTER APU EDITOR MODAL */}
           {apuEditorTaskId && (
-              <div className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center lg:p-4">
-                  <div className="bg-white w-full max-w-5xl h-[100dvh] lg:h-[90vh] lg:rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95">
+              <div className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center xl:p-4">
+                  <div className="bg-white w-full max-w-5xl h-[100dvh] xl:h-[90vh] xl:rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95">
                       <APUBuilder taskId={apuEditorTaskId} onClose={() => setApuEditorTaskId(null)} />
                   </div>
               </div>
@@ -2318,23 +2318,23 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
 
           {/* PRINT PREVIEW MODAL */}
           {showPrintPreview && createPortal((
-              <div className="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center lg:p-4 print:p-0 print:bg-white print:static">
-                  <div className="bg-white w-full max-w-6xl h-[100dvh] lg:h-[90vh] lg:rounded-2xl shadow-2xl overflow-hidden flex flex-col print:h-auto print:w-full print:max-w-none print:shadow-none print:rounded-none">
+              <div className="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center xl:p-4 print:p-0 print:bg-white print:static">
+                  <div className="bg-white w-full max-w-6xl h-[100dvh] xl:h-[90vh] xl:rounded-2xl shadow-2xl overflow-hidden flex flex-col print:h-auto print:w-full print:max-w-none print:shadow-none print:rounded-none">
                       
                       {/* HEADER (Hidden on Print) */}
-                      <div className="p-3 lg:p-4 border-b border-slate-200 flex justify-between items-center gap-2 bg-slate-50 print:hidden">
+                      <div className="p-3 xl:p-4 border-b border-slate-200 flex justify-between items-center gap-2 bg-slate-50 print:hidden">
                           <div>
                               <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
-                                  <Printer size={20} className="text-blue-600 hidden lg:block"/> <span className="lg:hidden">Imprimir</span><span className="hidden lg:inline">Vista Previa de Impresión</span>
+                                  <Printer size={20} className="text-blue-600 hidden xl:block"/> <span className="xl:hidden">Imprimir</span><span className="hidden xl:inline">Vista Previa de Impresión</span>
                               </h3>
-                              <p className="hidden lg:block text-xs text-slate-500">Configure qué columnas desea incluir en el reporte.</p>
+                              <p className="hidden xl:block text-xs text-slate-500">Configure qué columnas desea incluir en el reporte.</p>
                           </div>
-                          <div className="flex items-center gap-2 lg:gap-3">
-                              <button onClick={() => setPrintConfigOpen(v => !v)} aria-expanded={printConfigOpen} className="lg:hidden h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-bold text-slate-700">
+                          <div className="flex items-center gap-2 xl:gap-3">
+                              <button onClick={() => setPrintConfigOpen(v => !v)} aria-expanded={printConfigOpen} className="xl:hidden h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-bold text-slate-700">
                                   {printConfigOpen ? 'Ver hoja' : 'Opciones'}
                               </button>
                               <button onClick={handlePrintBudget} disabled={yieldsBlocked} className="disabled:opacity-50 px-4 py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 flex items-center gap-2 shadow-lg shadow-blue-200">
-                                  <Printer size={16} /> <span className="hidden lg:inline">Imprimir Ahora</span><span className="lg:hidden">Imprimir</span>
+                                  <Printer size={16} /> <span className="hidden xl:inline">Imprimir Ahora</span><span className="xl:hidden">Imprimir</span>
                               </button>
                               <button onClick={() => setShowPrintPreview(false)} className="p-2 hover:bg-slate-200 rounded-full text-slate-400">
                                   <X size={20} />
@@ -2344,7 +2344,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
 
                       <div className="flex flex-1 overflow-hidden print:overflow-visible print:h-auto">
                           {/* SIDEBAR CONFIG (Hidden on Print) */}
-                          <div className={`w-full lg:w-80 bg-slate-50 lg:border-r border-slate-200 p-4 overflow-y-auto print:hidden flex-col gap-6 lg:flex ${printConfigOpen ? 'flex' : 'hidden'}`}>
+                          <div className={`w-full xl:w-80 bg-slate-50 xl:border-r border-slate-200 p-4 overflow-y-auto print:hidden flex-col gap-6 xl:flex ${printConfigOpen ? 'flex' : 'hidden'}`}>
                               
                               {/* Print Mode Selector */}
                               <div>
@@ -2514,7 +2514,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                           </div>
 
                           {/* PREVIEW CONTENT */}
-                          <div className={`flex-1 overflow-auto bg-slate-100 p-3 lg:p-8 print:p-0 print:overflow-visible print:bg-white justify-center lg:flex ${printConfigOpen ? 'hidden' : 'flex'}`}>
+                          <div className={`flex-1 overflow-auto bg-slate-100 p-3 xl:p-8 print:p-0 print:overflow-visible print:bg-white justify-center xl:flex ${printConfigOpen ? 'hidden' : 'flex'}`}>
                               <div
                                 ref={budgetPrintRef}
                                 className={`bg-white shadow-lg border border-slate-200 p-8 print:shadow-none print:border-none print:p-0 transition-all duration-300 origin-top`}
