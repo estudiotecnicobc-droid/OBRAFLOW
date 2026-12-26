@@ -14,8 +14,8 @@ describe('detalles constructivos del asistente', () => {
   });
 
   it('avisa cuando el detalle no es lo que carga el presupuesto', () => {
-    expect(optionDetail('fun', 2)[0].nota).toMatch(/ciclópeo/);
-    expect(optionDetail('tcu', 1)[0].nota).toMatch(/aislación térmica/);
+    expect(optionDetail('fun', 2)[0].nota).toMatch(/viga de fundación/);
+    expect(optionDetail('tcu', 4)[0].nota).toMatch(/alfajías/);
   });
 
   it('sin detalle propio no ofrece uno parecido', () => {

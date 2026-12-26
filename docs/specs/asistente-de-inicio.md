@@ -19,6 +19,13 @@
 - `plainHelp.ts`: qué es cada opción y cada campo difícil, en una línea.
 - Son ilustrativas: no representan detalles constructivos ni conexiones reales.
 
+## Tareas que piden los detalles constructivos
+`detailTemplate.ts` suma lo que las plantillas por rubro no traen (decisión de Gonzalo, 26-dic-2026):
+- Techo plano: barrera de vapor (`OF-CUB-213`) y aislación térmica (`OF-CUB-020`) sobre la superficie de losa. Campo `atl`, «Sí» por defecto.
+- Zapata corrida: armada (`OF-FUN-104`) con hormigón de limpieza (`OF-FUN-001`). Campo `zar`, «Sí» por defecto; en «No» vuelve a la de hormigón ciclópeo (`OF-FUN-002`).
+
+En «Por rubro» no cambia nada.
+
 ## Criterios de estimación
 | Dato | Criterio |
 |---|---|
