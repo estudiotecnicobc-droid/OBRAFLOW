@@ -60,6 +60,19 @@ describe('obra completa desde la superficie', () => {
     expect(qty('casa', { sup: 160, pl: 2 }, 'OF-CUB-020')).toBe(80);
   });
 
+  it('la losa con telgopor cambia el bloque, conserva la capa de compresión y no lleva revoque bajo losa', () => {
+    const t = { sup: 160, pl: 2, los: 3 };
+    expect(qty('casa', t, 'OF-EST-208')).toBe(160);
+    expect(qty('casa', t, 'OF-CUB-018')).toBe(160);
+    expect(codes('casa', t)).not.toContain('OF-CUB-017');
+    expect(codes('casa', { ...t, tci: 1 })).not.toContain('OF-CIE-003');
+    expect(resolveObra(obraType('casa'), { ...t, tci: 1 }).tci).toBe(3);
+    expect(resolveObra(obraType('casa'), { sup: 70 }).tci).toBe(1);
+    expect(codes('casa', { sup: 70 })).not.toContain('OF-EST-208');
+    // Sin losas (una planta con chapa) no entra aunque haya quedado elegida.
+    expect(codes('casa', { sup: 70, tcu: 3, los: 3 })).not.toContain('OF-EST-208');
+  });
+
   it('la zapata corrida va armada, con hormigón de limpieza, salvo que se destilde', () => {
     const port = { sup: 100, sis: 2 };
     const armada = codes('casa', port), ciclopea = codes('casa', { ...port, zar: 0 });
