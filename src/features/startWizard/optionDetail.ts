@@ -19,6 +19,7 @@ const DETAILS: Record<string, [string, string?][]> = {
   'mint-4': [['mam-com15']],
   'los-1': [['ha-los']],
   'los-2': [['ha-lma']],
+  'los-3': [['ha-eps']],
   'tcu-1': [['cub-mem']],
   'tcu-3': [['cub-cha']],
   'tcu-4': [['cub-tej', 'El presupuesto lleva lana de vidrio con foil en lugar de aislación rígida, y no incluye las alfajías.']],

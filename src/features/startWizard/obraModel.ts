@@ -82,6 +82,8 @@ const yes = (key: string, label: string, group: ObraGroup, def: 0 | 1, extra: Pa
 const dormBySurface = (v: V) => (v.sup < 45 ? 1 : v.sup < 90 ? 2 : v.sup < 160 ? 3 : v.sup < 260 ? 4 : 5);
 const bathBySurface = (v: V) => (v.sup < 100 ? 1 : v.sup < 190 ? 2 : 3);
 const heavyRoof = (v: V) => v.tcu <= 2;
+/** Revoque aplicado bajo losa: el telgopor no lo agarra. */
+const plasterCeiling = (v: V) => v.sis !== 3 && heavyRoof(v) && v.los !== 3;
 
 const PISOS: [number, string][] = [[1, 'Cerámico'], [2, 'Porcelanato'], [3, 'Porcelanato de gran formato'], [4, 'Flotante'], [6, 'Vinílico SPC'], [7, 'Madera'], [8, 'Granítico']];
 const VENTANAS: [number, string][] = [[1, 'Aluminio línea media'], [2, 'Aluminio línea alta con DVH'], [3, 'PVC con DVH']];
@@ -130,7 +132,7 @@ const sistema: ObraInput[] = [
     { allowed: v => (v.sis === 3 ? [3, 4, 5, 6] : [1, 2, 3, 4, 5, 6]) }),
   opt('est', 'Estructura del techo', 'sistema', 1, [[1, 'Perfiles galvanizados'], [2, 'Tirantes de madera']],
     { show: v => !heavyRoof(v), allowed: v => (v.sis === 3 ? [1] : [1, 2]) }),
-  opt('los', 'Losas', 'sistema', 1, [[1, 'Viguetas pretensadas'], [2, 'Losa maciza de H°A°']],
+  opt('los', 'Losas', 'sistema', 1, [[1, 'Viguetas pretensadas'], [3, 'Viguetas con ladrillo de telgopor'], [2, 'Losa maciza de H°A°']],
     { show: v => v.sis !== 3 && (heavyRoof(v) || v.pl > 1) }),
   yes('atl', 'Aislación térmica en el techo plano', 'sistema', 1, { show: v => v.sis !== 3 && heavyRoof(v), note: 'Placas de telgopor y barrera de vapor sobre la losa.' }),
   yes('ter', 'Aislación térmica en muros exteriores', 'sistema', 0, { show: v => v.sis !== 3, note: 'Placas de poliestireno. En steel frame ya viene incluida la lana de vidrio.' }),
@@ -145,8 +147,8 @@ const terminaciones: ObraInput[] = [
   opt('tin', 'Revoque interior', 'terminaciones', 1, [[1, 'Grueso y fino a la cal'], [2, 'Grueso con enlucido de yeso'], [3, 'Yeso completo']], { show: v => v.sis !== 3 }),
   opt('tp', 'Piso', 'terminaciones', 1, PISOS),
   opt('tr', 'Revestimiento de baños', 'terminaciones', 1, REVEST),
-  opt('tci', 'Cielorraso', 'terminaciones', v => (v.sis !== 3 && heavyRoof(v) ? 1 : 3), CIELOS,
-    { allowed: v => (v.sis !== 3 && heavyRoof(v) ? [1, 3, 4, 5] : [3, 4, 5]) }),
+  opt('tci', 'Cielorraso', 'terminaciones', v => (plasterCeiling(v) ? 1 : 3), CIELOS,
+    { allowed: v => (plasterCeiling(v) ? [1, 3, 4, 5] : [3, 4, 5]) }),
   opt('tv', 'Ventanas', 'terminaciones', 1, VENTANAS),
   opt('cor', 'Cortinas', 'terminaciones', 1, CORTINAS),
   yes('rej', 'Rejas en ventanas', 'terminaciones', 1),
@@ -345,6 +347,8 @@ function building(v: V): { rubros: RubroInputs; steel?: V; detail?: V } {
   const lb = Math.max(0.8, up(Math.sqrt(div(sp, ncol || 1) * pl * 0.1) * 10 - 1e-9) / 10);
   const stairs = pl - 1;
   const slabs = steel ? 0 : sp * (azotea ? pl : pl - 1);
+  // En la plantilla del rubro 05, 3 es «sin losa»: el telgopor entra como viguetas y cambia el bloque.
+  const eps = slabs > 0 && v.los === 3;
   const sloped = r2(sp * 1.2);
   const windows = v.sven;
   const gasArt = !casa || v.gas === 3 ? 0 : (cocina ? 2 : 1) + ([2, 3].includes(v.tac) ? 1 : 0) + (v.cal === 1 ? up(v.sup / 35) : v.cal >= 2 ? 1 : 0);
@@ -389,7 +393,7 @@ function building(v: V): { rubros: RubroInputs; steel?: V; detail?: V } {
   if (!steel) {
     rubros['05'] = {
       nc: ncol, hc: h * pl, sec: 0.2, lenc: loadBearing ? 0 : per * pl, lvi: lvi * (azotea ? pl : Math.max(pl - 1, 0)), hvi: 0.4,
-      los: slabs > 0 ? v.los : 3, slos: slabs, elos: 0.12, vesc: 1.15 * stairs, nvent: v.nven + pext, kgm: 0, bomba: 0,
+      los: slabs > 0 ? (eps ? 1 : v.los) : 3, slos: slabs, elos: 0.12, vesc: 1.15 * stairs, nvent: v.nven + pext, kgm: 0, bomba: 0,
     };
     rubros['06'] = {
       per, h, pl, ab, mext: v.mext, lint, lhum: r1(Math.min(lint, 3.9 * v.ban + 2.5 * v.toi + (cocina ? 2.5 : 0)) ), mint: v.mint, pint: v.pint, dpl: 0, lana: 1,
@@ -426,6 +430,7 @@ function building(v: V): { rubros: RubroInputs; steel?: V; detail?: V } {
   return {
     rubros,
     detail: {
+      ...(eps ? { seps: slabs } : {}),
       ...(azotea ? { saz: sp, atl: v.atl } : {}),
       ...(strip ? { vzc: r2(lvf * rubros['04'].azc * rubros['04'].hzc), slz: r2(lvf * rubros['04'].azc), zar: v.zar } : {}),
     },
@@ -594,6 +599,7 @@ export function buildObraRows(id: ObraTipo, v: V, templates: readonly QuickTempl
         || (n === '01' && code === 'OF-AUX-002')
         || (n === '16' && v.tcu <= 2 && /^OF-CUB-(008|011|012|014)$/.test(code))
         || (detail?.zar === 1 && code === 'OF-FUN-002')
+        || (!!detail?.seps && code === 'OF-CUB-017')
         || (v.tram === 0 && TRAMITES.has(code))
         || (id === 'reforma' && !v.rs && code === 'OF-SAN-006')
         || (id === 'reforma' && !v.tac && r.rubro.endsWith('Agua caliente'));

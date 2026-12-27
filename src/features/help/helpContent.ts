@@ -871,6 +871,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-27-losa-telgopor',
+    date: '2026-12-27',
+    tag: 'nuevo',
+    title: 'Losa de viguetas con ladrillo de telgopor en el asistente',
+    body: 'En una casa nueva o una ampliación podés elegir la losa de viguetas con ladrillo de telgopor, con su detalle en corte y en 3D. El cielorraso pasa a ser suspendido, porque el revoque directo no agarra sobre el telgopor.',
+    articleId: 'crear-obra',
+  },
+  {
     id: '2026-12-26-aislacion-y-zapata',
     date: '2026-12-26',
     tag: 'mejora',

@@ -26,7 +26,7 @@ export const OPTION_HELP: Record<string, Record<number, string>> = {
     5: 'Techo inclinado con tejas planas de cemento.', 6: 'Chapa con aislante en el medio, ya armada.',
   },
   est: { 1: 'Armazón de acero liviano.', 2: 'Tirantes de madera, pueden quedar a la vista.' },
-  los: { 1: 'Viguetas y bloques con hormigón arriba. Es la más usada en casas.', 2: 'Hormigón macizo con hierros. Lleva más encofrado.' },
+  los: { 1: 'Viguetas y bloques con hormigón arriba. Es la más usada en casas.', 2: 'Hormigón macizo con hierros. Lleva más encofrado.', 3: 'Como la de viguetas, con bloques de telgopor: más liviana. Abajo lleva cielorraso suspendido.' },
   tex: { 1: 'Pared lisa, pintada.', 2: 'Con relieve y color propio: no se pinta.', 3: 'Imita bloques de piedra.', 4: 'Una sola capa con color, aplicada a máquina.' },
   tes: { 1: 'Aislante por fuera con terminación con relieve.', 2: 'Placas grises de cemento, pintadas.', 3: 'Tablas de cemento que imitan madera.' },
   tin: { 1: 'El clásico, a la cal.', 2: 'Terminación bien lisa sobre revoque grueso.', 3: 'Todo de yeso: liso y más rápido.' },

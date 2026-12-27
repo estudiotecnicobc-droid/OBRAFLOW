@@ -8,7 +8,7 @@ const SAME: Record<string, string> = { 'pl-1': 'obra-casa', 'ubic-1': 'obra-ampl
 
 const OPTIONS: Record<string, number[]> = {
   pl: [1, 2], ubic: [1, 2], sis: [1, 2, 3], fun: [1, 2, 3, 4], mext: [1, 2, 3, 4, 5, 6], mint: [1, 2, 3, 4], tcu: [1, 2, 3, 4, 5, 6],
-  est: [1, 2], los: [1, 2], tex: [1, 2, 3, 4], tes: [1, 2, 3], tin: [1, 2, 3], tp: [1, 2, 3, 4, 6, 7, 8], tr: [1, 2, 3], tci: [1, 3, 4, 5],
+  est: [1, 2], los: [1, 2, 3], tex: [1, 2, 3, 4], tes: [1, 2, 3], tin: [1, 2, 3], tp: [1, 2, 3, 4, 6, 7, 8], tr: [1, 2, 3], tci: [1, 3, 4, 5],
   tv: [1, 2, 3], cor: [1, 2], gas: [1, 2], tac: [1, 2, 3, 4], cal: [1, 2, 3], aa: [1, 2],
 };
 

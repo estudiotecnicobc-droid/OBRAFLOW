@@ -14,7 +14,7 @@
 
 ## Imágenes y ayuda para quien no es del rubro
 
-- `public/catalogo/asistente/*.webp`: 88 imágenes (600 × 400) generadas con IA (GPT y Gemini) a partir del pedido `claude/prompt-imagenes-asistente.md` del proyecto. Nombre: `<campo>-<valor>`, `medida-<nombre>`, `obra-<tipo>` y `trabajo-<plantilla>`.
+- `public/catalogo/asistente/*.webp`: 89 imágenes (600 × 400): 88 generadas con IA (GPT y Gemini) a partir del pedido `claude/prompt-imagenes-asistente.md` del proyecto, y `los-3`, retocada a partir de `los-1`. Nombre: `<campo>-<valor>`, `medida-<nombre>`, `obra-<tipo>` y `trabajo-<plantilla>`.
 - `optionImage.ts`: qué imagen le toca a cada opción, medida, tipo de obra y trabajo puntual. Una opción nueva en `obraModel.ts` necesita su imagen; lo controla `optionImage.test.ts`, que también avisa si sobra o falta un archivo.
 - `plainHelp.ts`: qué es cada opción y cada campo difícil, en una línea.
 - Son ilustrativas: no representan detalles constructivos ni conexiones reales.
@@ -23,6 +23,7 @@
 `detailTemplate.ts` suma lo que las plantillas por rubro no traen (decisión de Gonzalo, 26-dic-2026):
 - Techo plano: barrera de vapor (`OF-CUB-213`) y aislación térmica (`OF-CUB-020`) sobre la superficie de losa. Campo `atl`, «Sí» por defecto.
 - Zapata corrida: armada (`OF-FUN-104`) con hormigón de limpieza (`OF-FUN-001`). Campo `zar`, «Sí» por defecto; en «No» vuelve a la de hormigón ciclópeo (`OF-FUN-002`).
+- Losa de viguetas con telgopor (`los: 3`): `OF-EST-208` en lugar de `OF-CUB-017`, con la misma capa de compresión (`OF-CUB-018`). No admite cielorraso aplicado bajo losa, porque el revoque directo no agarra sobre el telgopor.
 
 En «Por rubro» no cambia nada.
 
