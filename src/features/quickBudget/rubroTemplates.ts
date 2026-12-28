@@ -1129,7 +1129,7 @@ export const RUBRO_TEMPLATES: QuickTemplate[] = [
         { name: "Pilar de acometida", includes: "Pilar reglamentario con caja de medidor, protección y puesta a tierra.", scope: "Según reglamento de la distribuidora", unit: "u", qty: 1, include: (v: V) => (n(v["con"] === 1) ? "Sí" : "No") === "Sí", code: "OF-ELE-102" },
         { name: "Línea seccional al tablero", includes: "Cable subterráneo desde el pilar hasta el tablero principal, en caño.", scope: "", unit: "ml", qty: (v: V) => v["lsec"], include: true, code: "OF-ELE-103" },
         { name: "Tablero principal", includes: "Tablero con disyuntores y térmicas por circuito, identificado.", scope: "Mínimo: iluminación, tomas y uso especial", unit: "u", qty: 1, include: true, code: "OF-ELE-104" },
-        { name: "Tablero seccional", includes: "Tablero nuevo con térmicas y disyuntor para el sector.", scope: "Plantas altas o sectores", unit: "u", qty: (v: V) => v["tse"], include: (v: V) => (n(v["tse"] > 0) ? "Sí" : "No") === "Sí", code: "OF-ELE-004" },
+        { name: "Tablero seccional", includes: "Tablero nuevo con un disyuntor y dos térmicas, para un sector de hasta dos circuitos.", scope: "Plantas altas o sectores", unit: "u", qty: (v: V) => v["tse"], include: (v: V) => (n(v["tse"] > 0) ? "Sí" : "No") === "Sí", code: "OF-ELE-004" },
         { name: "Puesta a tierra", includes: "Jabalina con caja de inspección y conductor de protección hasta el tablero.", scope: "Resistencia menor a 10 ohm", unit: "u", qty: 1, include: true, code: "OF-ELE-105" },
       ] },
       { rubro: "26 INSTALACIÓN ELÉCTRICA · Circuitos y bocas", tasks: [
