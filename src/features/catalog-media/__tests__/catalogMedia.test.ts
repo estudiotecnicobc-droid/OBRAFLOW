@@ -6,11 +6,11 @@ import fichas from '../fichas.json';
 const f = (name: string, category: string) => findFicha({ name, category })?.slug ?? null;
 
 describe('catalogMedia', () => {
-  it('carga las 49 fichas', () => { expect(fichas).toHaveLength(49); });
+  it('carga las 59 fichas', () => { expect(fichas).toHaveLength(59); });
 
-  it('las imágenes de cada ficha existen, y quince tienen vista 3D', () => {
+  it('las imágenes de cada ficha existen, y veinticinco tienen vista 3D', () => {
     const con3d = (fichas as Ficha[]).filter(x => ficha3dImage(x));
-    expect(con3d).toHaveLength(15);
+    expect(con3d).toHaveLength(25);
     for (const x of fichas as Ficha[]) expect(existsSync(`public${fichaImage(x)}`)).toBe(true);
     for (const x of con3d) expect(existsSync(`public${ficha3dImage(x)}`)).toBe(true);
   });
@@ -52,6 +52,12 @@ describe('catalogMedia', () => {
     expect(f('Losa de viguetas pretensadas y ladrillo', '05 ESTRUCTURAS RESISTENTES')).toBe('ha-los');
     expect(f('Muro de ladrillo común de 30', '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS')).toBe('mam-com30');
     expect(f('Muro de ladrillo común de 15', '06 MAMPOSTERÍA, Y OTROS CERRAMIENTOS')).toBe('mam-com15');
+  });
+
+  it('asigna fichas a las tareas de madera', () => {
+    expect(f('Estructura de wood frame para muros', '05 ESTRUCTURAS RESISTENTES')).toBe('wf-pan');
+    expect(f('Entrepiso de madera', '05 ESTRUCTURAS RESISTENTES')).toBe('wf-ent');
+    expect(f('Entrepiso seco en steel frame', '05 ESTRUCTURAS RESISTENTES')).toBeNull();
   });
 
   it('no inventa ficha si no hay coincidencia', () => {

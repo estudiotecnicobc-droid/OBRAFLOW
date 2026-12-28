@@ -29,3 +29,9 @@ Cada APU frecuente del catálogo general muestra una ficha técnica: esquema pro
 - `20261226120000_catalogo_detalles_constructivos.sql` suma OF-TAB-201, OF-CAR-204 y OF-CUB-213 con insumos existentes. Los rendimientos de las dos primeras son estimados, a validar.
 - El corte y el 3D de la búsqueda de tareas salen de `public/`: cambian con el deploy. Los de «Ver ficha técnica» cambian al aplicar la migración.
 - Asistente de inicio: las opciones de sistema constructivo muestran «Ver detalle». El vínculo opción → ficha está en `src/features/startWizard/optionDetail.ts`, con una nota cuando el detalle difiere de lo que carga el presupuesto. No cambia cálculos.
+
+## Detalles de wood frame (diciembre 2026)
+- `scripts/detalles/build_wood_frame.py` genera diez detalles en corte y 3D (WF-BAS, WF-PAN, WF-ESQ, WF-TAB, WF-VEN, WF-ENT, WF-TEC, WF-HUM, WF-BAN, WF-BPA), sus datos en `fichas.json` y la migración `20261226140000_fichas_wood_frame.sql`. No editar esos archivos a mano.
+- Dos se ven hoy, en las tareas que ya existen: WF-PAN en OF-EST-228 y WF-ENT en OF-EST-211. Las otras ocho esperan las tareas del módulo wood frame.
+- La migración va después de `20261226130000_corregir_apu_madera.sql`: el dibujo muestra los insumos que esa migración corrige.
+- El Código de Edificación de CABA pide materiales incombustibles en estructura y muros (art. 3.9.9.1 inc. d): las diez fichas avisan, como primera nota, que el sistema no está aceptado ahí.

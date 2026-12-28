@@ -871,6 +871,20 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-detalles-wood-frame',
+    date: '2026-12-26',
+    tag: 'nuevo',
+    title: 'Detalles de construcción en madera',
+    body: 'El muro de wood frame y el entrepiso de madera ya tienen su detalle en corte y en 3D, con notas de obra. Abrilo al buscar la tarea en el presupuesto. Las secciones y las uniones van según cálculo estructural. En la Ciudad de Buenos Aires este sistema no está aceptado: cada detalle lo avisa.',
+  },
+  {
+    id: '2026-12-26-apu-madera',
+    date: '2026-12-26',
+    tag: 'corrección',
+    title: 'Muro de wood frame y entrepiso de madera: insumos corregidos',
+    body: 'El muro de wood frame ahora lleva la solera inferior impregnada y los anclajes a la fundación. El entrepiso de madera usa placa OSB de 18 mm. Los presupuestos que ya cargaste no cambian.',
+  },
+  {
     id: '2026-12-26-aislacion-y-zapata',
     date: '2026-12-26',
     tag: 'mejora',
