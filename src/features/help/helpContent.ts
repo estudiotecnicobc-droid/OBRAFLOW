@@ -875,7 +875,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-12-26',
     tag: 'nuevo',
     title: 'Detalles de construcción en madera',
-    body: 'El muro de wood frame y el entrepiso de madera ya tienen su detalle en corte y en 3D, con notas de obra. Abrilo al buscar la tarea en el presupuesto. Las secciones y las uniones van según cálculo estructural.',
+    body: 'El muro de wood frame y el entrepiso de madera ya tienen su detalle en corte y en 3D, con notas de obra. Abrilo al buscar la tarea en el presupuesto. Las secciones y las uniones van según cálculo estructural. En la Ciudad de Buenos Aires este sistema no está aceptado: cada detalle lo avisa.',
   },
   {
     id: '2026-12-26-apu-madera',

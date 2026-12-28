@@ -14,23 +14,23 @@ from corte_base import SVG  # noqa: E402
 from motor3d import SVG3D  # noqa: E402
 
 REF = "Detalle orientativo. Escuadrías, clavado, anclajes y uniones según cálculo estructural; caños según proyecto sanitario."
-CABA = "El Código de Edificación de la Ciudad de Buenos Aires pide materiales incombustibles en estructura y muros: consultá antes de proyectarlo ahí."
+CABA = "No aceptado en la Ciudad de Buenos Aires: su Código de Edificación exige materiales incombustibles en estructura y muros (art. 3.9.9.1). Solo podría usarse como solución alternativa, si la autoridad la aprueba."
 CORTE, PLANTA, VISTA = (f"{x}. Esquema ilustrativo, sin escala." for x in ("Corte", "Planta", "Vista"))
 
 
 def ficha(unidad, titulo, pie, descripcion, datos, notas):
-    return dict(unidad=unidad, titulo=titulo, pie=pie, descripcion=descripcion, datos=datos, notas=notas)
+    return dict(unidad=unidad, titulo=titulo, pie=pie, descripcion=descripcion, datos=datos, notas=[CABA, *notas])
 
 
 FICHAS = {
     "WF-BAS": ficha("ml", "Wood frame: apoyo del muro en la platea", CORTE,
         "Encuentro del muro de madera con la platea. La madera queda lejos del agua: solera preservada sobre una banda aislante, revestimiento ventilado y vereda más baja.",
         [("Altura sobre el terreno", "20 cm o más"), ("Altura sobre la vereda", "5 cm o más"), ("Solera inferior", "madera preservada para su clase de uso"), ("Vereda", "2 % hacia afuera")],
-        ["La barrera de agua y viento monta por fuera de la babeta.", "Los anclajes de tracción van en los extremos del muro y al lado de los vanos, según cálculo.", "Los herrajes y clavos en contacto con madera preservada tienen que ser compatibles con el tratamiento.", "El film bajo la platea sigue por debajo del borde, con solapes y pases sellados.", CABA]),
+        ["La barrera de agua y viento monta por fuera de la babeta.", "Los anclajes de tracción van en los extremos del muro y al lado de los vanos, según cálculo.", "Los herrajes y clavos en contacto con madera preservada tienen que ser compatibles con el tratamiento.", "El film bajo la platea sigue por debajo del borde, con solapes y pases sellados."]),
     "WF-PAN": ficha("m²", "Bastidor de wood frame con ventana", VISTA,
         "Estructura del muro: montantes de madera entre soleras, dintel sobre el vano y placa OSB que rigidiza.",
         [("Separación de montantes", "40 cm a eje"), ("Clavado de la placa OSB", "15 cm en bordes y 30 cm en el medio, o según cálculo"), ("Junta entre placas", "3 mm, siempre con madera detrás"), ("Dintel y escuadrías", "según cálculo")],
-        ["Las juntas de las dos soleras superiores van desfasadas.", "Los montantes cortos sostienen el dintel; al costado va uno entero.", "Los montantes de arriba y abajo del vano siguen la misma modulación.", "La solera que apoya en hormigón es de madera preservada.", "La placa OSB, la aislación y el emplacado se presupuestan aparte.", CABA]),
+        ["Las juntas de las dos soleras superiores van desfasadas.", "Los montantes cortos sostienen el dintel; al costado va uno entero.", "Los montantes de arriba y abajo del vano siguen la misma modulación.", "La solera que apoya en hormigón es de madera preservada.", "La placa OSB, la aislación y el emplacado se presupuestan aparte."]),
     "WF-ESQ": ficha("ml", "Wood frame: esquina exterior", PLANTA,
         "Unión de dos muros exteriores. El montante girado da apoyo a la placa de yeso y deja lugar para la aislación en el rincón.",
         [("Aislación", "lana de vidrio de 90 mm"), ("Cámara ventilada", "listones de 2 cm"), ("Unión entre muros", "según cálculo")],
@@ -46,7 +46,7 @@ FICHAS = {
     "WF-ENT": ficha("m²", "Entrepiso de madera sobre muro de wood frame", CORTE,
         "Las vigas apoyan en la doble solera del muro de abajo y el muro de arriba se arma sobre la placa del entrepiso.",
         [("Vigas", "alto, separación y luz según cálculo"), ("Placa", "OSB de 18 mm, pegada y clavada"), ("Apoyo de la viga", "según cálculo"), ("Unión entre plantas", "flejes, según cálculo")],
-        ["Los montantes de arriba van alineados con las vigas y los montantes de abajo.", "La banda de transición une las membranas interiores de las dos plantas y tiene que dejar pasar el vapor.", "Poné lana contra la viga de borde, entre las vigas.", "El piso, el cielorraso y la aislación se presupuestan aparte.", CABA]),
+        ["Los montantes de arriba van alineados con las vigas y los montantes de abajo.", "La banda de transición une las membranas interiores de las dos plantas y tiene que dejar pasar el vapor.", "Poné lana contra la viga de borde, entre las vigas.", "El piso, el cielorraso y la aislación se presupuestan aparte."]),
     "WF-TEC": ficha("ml", "Wood frame: muro, techo de chapa y alero", CORTE,
         "Apoyo del techo de madera en el muro, con cámara ventilada bajo la chapa y babeta que descarga en la canaleta.",
         [("Tirantes", "según cálculo"), ("Cámara bajo la chapa", "entrada en el alero, salida en la cumbrera"), ("Fijación al muro", "conectores, según cálculo de viento")],
