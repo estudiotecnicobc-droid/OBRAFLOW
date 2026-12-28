@@ -65,7 +65,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
         { name: "Distribución de agua fría", includes: "Caños de agua fría nuevos desde la llave del local hasta cada artefacto.", scope: "Termofusión desde la llave del local hasta bacha y lavarropas", unit: "ml", qty: 4, include: true, code: "OF-SAN-001" },
         { name: "Distribución de agua caliente", includes: "Caños de agua caliente nuevos desde el termotanque o calefón hasta cada artefacto.", scope: "Termofusión desde el termotanque o calefón", unit: "ml", qty: 4, include: true, code: "OF-SAN-002" },
         { name: "Llaves de paso", includes: "Llaves para cortar el agua fría y caliente del local.", scope: "Agua fría y caliente", unit: "u", qty: 2, include: true, code: "OF-SAN-003" },
-        { name: "Desagüe de pileta de cocina", includes: "Caño de desagüe desde la pileta hasta la cámara o pileta de patio.", scope: "PVC 40/50 hasta la pileta de patio o cámara", unit: "ml", qty: 3, include: true, code: "OF-SAN-004" },
+        { name: "Desagüe de pileta de cocina", includes: "Caño de desagüe de 63 mm desde la pileta hasta la boca de acceso o la cámara.", scope: "PVC 63 hasta la boca de acceso o cámara", unit: "ml", qty: 3, include: true, code: "OF-SAN-004" },
         { name: "Conexión para lavarropas o lavavajillas", includes: "Toma de agua y desagüe con sifón para conectar el equipo. Opcional.", scope: "Toma de agua y desagüe con sifón", unit: "u", qty: 1, include: false, code: "OF-SAN-005", note: "Opcional" },
         { name: "Prueba hidráulica", includes: "Probar las cañerías con presión antes de tapar las canaletas.", scope: "Con presión antes de cerrar canaletas", unit: "gl", qty: 1, include: true, code: "OF-SAN-006" },
       ] },
@@ -530,7 +530,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
       ] },
       { rubro: "26 INSTALACIÓN ELÉCTRICA", tasks: [
         { name: "Circuito nuevo desde el tablero", includes: "Línea nueva desde el tablero con su protección.", scope: "Cañería, cable y protección", unit: "gl", qty: 1, include: (v: V) => (v.cir === 1), code: "OF-ELE-002" },
-        { name: "Tablero seccional", includes: "Tablero nuevo con térmicas y disyuntor para el sector.", scope: "Gabinete, térmicas y disyuntor", unit: "u", qty: 1, include: (v: V) => (v.tab === 1), code: "OF-ELE-004" },
+        { name: "Tablero seccional", includes: "Tablero nuevo con un disyuntor y dos térmicas, para un sector de hasta dos circuitos.", scope: "Gabinete, térmicas y disyuntor", unit: "u", qty: 1, include: (v: V) => (v.tab === 1), code: "OF-ELE-004" },
         { name: "Bocas de tomacorriente, iluminación y llaves", includes: "Caja, caño, cable y módulo en cada punto eléctrico.", scope: "Cañería, cableado y módulo", unit: "u", qty: (v: V) => v.bocas, include: true, code: "OF-ELE-007" },
         { name: "Tomas especiales con línea propia", includes: "Línea propia de 20 A para aire acondicionado u horno.", scope: "20 A", unit: "u", qty: (v: V) => v.esp, include: true, code: "OF-ELE-010" },
         { name: "Verificación de puesta a tierra", includes: "Medir la puesta a tierra y corregirla si no cumple.", scope: "Medición y adecuación", unit: "gl", qty: 1, include: true, code: "OF-ELE-012" },

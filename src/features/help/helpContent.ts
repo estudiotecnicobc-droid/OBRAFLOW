@@ -871,6 +871,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-28-apu-instalaciones',
+    date: '2026-12-28',
+    tag: 'corrección',
+    title: 'Catálogo: cable, desagüe de cocina y gas por termofusión corregidos',
+    body: 'Las bocas y las líneas eléctricas ahora cuentan el cable de tierra en todo el recorrido. El desagüe de la pileta de cocina lleva caño de 63, y la cañería de gas por termofusión, sus propios accesorios. Si modificaste alguna de estas tareas en tu catálogo, queda como la dejaste. Los presupuestos que ya tenés no cambian.',
+  },
+  {
     id: '2026-12-26-aislacion-y-zapata',
     date: '2026-12-26',
     tag: 'mejora',
