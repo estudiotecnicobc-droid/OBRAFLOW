@@ -28,7 +28,7 @@ const SIDEBAR_KEY = 'obraflow_sidebar_open';
 export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTab }) => {
   const { user, logout, isMasterAdmin } = useAuth();
   const { project, exitProject } = useERP();
-  const { saveHandler } = useSave();
+  const { saveHandler, requestLeave } = useSave();
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'ok' | 'error'>('idle');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
     try { return localStorage.getItem(SIDEBAR_KEY) !== '0'; } catch { return true; }
@@ -161,7 +161,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
                   <Building size={10} /> Proyecto activo
                 </span>
                 <button
-                  onClick={exitProject}
+                  onClick={() => requestLeave(exitProject)}
                   className="text-[10px] bg-slate-700 hover:bg-blue-600 text-slate-200 hover:text-white px-2 py-1 rounded transition-colors flex items-center gap-1"
                   title="Cambiar de proyecto"
                 >
@@ -195,7 +195,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
                 <PanelLeftOpen size={18} />
               </button>
               <button
-                onClick={exitProject}
+                onClick={() => requestLeave(exitProject)}
                 title={`${project.name} · cambiar de proyecto`}
                 aria-label={`${project.name}: cambiar de proyecto`}
                 className="w-10 h-10 rounded-lg overflow-hidden ring-1 ring-slate-700 hover:ring-blue-500"
@@ -284,7 +284,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
 
         <div className={`border-t border-slate-800 space-y-2 bg-slate-900 ${expanded ? 'p-4' : 'p-2'}`}>
           <button
-            onClick={logout}
+            onClick={() => requestLeave(logout)}
             title={expanded ? undefined : 'Cerrar sesión'}
             aria-label={expanded ? undefined : 'Cerrar sesión'}
             className="w-full flex items-center justify-center gap-2 text-slate-400 hover:text-red-400 text-xs font-bold px-2 py-2 hover:bg-slate-800 rounded-lg transition-colors min-h-[40px]"

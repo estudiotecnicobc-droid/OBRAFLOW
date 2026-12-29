@@ -666,7 +666,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       },
       { type: 'p', text: 'Para que los análisis tomen la escala UOCRA, tocá **Usar estos valores en mis oficios**: elegís a qué categoría corresponde cada oficio, ves el valor de antes y el nuevo, y confirmás. Si no tenés oficios, crea los cuatro de la UOCRA.' },
       { type: 'p', text: 'Las empresas nuevas empiezan con las cuatro categorías de la UOCRA, el ayudante de hormigón y los gremios más usados (con tarifa de gremio, sin cargas). Tienen los mismos nombres que usa el Catálogo ObraFlow, así los análisis que copies los encuentran.' },
-      { type: 'p', text: 'Quiénes trabajan en cada obra se carga aparte, en **Personal de la obra**.' },
+      { type: 'p', text: 'Quiénes trabajan en cada obra se carga aparte, en **Personal de la obra**. Cada cambio se guarda solo.' },
       { type: 'warn', text: 'Si un análisis muestra «Oficio no encontrado», ese oficio no está en tu lista: agregalo en **Oficios y cuadrillas** con su costo para que la tarea no quede subvaluada.' },
     ],
   },
@@ -730,7 +730,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'guardar',
     category: 'general',
     question: '¿Tengo que tocar «Guardar»?',
-    answer: 'Solo donde hay un botón para guardar: **Guardar Cambios** en Ajustes de la obra y Personal de la obra, **Guardar plan** en Planificación y **Guardar** al editar un análisis de precio. Tocalo antes de salir o de cerrar la pestaña. El presupuesto se guarda solo.',
+    answer: 'Solo donde hay un botón para guardar: **Guardar Cambios** en Ajustes de la obra, **Guardar plan** en Planificación y **Guardar** al editar un análisis de precio. Tocalo antes de salir o de cerrar la pestaña; en Ajustes de la obra, si te olvidás, te avisa antes de salir. El presupuesto y el personal de la obra se guardan solos.',
   },
   // Cuenta y obras
   {
@@ -876,6 +876,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-29-personal-se-guarda-solo',
+    date: '2026-12-29',
+    tag: 'corrección',
+    title: 'El personal de la obra se guarda solo',
+    body: 'En Personal de la obra ya no hace falta tocar «Guardar Cambios»: cada cambio se guarda al momento, aunque pases a otra pantalla. En Ajustes de la obra, si salís con cambios sin guardar, te preguntamos antes de perderlos.',
+    articleId: 'personal-cuadrillas',
+  },
   {
     id: '2026-12-29-sin-simulador-aceleracion',
     date: '2026-12-29',

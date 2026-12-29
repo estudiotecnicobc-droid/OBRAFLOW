@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { ERPProvider, useERP } from './context/ERPContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
@@ -31,7 +31,7 @@ import { UpdatePassword } from './components/UpdatePassword';
 import { InvitationAccept } from './components/InvitationAccept';
 import { BillingSuccess } from './src/features/billing/BillingSuccess';
 import { Role } from './types';
-import { SaveProvider } from './context/SaveContext';
+import { SaveProvider, useSave } from './context/SaveContext';
 import { ReportsHub } from './src/features/reports/ReportsHub';
 import { HelpCenter } from './src/features/help/HelpCenter';
 
@@ -60,7 +60,9 @@ const ProtectedRoute: React.FC<{
 const AppContent = () => {
   const { user, loading, needsOrganization, isMasterAdmin, isPasswordRecovery, clearPasswordRecovery } = useAuth();
   const { activeProjectId, project } = useERP();
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTabState] = useState('dashboard');
+  const { requestLeave } = useSave();
+  const setActiveTab = useCallback((tab: string) => requestLeave(() => setActiveTabState(tab)), [requestLeave]);
   const [openedLocked, setOpenedLocked] = useState<string[]>([]);
   const [loginMode, setLoginMode] = useState<'signin' | 'signup' | null>(null);
   const legalDoc = legalDocFromPath(window.location.pathname);

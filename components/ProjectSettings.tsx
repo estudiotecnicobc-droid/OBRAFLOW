@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useERP } from '../context/ERPContext';
 import { DemoProjectActions } from './DemoProjectActions';
 import { useSave } from '../context/SaveContext';
@@ -6,13 +6,14 @@ import { generateId } from '../utils/generateId';
 import { Building, MapPin, User, Calendar, Save, CreditCard, Briefcase, CheckCircle, Ruler, Component, Layers, ArrowDownCircle, BookOpen, Clock, CalendarX, Plus, Trash2, FolderOpen, Bookmark, DollarSign, Users, HardHat, UserPlus, Download, Upload, Edit, X } from 'lucide-react';
 import { CONSTRUCTION_SYSTEMS, STRUCTURE_TYPES, FOUNDATION_TYPES, PROJECT_TEMPLATES, DEFAULT_PRICING_CONFIG } from '../constants';
 import { projectsService } from '../services/projectsService';
+import { createAutosaver, AutosaveStatus } from '../services/autosaver';
 import { Holiday, ProjectLaborDefinition, ProjectCrewDefinition, CalendarPreset, Crew, CrewComposition } from '../types';
 
 type Tab = 'general' | 'financial' | 'calendar' | 'labor';
 
 export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) => {
   const { project, updateProjectSettings, loadTemplate, calendarPresets, addCalendarPreset, applyCalendarPreset, deleteProject, laborCategories, crews, laborCategoriesMap, addCrew, updateCrew, removeCrew } = useERP();
-  const { registerSave, unregisterSave } = useSave();
+  const { registerSave, unregisterSave, setUnsaved } = useSave();
   const [activeTab, setActiveTab] = useState<Tab>(initialTab ?? 'general');
   const laborOnly = initialTab === 'labor';
 
@@ -56,32 +57,53 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
   const [laborForce, setLaborForce] = useState<ProjectLaborDefinition[]>([]);
   const [assignedCrews, setAssignedCrews] = useState<ProjectCrewDefinition[]>([]);
 
+  // Última versión guardada de los ajustes, para saber si hay cambios sin guardar.
+  const settingsSnapshot = JSON.stringify([formData, pricingData, workingDays, nonWorkingDates]);
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
+  const hasUnsavedSettings = !laborOnly && savedSnapshot !== null && settingsSnapshot !== savedSnapshot;
+
+  const [staffStatus, setStaffStatus] = useState<AutosaveStatus>('idle');
+  const [staffSaver] = useState(() => createAutosaver(setStaffStatus));
+
+  const loadedProjectId = useRef<string | null>(null);
+  const keepEdits = useRef(false);
+  keepEdits.current = hasUnsavedSettings;
+
   useEffect(() => {
-      if (project) {
-          setFormData({
-              name: project.name || '',
-              client: project.client || '',
-              address: project.address || '',
-              companyName: project.companyName || '',
-              startDate: project.startDate || '',
-              endDate: project.endDate || '', // Load endDate
-              currency: project.currency || '$',
-              surface: project.surface?.toString() || '',
-              constructionSystem: project.constructionSystem || '',
-              structureType: project.structureType || '',
-              foundationType: project.foundationType || '',
-              workdayHours: project.workdayHours || 9,
-              workdayStartTime: project.workdayStartTime || "08:00",
-              workdayEndTime: project.workdayEndTime || "17:00",
-              lunchBreakDuration: project.lunchBreakDuration || 60
-          });
-          setPricingData(project.pricing || DEFAULT_PRICING_CONFIG);
-          setWorkingDays(project.workingDays || [1,2,3,4,5]);
-          setNonWorkingDates(project.nonWorkingDates || []);
-          setLaborForce(project.laborForce || []);
-          setAssignedCrews(project.assignedCrews || []);
-      }
-  }, [project]);
+      if (!project) return;
+      // El proyecto cambia también cuando cargan o cambian sus ítems: eso no puede pisar lo que se está editando.
+      const sameProject = loadedProjectId.current === project.id;
+      if (sameProject && (keepEdits.current || staffSaver.hasUnsaved())) return;
+      loadedProjectId.current = project.id;
+
+      const form = {
+          name: project.name || '',
+          client: project.client || '',
+          address: project.address || '',
+          companyName: project.companyName || '',
+          startDate: project.startDate || '',
+          endDate: project.endDate || '',
+          currency: project.currency || '$',
+          surface: project.surface?.toString() || '',
+          constructionSystem: project.constructionSystem || '',
+          structureType: project.structureType || '',
+          foundationType: project.foundationType || '',
+          workdayHours: project.workdayHours || 9,
+          workdayStartTime: project.workdayStartTime || "08:00",
+          workdayEndTime: project.workdayEndTime || "17:00",
+          lunchBreakDuration: project.lunchBreakDuration || 60
+      };
+      const pricing = project.pricing || DEFAULT_PRICING_CONFIG;
+      const days = project.workingDays || [1,2,3,4,5];
+      const holidays = project.nonWorkingDates || [];
+      setFormData(form);
+      setPricingData(pricing);
+      setWorkingDays(days);
+      setNonWorkingDates(holidays);
+      setSavedSnapshot(JSON.stringify([form, pricing, days, holidays]));
+      setLaborForce(project.laborForce || []);
+      setAssignedCrews(project.assignedCrews || []);
+  }, [project, staffSaver]);
 
   const handleSave = useCallback(async () => {
       const updates = {
@@ -90,11 +112,15 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
           pricing: pricingData,
           workingDays,
           nonWorkingDates,
-          laborForce,
-          assignedCrews,
       };
+      setSavedSnapshot(settingsSnapshot);
       updateProjectSettings(updates);                            // optimista: local state + fire-and-forget Supabase
-      await projectsService.update(project.id, updates);        // awaitable: propaga error real al botón global
+      try {
+          await projectsService.update(project.id, updates);    // awaitable: propaga error real al botón global
+      } catch (err) {
+          setSavedSnapshot('');                                  // sigue sin guardar
+          throw err;
+      }
       // Feedback para el botón interno de la vista
       const btn = document.getElementById('save-btn');
       if (btn) {
@@ -102,12 +128,42 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
           btn.innerText = 'Guardado!';
           setTimeout(() => { btn.innerText = orig; }, 2000);
       }
-  }, [formData, pricingData, workingDays, nonWorkingDates, laborForce, assignedCrews, updateProjectSettings, project.id]);
+  }, [formData, pricingData, workingDays, nonWorkingDates, settingsSnapshot, updateProjectSettings, project.id]);
 
   useEffect(() => {
+      if (laborOnly) return;
       registerSave(handleSave);
       return () => unregisterSave();
-  }, [handleSave, registerSave, unregisterSave]);
+  }, [laborOnly, handleSave, registerSave, unregisterSave]);
+
+  useEffect(() => {
+      setUnsaved(hasUnsavedSettings);
+      return () => setUnsaved(false);
+  }, [hasUnsavedSettings, setUnsaved]);
+
+  // Personal: se guarda solo; al salir de la pantalla o cambiar de obra se guarda sin esperar.
+  const saveStaff = (nextLabor: ProjectLaborDefinition[], nextCrews: ProjectCrewDefinition[]) => {
+      setLaborForce(nextLabor);
+      setAssignedCrews(nextCrews);
+      const updates = { laborForce: nextLabor, assignedCrews: nextCrews };
+      const projectId = project.id;
+      staffSaver.schedule(async () => {
+          updateProjectSettings(updates);
+          await projectsService.update(projectId, updates);
+      });
+  };
+
+  useEffect(() => () => {
+      staffSaver.flush().then(() => {
+          if (staffSaver.hasUnsaved()) alert('No se pudo guardar el personal de la obra. Revisá la conexión y volvé a cargarlo.');
+      });
+  }, [project.id, staffSaver]);
+
+  useEffect(() => {
+      const warn = (e: BeforeUnloadEvent) => { if (staffSaver.hasUnsaved()) e.preventDefault(); };
+      window.addEventListener('beforeunload', warn);
+      return () => window.removeEventListener('beforeunload', warn);
+  }, [staffSaver]);
 
   // --- Calendar Logic ---
   const toggleWorkingDay = (dayIndex: number) => {
@@ -172,31 +228,21 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
 
   // --- Labor Management Handlers ---
   const updateLaborCount = (id: string, delta: number) => {
-      setLaborForce(prev => {
-          const existing = prev.find(l => l.laborCategoryId === id);
-          if (existing) {
-              const newCount = Math.max(0, existing.count + delta);
-              if (newCount === 0) return prev.filter(l => l.laborCategoryId !== id);
-              return prev.map(l => l.laborCategoryId === id ? { ...l, count: newCount } : l);
-          } else if (delta > 0) {
-              return [...prev, { laborCategoryId: id, count: delta }];
-          }
-          return prev;
-      });
+      const count = Math.max(0, (laborForce.find(l => l.laborCategoryId === id)?.count || 0) + delta);
+      const exists = laborForce.some(l => l.laborCategoryId === id);
+      const next = exists
+          ? laborForce.map(l => l.laborCategoryId === id ? { ...l, count } : l)
+          : [...laborForce, { laborCategoryId: id, count }];
+      saveStaff(next.filter(l => l.count > 0), assignedCrews);
   };
 
   const updateCrewCount = (id: string, delta: number) => {
-      setAssignedCrews(prev => {
-          const existing = prev.find(c => c.crewId === id);
-          if (existing) {
-              const newCount = Math.max(0, existing.count + delta);
-              if (newCount === 0) return prev.filter(c => c.crewId !== id);
-              return prev.map(c => c.crewId === id ? { ...c, count: newCount } : c);
-          } else if (delta > 0) {
-              return [...prev, { crewId: id, count: delta }];
-          }
-          return prev;
-      });
+      const count = Math.max(0, (assignedCrews.find(c => c.crewId === id)?.count || 0) + delta);
+      const exists = assignedCrews.some(c => c.crewId === id);
+      const next = exists
+          ? assignedCrews.map(c => c.crewId === id ? { ...c, count } : c)
+          : [...assignedCrews, { crewId: id, count }];
+      saveStaff(laborForce, next.filter(c => c.count > 0));
   };
 
   // Calculate Daily Labor Cost of Defined Force
@@ -301,7 +347,19 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
                         : 'Datos generales y técnicos, financieros y calendario de la obra.'}
                 </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-3">
+                {laborOnly ? (
+                    <p className="text-sm text-slate-500 flex items-center gap-2" role="status">
+                        {staffStatus === 'saving' ? 'Guardando…'
+                            : staffStatus === 'error' ? <span className="text-red-600">No se pudo guardar.</span>
+                            : staffStatus === 'saved' ? <><CheckCircle size={16} className="text-emerald-600" /> Guardado</>
+                            : 'Los cambios se guardan solos.'}
+                        {staffStatus === 'error' && (
+                            <button type="button" onClick={() => { setStaffStatus('saving'); staffSaver.flush(); }} className="font-bold text-blue-600 hover:underline">Reintentar</button>
+                        )}
+                    </p>
+                ) : (<>
+                {hasUnsavedSettings && <span className="text-sm text-amber-700">Cambios sin guardar</span>}
                 <button 
                     id="save-btn"
                     onClick={() => handleSave().catch(err => { console.error('[ProjectSettings.handleSave]', err); alert('No se pudo guardar. Revisá la conexión y probá de nuevo.'); })}
@@ -309,6 +367,7 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
                 >
                     <Save size={18} /> Guardar Cambios
                 </button>
+                </>)}
             </div>
         </div>
 
@@ -662,7 +721,7 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
                             </div>
 
                             <div className="mt-6 p-3 bg-slate-700 rounded-lg text-xs text-slate-300 leading-relaxed">
-                                <p>Este plantel estará disponible para ser asignado en el módulo de Planificación para cálculos de rendimiento real.</p>
+                                <p>Es una referencia del costo diario del plantel. No cambia el presupuesto ni las duraciones de Planificación.</p>
                             </div>
                         </div>
                     </div>
