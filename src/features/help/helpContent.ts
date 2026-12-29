@@ -734,6 +734,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   // Cuenta y obras
   {
+    id: 'ingresar-google',
+    category: 'cuenta',
+    question: '¿Puedo entrar con mi cuenta de Google?',
+    answer: 'Sí. En la pantalla de ingreso, tocá **Continuar con Google**. La primera vez solo te pedimos el nombre de tu empresa. Si ya tenías cuenta con ese mismo email, entrás a la de siempre, con tus obras.',
+  },
+  {
     id: 'reiniciar-ejemplo',
     category: 'cuenta',
     question: '¿Cómo vuelvo a empezar la obra de ejemplo?',
@@ -870,6 +876,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-29-ingreso-google',
+    date: '2026-12-29',
+    tag: 'nuevo',
+    title: 'Entrá con tu cuenta de Google',
+    body: 'Ahora podés registrarte e ingresar con «Continuar con Google», sin crear una contraseña. La primera vez solo te pedimos el nombre de tu empresa. Si ya tenías cuenta con ese mismo email, entrás a la de siempre. El ingreso con email y contraseña sigue igual.',
+  },
   {
     id: '2026-12-26-aislacion-y-zapata',
     date: '2026-12-26',

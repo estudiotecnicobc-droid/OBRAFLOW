@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { Session } from '@supabase/supabase-js';
 import { supabase } from '../services/supabaseClient';
 import { authService } from '../services/authSupabaseService';
@@ -25,8 +25,13 @@ interface AuthContextType {
     fullName: string,
     orgName: string,
   ) => Promise<{ error: string | null }>;
+  signInWithGoogle: (idToken: string, nonce: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   setActiveOrganization: (organizationId: string) => void;
+
+  // Sesión iniciada sin empresa (primer ingreso con Google o alta que quedó a medias)
+  needsOrganization: boolean;
+  completeSignup: (fullName: string, orgName: string) => Promise<{ error: string | null }>;
 
   // Alias de compatibilidad con el código existente
   logout: () => Promise<void>;
@@ -72,7 +77,7 @@ function buildUser(
   const systemRole: SystemRole = profile?.systemRole ?? 'user';
   return {
     id: session.user.id,
-    name: profile?.fullName ?? session.user.email ?? 'Usuario',
+    name: profile?.fullName ?? session.user.user_metadata?.full_name ?? session.user.email ?? 'Usuario',
     email: session.user.email ?? '',
     role,
     organizationId: activeOrgId,
@@ -90,6 +95,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [memberships, setMemberships] = useState<OrganizationMember[]>([]);
   const [activeOrganizationId, setActiveOrganizationId] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  const [needsOrganization, setNeedsOrganization] = useState(false);
+  // Durante el alta con email la sesión existe unos instantes antes que la empresa.
+  const signingUp = useRef(false);
   // Early detection from URL hash so the recovery screen shows without a flash
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(
     () => typeof window !== 'undefined' && window.location.hash.includes('type=recovery'),
@@ -111,6 +119,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       fetchedMemberships[0]?.organizationId ??
       '';
     setActiveOrganizationId(resolvedOrgId);
+
+    if (resolvedOrgId) {
+      setNeedsOrganization(false);
+    } else if (!signingUp.current) {
+      try {
+        const missing = !(await authService.hasOrganization(s.user.id));
+        if (!signingUp.current) setNeedsOrganization(missing);
+      } catch (e) {
+        console.error('[AuthContext]', e);
+      }
+    }
   };
 
   // ── Escuchar cambios de sesión (onAuthStateChange) ────────────────────────
@@ -143,6 +162,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           setProfile(null);
           setMemberships([]);
           setActiveOrganizationId('');
+          setNeedsOrganization(false);
           setIsPasswordRecovery(false);
         }
       },
@@ -179,11 +199,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     fullName: string,
     orgName: string,
   ): Promise<{ error: string | null }> => {
-    const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error) return { error: error.message };
-    if (!data.user) return { error: 'No se pudo crear el usuario.' };
-
+    signingUp.current = true;
     try {
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      if (error) return { error: error.message };
+      if (!data.user) return { error: 'No se pudo crear el usuario.' };
+
       await authService.bootstrapNewUser(data.user.id, email, fullName, orgName);
       // onAuthStateChange no re-dispara porque la sesión no cambió —
       // recargamos manualmente para que memberships y activeOrganizationId queden bien.
@@ -191,6 +212,31 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (currentSession) await loadUserData(currentSession);
     } catch (e: any) {
       return { error: e.message ?? 'Error al configurar la organización.' };
+    } finally {
+      signingUp.current = false;
+    }
+    return { error: null };
+  };
+
+  const signInWithGoogle = async (idToken: string, nonce: string): Promise<{ error: string | null }> => {
+    const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken, nonce });
+    if (error) {
+      console.error('[signInWithGoogle]', error.message);
+      return { error: 'No se pudo ingresar con Google. Probá de nuevo o usá tu email y contraseña.' };
+    }
+    return { error: null };
+  };
+
+  const completeSignup = async (fullName: string, orgName: string): Promise<{ error: string | null }> => {
+    if (!session) return { error: 'La sesión se cerró. Volvé a ingresar.' };
+    try {
+      if (!(await authService.hasOrganization(session.user.id))) {
+        await authService.bootstrapNewUser(session.user.id, session.user.email ?? '', fullName, orgName);
+      }
+      await loadUserData(session);
+    } catch (e) {
+      console.error('[completeSignup]', e);
+      return { error: 'No se pudo crear la empresa. Revisá tu conexión y probá de nuevo.' };
     }
     return { error: null };
   };
@@ -242,6 +288,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         memberships,
         signIn,
         signUp,
+        signInWithGoogle,
+        needsOrganization,
+        completeSignup,
         signOut,
         setActiveOrganization,
         logout,

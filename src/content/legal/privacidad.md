@@ -18,6 +18,7 @@ Esta Política se dicta en cumplimiento de la **Ley 25.326 de Protección de los
 ### 2.1. Datos que el Usuario nos suministra
 
 - **Datos de registro:** nombre y apellido o razón social, dirección de correo electrónico, contraseña (almacenada de forma cifrada, nunca en texto plano).
+- **Ingreso con Google (opcional):** si elegís ese medio, Google nos informa tu nombre, tu dirección de correo electrónico, tu foto de perfil y un identificador de tu cuenta. No accedemos a tu contraseña de Google ni a tus correos, archivos o contactos.
 - **Datos de perfil profesional (opcionales):** matrícula, consejo o colegio profesional, especialidad, teléfono, localidad.
 - **Datos de facturación (cuando existan planes pagos):** CUIT/CUIL, condición frente al IVA, domicilio fiscal. **ObraFlow no almacena números completos de tarjetas de crédito ni credenciales bancarias**; el procesamiento de pagos, cuando se implemente, se realizará a través de proveedores especializados.
 - **Comunicaciones:** contenido de consultas, reportes de error o solicitudes de soporte.
@@ -77,6 +78,7 @@ Para operar la Plataforma recurrimos a proveedores que acceden a datos personale
 | Proveedor | Función | Datos involucrados |
 |---|---|---|
 | **Supabase** | Base de datos, autenticación y almacenamiento | Datos de cuenta y contenido cargado |
+| **Google** | Ingreso con cuenta de Google (solo si lo elegís) | Nombre, correo electrónico, foto de perfil e identificador de la cuenta |
 | **[PROVEEDOR DE HOSTING / CDN]** | Alojamiento y distribución del sitio | Datos técnicos de conexión |
 | **[PROVEEDOR DE CORREO TRANSACCIONAL]** | Envío de correos operativos | Correo electrónico y nombre |
 | **[PROVEEDOR DE ANALÍTICA, si se utiliza]** | Métricas de uso agregadas | Datos técnicos y de navegación |
