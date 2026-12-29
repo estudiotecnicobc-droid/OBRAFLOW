@@ -877,8 +877,8 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    id: '2026-12-28-ingreso-google',
-    date: '2026-12-28',
+    id: '2026-12-29-ingreso-google',
+    date: '2026-12-29',
     tag: 'nuevo',
     title: 'Entrá con tu cuenta de Google',
     body: 'Ahora podés registrarte e ingresar con «Continuar con Google», sin crear una contraseña. La primera vez solo te pedimos el nombre de tu empresa. Si ya tenías cuenta con ese mismo email, entrás a la de siempre. El ingreso con email y contraseña sigue igual.',
