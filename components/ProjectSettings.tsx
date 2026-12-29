@@ -3,19 +3,22 @@ import { useERP } from '../context/ERPContext';
 import { DemoProjectActions } from './DemoProjectActions';
 import { useSave } from '../context/SaveContext';
 import { generateId } from '../utils/generateId';
-import { Building, MapPin, User, Calendar, Save, CreditCard, Briefcase, CheckCircle, Ruler, Component, Layers, ArrowDownCircle, BookOpen, Clock, CalendarX, Plus, Trash2, FolderOpen, Bookmark, DollarSign, Users, HardHat, UserPlus, Download, Upload, Edit, X } from 'lucide-react';
+import { Building, MapPin, User, Calendar, Save, CreditCard, Briefcase, CheckCircle, Ruler, Component, Layers, ArrowDownCircle, BookOpen, Clock, CalendarX, Plus, Trash2, FolderOpen, Bookmark, DollarSign, Users, HardHat, ChevronDown, UserPlus, Download, Upload, Edit, X } from 'lucide-react';
 import { CONSTRUCTION_SYSTEMS, STRUCTURE_TYPES, FOUNDATION_TYPES, PROJECT_TEMPLATES, DEFAULT_PRICING_CONFIG } from '../constants';
+import { useStaff } from '../src/features/staff/useStaffStore';
+import { ProjectStaffPanel } from '../src/features/staff/ProjectStaffPanel';
 import { projectsService } from '../services/projectsService';
 import { createAutosaver, AutosaveStatus } from '../services/autosaver';
 import { Holiday, ProjectLaborDefinition, ProjectCrewDefinition, CalendarPreset, Crew, CrewComposition } from '../types';
 
 type Tab = 'general' | 'financial' | 'calendar' | 'labor';
 
-export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) => {
+export const ProjectSettings: React.FC<{ initialTab?: Tab; onNavigate?: (tab: string) => void }> = ({ initialTab, onNavigate }) => {
   const { project, updateProjectSettings, loadTemplate, calendarPresets, addCalendarPreset, applyCalendarPreset, deleteProject, laborCategories, crews, laborCategoriesMap, addCrew, updateCrew, removeCrew } = useERP();
   const { registerSave, unregisterSave, setUnsaved } = useSave();
   const [activeTab, setActiveTab] = useState<Tab>(initialTab ?? 'general');
   const laborOnly = initialTab === 'labor';
+  const { status: staffStatus } = useStaff();
 
   // Crew Editing State
   const [isCrewModalOpen, setIsCrewModalOpen] = useState(false);
@@ -62,8 +65,9 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   const hasUnsavedSettings = !laborOnly && savedSnapshot !== null && settingsSnapshot !== savedSnapshot;
 
-  const [staffStatus, setStaffStatus] = useState<AutosaveStatus>('idle');
-  const [staffSaver] = useState(() => createAutosaver(setStaffStatus));
+  const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>('idle');
+  const [showQuantities, setShowQuantities] = useState(false);
+  const [staffSaver] = useState(() => createAutosaver(setAutosaveStatus));
 
   const loadedProjectId = useRef<string | null>(null);
   const keepEdits = useRef(false);
@@ -343,19 +347,19 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
                 </h2>
                 <p className="text-sm text-slate-500">
                     {laborOnly
-                        ? 'Quiénes trabajan en esta obra: oficios y cuadrillas asignados. Lo que cuesta cada oficio se define en Empresa › Mano de obra.'
+                        ? 'Quiénes trabajan en esta obra. Lo que cuesta cada oficio se define en Empresa › Mano de obra.'
                         : 'Datos generales y técnicos, financieros y calendario de la obra.'}
                 </p>
             </div>
             <div className="flex items-center gap-3">
                 {laborOnly ? (
                     <p className="text-sm text-slate-500 flex items-center gap-2" role="status">
-                        {staffStatus === 'saving' ? 'Guardando…'
-                            : staffStatus === 'error' ? <span className="text-red-600">No se pudo guardar.</span>
-                            : staffStatus === 'saved' ? <><CheckCircle size={16} className="text-emerald-600" /> Guardado</>
+                        {autosaveStatus === 'saving' ? 'Guardando…'
+                            : autosaveStatus === 'error' ? <span className="text-red-600">No se pudo guardar.</span>
+                            : autosaveStatus === 'saved' ? <><CheckCircle size={16} className="text-emerald-600" /> Guardado</>
                             : 'Los cambios se guardan solos.'}
-                        {staffStatus === 'error' && (
-                            <button type="button" onClick={() => { setStaffStatus('saving'); staffSaver.flush(); }} className="font-bold text-blue-600 hover:underline">Reintentar</button>
+                        {autosaveStatus === 'error' && (
+                            <button type="button" onClick={() => { setAutosaveStatus('saving'); staffSaver.flush(); }} className="font-bold text-blue-600 hover:underline">Reintentar</button>
                         )}
                     </p>
                 ) : (<>
@@ -631,7 +635,17 @@ export const ProjectSettings: React.FC<{ initialTab?: Tab }> = ({ initialTab }) 
             )}
 
             {/* TAB: LABOR FORCE (NEW) */}
-            {activeTab === 'labor' && (
+            {activeTab === 'labor' && staffStatus === 'ready' && (
+                <div className="mb-8">
+                    <ProjectStaffPanel projectId={project.id} onOpenPlan={onNavigate && (() => onNavigate('planning'))} />
+                </div>
+            )}
+            {activeTab === 'labor' && staffStatus === 'ready' && (
+                <button type="button" aria-expanded={showQuantities} onClick={() => setShowQuantities(v => !v)} className="mb-4 min-h-9 flex items-center gap-1.5 text-left text-sm font-bold text-slate-600 hover:text-slate-900">
+                    <ChevronDown size={16} className={showQuantities ? 'rotate-180' : ''} /> Costo diario por cantidades de oficios y cuadrillas
+                </button>
+            )}
+            {activeTab === 'labor' && (staffStatus !== 'ready' || showQuantities) && (
                 <div className="animate-in fade-in flex flex-col lg:flex-row gap-8">
                     {/* Left: Configuration */}
                     <div className="flex-1 space-y-8">

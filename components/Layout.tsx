@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Calculator, CalendarDays, HardHat, Wrench, SlidersHorizontal, Truck, TrendingUp, Users, LogOut, FileText, ClipboardCheck, Save, CheckCircle2, ArrowLeftRight, Building, ChevronDown, ChevronRight, ShieldCheck, Lock, BookOpen, BarChart3, Settings2, PanelLeftClose, PanelLeftOpen, Menu, LifeBuoy, LucideIcon } from 'lucide-react';
+import { LayoutDashboard, Calculator, CalendarDays, HardHat, Wrench, SlidersHorizontal, Truck, TrendingUp, Users, LogOut, FileText, ClipboardCheck, Save, CheckCircle2, ArrowLeftRight, Building, ChevronDown, ChevronRight, ShieldCheck, Lock, BookOpen, BarChart3, Settings2, PanelLeftClose, PanelLeftOpen, Menu, LifeBuoy, Contact, LucideIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Role } from '../types';
 import { useERP } from '../context/ERPContext';
@@ -9,6 +9,7 @@ import { BUDGET_MODULE_TABS } from './BudgetModule';
 import { ProjectCover } from '../src/features/projects/ProjectCover';
 import { useIsPhone } from '../hooks/useMediaQuery';
 import { useHasUnseenChangelog } from '../src/features/help/helpSeen';
+import { useStaff } from '../src/features/staff/useStaffStore';
 
 interface NavItem {
   id: string;
@@ -29,6 +30,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   const { user, logout, isMasterAdmin } = useAuth();
   const { project, exitProject } = useERP();
   const { saveHandler, requestLeave } = useSave();
+  const { status: staffStatus } = useStaff();
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'ok' | 'error'>('idle');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
     try { return localStorage.getItem(SIDEBAR_KEY) !== '0'; } catch { return true; }
@@ -103,6 +105,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   // ── Empresa ───────────────────────────────────────────────────────────────
   const companyItems = ([
     { id: 'company_labor_uocra', label: 'Mano de obra', icon: HardHat, roles: ['admin', 'project_manager'] },
+    ...(staffStatus === 'ready' ? [{ id: 'company_staff', label: 'Personal', icon: Contact, roles: ['admin', 'project_manager'] as Role[] }] : []),
     { id: 'admin_apu', label: 'Catálogo maestro', icon: BookOpen, roles: ['admin', 'project_manager'] },
     { id: 'company_team', label: 'Equipo y permisos', icon: Users, roles: ['admin'] },
     { id: 'admin_indices', label: 'Configuración', icon: SlidersHorizontal, roles: ['admin'] },

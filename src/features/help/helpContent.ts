@@ -649,6 +649,27 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
   },
   {
+    id: 'personal-de-obra',
+    section: 'obra',
+    title: 'Personal: quién trabaja en cada obra y en cada tarea',
+    summary: 'Cargar personas y equipos, asignarlos a las tareas y ver quién está libre.',
+    tab: 'company_staff',
+    keywords: ['personal', 'equipo', 'asignar', 'responsable', 'disponible', 'libre', 'superposición', 'albañil', 'gente'],
+    blocks: [
+      {
+        type: 'ol',
+        items: [
+          'En **Empresa → Personal** agregá personas o equipos. Alcanza con el oficio; el nombre o apodo es opcional.',
+          'En **Planificación → Tareas**, con el plan guardado, abrí una tarea y tocá **Personal** para elegir quién la hace. Podés elegir a más de uno.',
+          'En **Personal de la obra** aparecen solos los que tienen tareas ahí. Con **Sumar personal** agregás a alguien que todavía no tiene.',
+        ],
+      },
+      { type: 'p', text: 'En **Empresa → Personal** ves en qué obra está cada uno y en qué fechas. Las fechas salen de las tareas: si movés el plan, se actualizan. Si alguien queda en dos obras a la vez, aparece un aviso, pero podés dejarlo así.' },
+      { type: 'warn', text: 'Si desdoblás, juntás o quitás una tarea que ya tenía personal, volvé a elegir quién hace las tareas nuevas.' },
+      { type: 'tip', text: 'Asignar personal no cambia el costo del presupuesto ni la duración de las tareas.' },
+    ],
+  },
+  {
     id: 'personal-cuadrillas',
     section: 'catalogo',
     title: 'Mano de obra: valores UOCRA, oficios y cuadrillas',
@@ -876,6 +897,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-29-personal-por-tarea',
+    date: '2026-12-29',
+    tag: 'nuevo',
+    title: 'Quién hace cada tarea y en qué obra está cada uno',
+    body: 'En Empresa hay una pantalla nueva, Personal, con tus personas y equipos. En Planificación, vista Tareas, elegís quién hace cada una. Con eso ves en qué obra está cada uno y hasta cuándo, quién está libre y si alguien quedó en dos obras a la vez. No cambia tus costos ni las duraciones.',
+    articleId: 'personal-de-obra',
+  },
   {
     id: '2026-12-29-personal-se-guarda-solo',
     date: '2026-12-29',

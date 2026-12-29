@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Hammer, Hourglass, Flag, Scissors, Combine, Undo2, Ban, Trash2, Plus, Save, RotateCcw,
   AlertTriangle, Info, CheckCircle2, Loader2, Pencil, ChevronDown, List, GanttChartSquare, TrendingUp,
-  RefreshCw, MoveRight,
+  RefreshCw, MoveRight, UserPlus,
 } from 'lucide-react';
 import { Holiday, PlanTask, PlanTaskKind, ProjectPlan } from '../types';
 import {
@@ -23,11 +23,16 @@ import { TaskProgressEntry, planningHistoryService } from '../services/planningH
 import { ProgressDialog } from './planning/ProgressDialog';
 import { ReprogramDialog, ShiftDialog, longDay } from './planning/ReprogramDialogs';
 import { PlanUpdate, ReprogramOptions, ShiftBy, reprogramWithActuals, shiftTasks, taskActuals } from '../services/reprogram';
+import { useStaff } from '../src/features/staff/useStaffStore';
+import { useStaffBookings } from '../src/features/staff/useStaffBookings';
+import { TaskStaffChips, TaskStaffPicker } from '../src/features/staff/TaskStaff';
+import { StaffBooking } from '../src/features/staff/staffTypes';
 export type { PlanItemInfo } from '../services/planItems';
 
 interface Props {
   planState: UseProjectPlan;
   items: PlanItemInfo[];
+  projectId: string;
   startDate: string;
   workingDays: number[];
   holidays: Holiday[];
@@ -58,7 +63,7 @@ const KIND_ICON: Record<PlanTaskKind, React.ReactNode> = {
 };
 const smallBtn = 'flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded-md border border-slate-200 text-slate-600 bg-white hover:bg-slate-50';
 
-export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workingDays, holidays, canEdit, progress }) => {
+export const PlanTasks: React.FC<Props> = ({ planState, items, projectId, startDate, workingDays, holidays, canEdit, progress }) => {
   const { plan, apply } = planState;
   const [filter, setFilter] = useState<'tasks' | 'pending' | 'excluded'>('tasks');
   const [joinMode, setJoinMode] = useState(false);
@@ -79,6 +84,9 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
   const [measuring, setMeasuring] = useState<PlanTask | null>(null);
   const taskPct = useMemo(() => currentTaskProgress(progress?.entries ?? []), [progress?.entries]);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [staffing, setStaffing] = useState<string | null>(null);
+  const { status: staffStatus, staff, taskStaff, organizationId, load: loadStaff } = useStaff();
+  const { bookings: savedBookings, loading: bookingsLoading, failed: bookingsFailed } = useStaffBookings();
   const today = useMemo(todayIso, []);
   const cal = useMemo(() => ({ workingDays, holidays }), [workingDays, holidays]);
   const entries = progress?.entries;
@@ -145,6 +153,36 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
     if (lastChange.revision === undefined) setLastChange(c => (c ? { ...c, revision: planRevision } : c));
     else if (lastChange.revision !== planRevision) setLastChange(null);
   }, [lastChange, planRevision, planState.dirty, planState.conflict]);
+
+  // Personal asignado: al guardar, la base borra las asignaciones de las tareas que salieron del plan.
+  const savedRevision = useRef<number | null>(null);
+  useEffect(() => {
+    if (planRevision === null || planState.dirty) return;
+    if (savedRevision.current !== null && savedRevision.current !== planRevision && staffStatus === 'ready') loadStaff(organizationId);
+    savedRevision.current = planRevision;
+  }, [planRevision, planState.dirty, staffStatus, organizationId, loadStaff]);
+  const staffOf = useMemo(() => {
+    const byId = new Map(staff.map(s => [s.id, s]));
+    const m = new Map<string, typeof staff>();
+    taskStaff.forEach(t => {
+      const s = byId.get(t.staffId);
+      if (s && t.projectId === projectId) m.set(t.taskId, [...(m.get(t.taskId) ?? []), s]);
+    });
+    return m;
+  }, [staff, taskStaff, projectId]);
+  // Las fechas de esta obra son las del plan en pantalla; las de las otras, las guardadas.
+  const bookings = useMemo<StaffBooking[]>(() => {
+    if (!plan || !derived) return [];
+    const own = plan.tasks.flatMap(t => {
+      const s = derived.schedule.get(t.id);
+      return s ? (staffOf.get(t.id) ?? []).map(m => ({ staffId: m.id, projectId, projectName: '', taskId: t.id, taskName: t.name, start: s.start, end: s.end })) : [];
+    });
+    return [...savedBookings.filter(b => b.projectId !== projectId), ...own];
+  }, [plan, derived, staffOf, savedBookings, projectId]);
+  const losingStaff = useMemo(() => {
+    const ids = new Set(plan?.tasks.map(t => t.id));
+    return planState.dirty ? [...staffOf.keys()].filter(id => !ids.has(id)).length : 0;
+  }, [plan, planState.dirty, staffOf]);
 
   const splitItemOf = useMemo(() => {
     const m = new Map<string, string>();
@@ -247,6 +285,12 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
           <AlertTriangle size={15} className="shrink-0" />
           <p className="flex-1">El plan se guardó en otra pestaña o lo guardó otra persona mientras lo editabas. Volvé a cargarlo para ver esa versión (tus cambios sin guardar se pierden).</p>
           <button onClick={planState.reload} className={smallBtn}>Volver a cargar</button>
+        </div>
+      )}
+      {losingStaff > 0 && (
+        <div className="flex gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-xl p-3">
+          <Info size={15} className="shrink-0 mt-0.5" />
+          <p>{losingStaff === 1 ? 'Una tarea que tenía personal asignado ya no está' : `${losingStaff} tareas que tenían personal asignado ya no están`} en el plan. Después de guardar, elegí quién hace las nuevas.</p>
         </div>
       )}
       {lastChange && !planState.dirty && (
@@ -426,6 +470,7 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
                         </p>
                       )}
                       <div className="flex flex-wrap gap-1 mt-1">
+                        {s && <TaskStaffChips taskId={task.id} projectId={projectId} range={s} bookings={bookings} members={staffOf.get(task.id) ?? []} />}
                         {own.length === 0 && task.kind === 'work' && <span className="text-[11px] text-slate-400">Sin costo</span>}
                         {own.map(o => {
                           const item = itemsById.get(o.itemId);
@@ -505,6 +550,12 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
                             <TrendingUp size={12} /> Avance
                           </button>
                         )}
+                        {staffStatus === 'ready' && task.kind === 'work' && (
+                          <button onClick={() => setStaffing(id => (id === task.id ? null : task.id))} disabled={!savedClean} aria-expanded={staffing === task.id}
+                            className={`${smallBtn} disabled:opacity-40`} title={savedClean ? 'Elegir quién hace la tarea' : 'Guardá el plan para asignar personal'}>
+                            <UserPlus size={12} /> Personal
+                          </button>
+                        )}
                         <button onClick={() => setRenaming(task.id)} className={smallBtn}><Pencil size={12} /> Nombre</button>
                         {task.kind === 'work' && (
                           <button onClick={() => setSplitting(task)} className={smallBtn}><Scissors size={12} /> Desdoblar</button>
@@ -523,6 +574,10 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
                           <button onClick={() => run(p => removeTask(p, task.id))} className={`${smallBtn} hover:text-red-600`}><Trash2 size={12} /> Quitar</button>
                         )}
                       </div>
+                      {staffing === task.id && savedClean && s && (
+                        <TaskStaffPicker taskId={task.id} taskName={task.name} projectId={projectId} range={s} bookings={bookings}
+                          loading={bookingsLoading} failed={bookingsFailed} onClose={() => setStaffing(null)} />
+                      )}
                     </div>
                   )}
                 </div>
