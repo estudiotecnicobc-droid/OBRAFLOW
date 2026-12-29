@@ -33,6 +33,15 @@ function memberFromRow(row: Record<string, any>): OrganizationMember {
   };
 }
 
+/** Identificador de la empresa a partir del nombre: minúsculas, sin tildes, con guiones. */
+export function orgSlug(orgName: string): string {
+  return orgName
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 // ─── Servicio ─────────────────────────────────────────────────────────────────
 
 export const authService = {
@@ -119,6 +128,20 @@ export const authService = {
   },
 
   /**
+   * Dice si el usuario pertenece a alguna empresa. A diferencia de getMemberships, si la consulta
+   * falla lanza el error: un corte de red no se puede confundir con «no tiene empresa».
+   */
+  async hasOrganization(userId: string): Promise<boolean> {
+    const { data, error } = await supabase
+      .from('organization_members')
+      .select('id')
+      .eq('user_id', userId)
+      .limit(1);
+    if (error) throw new Error(`[authService.hasOrganization] ${error.message}`);
+    return (data ?? []).length > 0;
+  },
+
+  /**
    * Bootstrap para un usuario recién registrado vía RPC server-side.
    * La función SQL public.bootstrap_organization corre con SECURITY DEFINER
    * y esquiva las políticas RLS del cliente.
@@ -137,17 +160,18 @@ export const authService = {
     fullName: string,
     orgName: string,
   ): Promise<void> {
-    const slug = orgName
-      .toLowerCase()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // quitar tildes
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
-
-    const { error } = await supabase.rpc('bootstrap_organization', {
+    const slug = orgSlug(orgName);
+    const create = (org_slug: string) => supabase.rpc('bootstrap_organization', {
       org_name: orgName,
-      org_slug: slug,
+      org_slug,
       user_full_name: fullName || email,
     });
+
+    let { error } = await create(slug);
+    // Ya hay otra empresa con ese identificador (es único): se le agrega un sufijo.
+    if (error?.code === '23505') {
+      ({ error } = await create(`${slug}-${crypto.randomUUID().slice(0, 8)}`));
+    }
 
     if (error) throw new Error(`[bootstrap] ${error.message}`);
   },

@@ -4,6 +4,7 @@ import { ERPProvider, useERP } from './context/ERPContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
 import { Login } from './components/Login';
+import { CompleteSignup } from './components/CompleteSignup';
 import { LandingPage } from './components/LandingPage';
 import { LegalPage, legalDocFromPath } from './src/features/legal/LegalPage';
 import { Dashboard } from './components/Dashboard';
@@ -57,7 +58,7 @@ const ProtectedRoute: React.FC<{
 };
 
 const AppContent = () => {
-  const { user, loading, isMasterAdmin, isPasswordRecovery, clearPasswordRecovery } = useAuth();
+  const { user, loading, needsOrganization, isMasterAdmin, isPasswordRecovery, clearPasswordRecovery } = useAuth();
   const { activeProjectId, project } = useERP();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [openedLocked, setOpenedLocked] = useState<string[]>([]);
@@ -132,6 +133,13 @@ const AppContent = () => {
         </div>
       </div>
     );
+  }
+
+  // STATE 0.7: Con sesión pero sin empresa. Si vino con una invitación, se suma a esa; si no, crea la suya.
+  if (!user && needsOrganization) {
+    return inviteToken
+      ? <InvitationAccept token={inviteToken} onComplete={() => setInviteToken(null)} onSkip={() => setInviteToken(null)} />
+      : <CompleteSignup />;
   }
 
   // STATE 1: Unauthenticated

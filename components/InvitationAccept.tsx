@@ -17,7 +17,7 @@ interface Props {
 }
 
 export const InvitationAccept: React.FC<Props> = ({ token, onComplete, onSkip }) => {
-  const { user, logout, reloadUserData, setActiveOrganization } = useAuth();
+  const { session, logout, reloadUserData, setActiveOrganization } = useAuth();
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [loadingInvite, setLoadingInvite] = useState(true);
   const [accepting, setAccepting] = useState(false);
@@ -84,7 +84,7 @@ export const InvitationAccept: React.FC<Props> = ({ token, onComplete, onSkip })
 
   const orgName = invitation.organizationName || 'la organización';
   const invitedEmail = invitation.invitedEmail?.trim().toLowerCase() ?? '';
-  const currentEmail = user?.email?.trim().toLowerCase() ?? '';
+  const currentEmail = session?.user.email?.trim().toLowerCase() ?? '';
   // La base es la que decide (accept_invitation); esto solo avisa antes de intentar.
   const wrongAccount = !!invitedEmail && !!currentEmail && invitedEmail !== currentEmail;
   const roleLabel = ROLE_LABELS[invitation.role] ?? invitation.role;

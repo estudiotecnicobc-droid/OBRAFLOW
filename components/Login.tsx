@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { HardHat, LogIn, UserPlus, AlertTriangle, Loader2, Building2, KeyRound, ChevronLeft, Mail } from 'lucide-react';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 type Mode = 'signin' | 'signup' | 'forgot';
 
@@ -208,6 +209,8 @@ export const Login: React.FC<Props> = ({ hasInvite = false, initialMode = 'signi
                   {successMsg}
                 </div>
               )}
+
+              <GoogleSignInButton onStart={reset} onError={setErrorMsg} />
 
               {/* Nombre completo (solo signup) */}
               {mode === 'signup' && (
