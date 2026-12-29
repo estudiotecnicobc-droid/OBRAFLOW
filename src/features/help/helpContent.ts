@@ -885,6 +885,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     articleId: 'personal-cuadrillas',
   },
   {
+    id: '2026-12-29-sin-simulador-aceleracion',
+    date: '2026-12-29',
+    tag: 'mejora',
+    title: 'Avance y control, más simple',
+    body: 'Sacamos el «Simulador de Aceleración» del resumen de Avance y control: era un cálculo aparte, que no cambiaba el plan de la obra. Tus datos, tu plan y tus certificados siguen igual.',
+    articleId: 'avance-y-certificados',
+  },
+  {
     id: '2026-12-29-ingreso-google',
     date: '2026-12-29',
     tag: 'nuevo',
