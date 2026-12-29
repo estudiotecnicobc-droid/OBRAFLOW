@@ -5,7 +5,7 @@ import { printDocument } from '../utils/printDocument';
 import { generateId } from '../utils/generateId';
 import { useERP } from '../context/ERPContext';
 import { ProjectCertificate, ProjectCertificateItem } from '../types';
-import { calculateUnitPrice, addDays, calculateDuration } from '../services/calculationService';
+import { addDays, calculateDuration } from '../services/calculationService';
 import { useProjectSchedule } from '../hooks/useProjectSchedule';
 import { useAuth } from '../context/AuthContext';
 import { nombreEmpresa } from '../utils/companyName';
@@ -63,21 +63,19 @@ const legacyToView = (cert: ProjectCertificate): CertView => ({
   additionalTotal: 0,
 });
 import { 
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Line, ComposedChart, ReferenceLine, ScatterChart, Scatter, ZAxis, Bar
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Line, ComposedChart, ScatterChart, Scatter, ZAxis, Bar
 } from 'recharts';
 import { 
   TrendingUp, AlertTriangle, FileCheck, DollarSign, Calendar, 
   Printer, X, ZoomIn, ZoomOut, Image as ImageIcon, Briefcase, FileText,
-  Activity, Target, Calculator, Clock, Zap, FastForward, Info, Users, Layers
+  Activity, Target, Calculator, Layers
 } from 'lucide-react';
 
 export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> = ({ onNavigate }) => {
   const [vista, setVista] = useState<VistaControl>(vistaControlInicial);
   const isNarrow = useIsMobile();
   const {
-    project, tasks, materials, yields, tools, toolYields, snapshots, receptions,
-    yieldsIndex, materialsMap, toolYieldsIndex, toolsMap,
-    taskCrewYieldsIndex, crewsMap, laborCategoriesMap, taskLaborYieldsIndex,
+    project, materials, yields, toolYields, snapshots, receptions,
     projectCertificates, addProjectCertificate, updateBudgetItem
   } = useERP();
 
@@ -171,14 +169,6 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
     });
   };
 
-  // --- States for Crashing Simulator ---
-  const [selectedTaskIdForCrash, setSelectedTaskIdForCrash] = useState<string>('');
-  const [crashScenario, setCrashScenario] = useState({
-      addedCrews: 0,     // Cuadrillas extra (misma eficiencia, costo lineal)
-      overtimePercent: 0 // Horas extra (mayor costo unitario, reduce tiempo)
-  });
-
-
   // --- ABC (PARETO) ANALYSIS ---
   const abcAnalysis = useMemo(() => {
       // 1. Costos por ítem — ya calculados en useProjectSchedule, sin recálculo.
@@ -268,100 +258,6 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
       });
       return diffs.sort((a,b) => b.percent - a.percent);
   }, [materials, snapshots]);
-
-  // --- 5. CRASHING SIMULATION LOGIC (PDF 3 Concept) ---
-  const crashData = useMemo(() => {
-      if (!selectedTaskIdForCrash) return null;
-      const budgetItem = project.items.find(i => i.taskId === selectedTaskIdForCrash);
-      const task = tasks.find(t => t.id === selectedTaskIdForCrash);
-      if (!budgetItem || !task) return null;
-
-      // Base Calculation (Normal Point)
-      const baseCrews = budgetItem.crewsAssigned || 1;
-      const baseYield = task.dailyYield * baseCrews;
-      const normalDuration = Math.ceil(budgetItem.quantity / baseYield);
-      const analysis = calculateUnitPrice(task, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, taskCrewYieldsIndex, crewsMap, laborCategoriesMap, project.workdayHours || 9, taskLaborYieldsIndex);
-      const normalCost = analysis.totalUnitCost * budgetItem.quantity;
-
-      // Crash Simulation Points (Curve Points)
-      const points = [];
-      // Simulate adding 0 to 4 extra crews, and 0%, 50%, 100% overtime
-      for (let extraCrews = 0; extraCrews <= 3; extraCrews++) {
-          for (let ot = 0; ot <= 100; ot += 50) {
-              const totalCrews = baseCrews + extraCrews;
-              
-              // Yield increases with crews, but OT decreases efficiency slightly (fatigue)
-              const otEfficiency = ot > 0 ? (1 - (ot/500)) : 1; // Slight penalty for OT
-              const dailyYield = (task.dailyYield * totalCrews) * (1 + (ot/100) * 0.8) * otEfficiency; // OT adds output but not linear 1:1 due to fatigue
-              
-              const duration = Math.ceil(budgetItem.quantity / dailyYield);
-              
-              // Cost Calculation
-              // Materials: Constant total
-              const matCostTotal = analysis.materialCost * budgetItem.quantity;
-              
-              // Labor: Base + OT Premium (usually +50% or +100%)
-              const otPremiumFactor = 1 + (ot > 0 ? (ot/100) * 1.5 : 0); // Cost increases faster than output
-              const laborRate = analysis.laborCost * otPremiumFactor; 
-              // Labor Total = (Rate * Quantity) but adjusted for new duration? 
-              // Simplification: Labor is usually paid by hour/day. 
-              // Total Labor = (HourlyRate * HoursPerDay * Days * People)
-              // Let's approximate using Unit Cost:
-              // Unit Labor Cost increases because efficiency drops with OT and saturation
-              const efficiencyLoss = 1 + (extraCrews * 0.05); // Supervision overhead
-              const laborCostTotal = (laborRate * budgetItem.quantity) * efficiencyLoss;
-
-              // Equipment: Daily cost * Duration. If duration drops, equipment total drops (Costos Fijos Indirectos)
-              // Assuming toolCost in analysis is per Unit based on Yield.
-              // If duration decreases, Tool Total Cost should decrease? 
-              // Tool Total = (ToolDaily * Duration). 
-              // ToolDaily = (ToolUnit * Yield).
-              // Let's reverse eng daily tool cost.
-              const toolDailyCost = (analysis.toolCost * task.dailyYield * baseCrews); 
-              const toolCostTotal = toolDailyCost * duration * (1 + extraCrews); // More tools needed for more crews
-
-              const totalSimCost = matCostTotal + laborCostTotal + toolCostTotal;
-
-              points.push({
-                  duration,
-                  cost: Math.round(totalSimCost),
-                  crews: totalCrews,
-                  ot: ot
-              });
-          }
-      }
-
-      // Filter pareto optimal points (lowest cost for each duration)
-      const optimalPoints = points.sort((a,b) => b.duration - a.duration);
-      
-      // Current selected scenario
-      const currentCrews = baseCrews + crashScenario.addedCrews;
-      const currentOt = crashScenario.overtimePercent;
-      
-      // Recalc specific scenario for display
-      const simYield = (task.dailyYield * currentCrews) * (1 + (currentOt/100) * 0.8);
-      const simDuration = Math.ceil(budgetItem.quantity / simYield);
-      const daysSaved = normalDuration - simDuration;
-      
-      // Find cost for this scenario from points (approx)
-      const simPoint = points.find(p => p.crews === currentCrews && p.ot === currentOt) || points[0];
-      const costIncrease = simPoint.cost - normalCost;
-      const costSlope = daysSaved > 0 ? costIncrease / daysSaved : 0;
-
-      return {
-          taskName: task.name,
-          normalDuration,
-          normalCost,
-          simDuration,
-          simCost: simPoint.cost,
-          daysSaved,
-          costIncrease,
-          costSlope,
-          points: optimalPoints
-      };
-
-  }, [selectedTaskIdForCrash, crashScenario, project.items, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap]);
-
 
   // --- Handlers ---
 
@@ -668,149 +564,6 @@ export const ManagementPanel: React.FC<{ onNavigate?: (tab: string) => void }> =
                           </tbody>
                       </table>
                   </div>
-              </div>
-          </div>
-      </div>
-
-      {/* --- TIME-COST TRADE OFF SIMULATOR (NEW FEATURE) --- */}
-      <div className="bg-slate-900 rounded-xl shadow-lg border border-slate-800 overflow-hidden">
-          <div className="p-6 border-b border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div>
-                  <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                      <Zap className="text-yellow-400" /> Simulador de Aceleración (Time-Cost Trade-off)
-                  </h3>
-                  <p className="text-slate-400 text-sm mt-1">Análisis de impacto financiero al reducir la duración de una tarea (Crashing).</p>
-              </div>
-              <div className="flex items-center gap-2 bg-slate-800 p-1 rounded-lg border border-slate-700 w-full md:w-auto min-w-0">
-                  <select 
-                      className="bg-transparent text-white text-sm p-2 outline-none font-bold w-full md:w-auto md:min-w-[200px] min-w-0"
-                      value={selectedTaskIdForCrash}
-                      onChange={(e) => setSelectedTaskIdForCrash(e.target.value)}
-                  >
-                      <option value="">Seleccionar Tarea Crítica...</option>
-                      {project.items.map(i => {
-                          const t = tasks.find(tsk => tsk.id === i.taskId);
-                          return <option key={i.taskId} value={i.taskId}>{t?.name}</option>;
-                      })}
-                  </select>
-              </div>
-          </div>
-
-          <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {/* Controls */}
-              <div className="space-y-6">
-                  <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
-                      <label className="block text-xs font-bold text-slate-400 uppercase mb-3 flex items-center gap-2">
-                          <Users size={16} /> Recursos Adicionales
-                      </label>
-                      <input 
-                          type="range" min="0" max="3" step="1" 
-                          className="w-full accent-blue-500 mb-2"
-                          value={crashScenario.addedCrews}
-                          onChange={e => setCrashScenario({...crashScenario, addedCrews: parseInt(e.target.value)})}
-                      />
-                      <div className="flex justify-between text-xs text-slate-300 font-bold">
-                          <span>Normal</span>
-                          <span>+1 Cuadrilla</span>
-                          <span>+2</span>
-                          <span>+3 (Máx)</span>
-                      </div>
-                  </div>
-
-                  <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
-                      <label className="block text-xs font-bold text-slate-400 uppercase mb-3 flex items-center gap-2">
-                          <Clock size={16} /> Horas Extra / Turnos
-                      </label>
-                      <input 
-                          type="range" min="0" max="100" step="50" 
-                          className="w-full accent-yellow-500 mb-2"
-                          value={crashScenario.overtimePercent}
-                          onChange={e => setCrashScenario({...crashScenario, overtimePercent: parseInt(e.target.value)})}
-                      />
-                      <div className="flex justify-between text-xs text-slate-300 font-bold">
-                          <span>0%</span>
-                          <span>50%</span>
-                          <span>100% (Doble Turno)</span>
-                      </div>
-                  </div>
-
-                  {crashData && (
-                      <div className="bg-blue-900/20 p-4 rounded-xl border border-blue-800 text-blue-100 text-sm">
-                          <div className="flex items-start gap-2">
-                              <Info size={16} className="mt-0.5 flex-shrink-0" />
-                              <p>
-                                  La pendiente de costo actual es de <strong className="text-white">${crashData.costSlope.toFixed(0)}/día</strong>. 
-                                  Acelerar más allá del punto de rotura puede generar retornos decrecientes por fatiga y saturación.
-                              </p>
-                          </div>
-                      </div>
-                  )}
-              </div>
-
-              {/* Visualization */}
-              <div className="lg:col-span-2 flex flex-col">
-                  {!crashData ? (
-                      <div className="flex-1 flex items-center justify-center text-slate-600 border-2 border-dashed border-slate-800 rounded-xl min-h-[300px]">
-                          Seleccione una tarea para analizar su curva de tiempo-costo.
-                      </div>
-                  ) : (
-                      <div className="flex flex-col h-full gap-4">
-                          {/* Metrics */}
-                          <div className="grid grid-cols-3 gap-4">
-                              <div className="bg-slate-800 p-3 rounded-lg border-l-4 border-slate-500">
-                                  <div className="text-xs text-slate-400 uppercase">Tiempo Ahorrado</div>
-                                  <div className="text-2xl font-bold text-white flex items-center gap-2">
-                                      {crashData.daysSaved} <span className="text-sm font-normal text-slate-500">días</span>
-                                      {crashData.daysSaved > 0 && <FastForward size={16} className="text-emerald-400" />}
-                                  </div>
-                              </div>
-                              <div className="bg-slate-800 p-3 rounded-lg border-l-4 border-red-500">
-                                  <div className="text-xs text-slate-400 uppercase">Costo Adicional</div>
-                                  <div className="text-2xl font-bold text-white font-mono">
-                                      +${crashData.costIncrease.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </div>
-                              </div>
-                              <div className="bg-slate-800 p-3 rounded-lg border-l-4 border-blue-500">
-                                  <div className="text-xs text-slate-400 uppercase">Nuevo Plazo</div>
-                                  <div className="text-2xl font-bold text-white">
-                                      {crashData.simDuration} <span className="text-sm font-normal text-slate-500">días</span>
-                                  </div>
-                              </div>
-                          </div>
-
-                          {/* Chart */}
-                          <div className="flex-1 bg-white rounded-xl p-4 relative">
-                              <h4 className="text-xs font-bold text-slate-500 uppercase mb-4 text-center">Curva Tiempo-Costo (Punto Normal vs Rotura)</h4>
-                              <ResponsiveContainer width="100%" height={250}>
-                                  <ComposedChart data={crashData.points}>
-                                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                      <XAxis 
-                                          dataKey="duration" 
-                                          type="number" 
-                                          domain={['dataMin - 1', 'dataMax + 1']} 
-                                          label={{ value: 'Duración (Días)', position: 'insideBottom', offset: -5, fontSize: 10 }}
-                                          reversed={true} // Time flows left to right usually, but reduction means going left
-                                      />
-                                      <YAxis 
-                                          dataKey="cost" 
-                                          domain={['auto', 'auto']} 
-                                          tickFormatter={(v) => `$${v/1000}k`}
-                                      />
-                                      <Tooltip 
-                                          formatter={(value: number) => `$${value.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                                          labelFormatter={(l) => `${l} días`}
-                                      />
-                                      {/* Curve */}
-                                      <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={2} dot={{r: 4}} />
-                                      
-                                      {/* Highlight Current Point */}
-                                      <ReferenceLine x={crashData.simDuration} stroke="#ef4444" strokeDasharray="3 3" label="Simulación" />
-                                      <ReferenceLine y={crashData.simCost} stroke="#ef4444" strokeDasharray="3 3" />
-                                  </ComposedChart>
-                              </ResponsiveContainer>
-                          </div>
-                      </div>
-                  )}
               </div>
           </div>
       </div>
