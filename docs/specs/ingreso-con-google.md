@@ -14,8 +14,8 @@
 - Sin migraciones.
 
 ## Configuración
-1. Google Cloud, cliente OAuth «Aplicación web»: orígenes `https://obraflow.net` y `http://localhost:3000`; URI de redirección `https://gbewodztwewgrhsoavmg.supabase.co/auth/v1/callback`; aplicación publicada (no «En prueba»).
-2. Supabase › Authentication › Google: habilitar y cargar Client ID y Client Secret.
+1. Google Cloud, cliente OAuth «Aplicación web»: proyecto «Gestion de Obras»; origen `https://obraflow.net` (el de la vista previa del PR se quita al publicar); URI de redirección `https://gbewodztwewgrhsoavmg.supabase.co/auth/v1/callback`; aplicación publicada (no «En prueba»).
+2. Supabase › Authentication › Google: habilitar y cargar el Client ID. El Client Secret queda vacío: solo lo usa el ingreso por redirección.
 3. Vercel: `VITE_GOOGLE_CLIENT_ID` (dato público) y volver a desplegar. Sin la variable, el botón no aparece.
 
 ## Riesgo conocido
