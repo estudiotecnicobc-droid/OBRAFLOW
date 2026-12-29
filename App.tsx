@@ -11,6 +11,7 @@ import { Dashboard } from './components/Dashboard';
 import { BudgetModule } from './components/BudgetModule';
 import { CompanyLaborModule } from './src/features/labor-cost/CompanyLaborModule';
 import { CompanyTeam } from './components/CompanyTeam';
+import { CompanyStaff } from './src/features/staff/CompanyStaff';
 import { getProjectStage, StageLockedNotice } from './components/ProjectStage';
 import { Planning } from './components/Planning';
 import { DataAdmin } from './components/DataAdmin';
@@ -234,10 +235,12 @@ const AppContent = () => {
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><CompanyLaborModule tab={activeTab} onNavigate={setActiveTab} /></ProtectedRoute>;
       case 'labor_cost':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><CompanyLaborModule tab="company_labor_uocra" onNavigate={setActiveTab} /></ProtectedRoute>;
+      case 'company_staff':
+        return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><CompanyStaff /></ProtectedRoute>;
       case 'settings':
         return <ProtectedRoute allowedRoles={['admin']}><ProjectSettings key="settings" /></ProtectedRoute>;
       case 'project_labor':
-        return <ProtectedRoute allowedRoles={['admin']}><ProjectSettings key="project_labor" initialTab="labor" /></ProtectedRoute>;
+        return <ProtectedRoute allowedRoles={['admin']}><ProjectSettings key="project_labor" initialTab="labor" onNavigate={setActiveTab} /></ProtectedRoute>;
       case 'reports_view':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker', 'client']}><ReportsHub key="reports_view" onNavigate={setActiveTab} /></ProtectedRoute>;
       case 'company_team':

@@ -1682,6 +1682,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       <PlanTasks
                           planState={planStateWithBase}
                           items={planItems}
+                          projectId={project.id}
                           startDate={project.startDate}
                           workingDays={project.workingDays || [1, 2, 3, 4, 5]}
                           holidays={project.nonWorkingDates || []}
