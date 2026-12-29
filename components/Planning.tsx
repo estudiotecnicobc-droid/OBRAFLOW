@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { LinkType, ProjectDependency, ProjectPlan } from '../types';
 import { toLocalDate, diffDays } from '../services/calculationService';
-import { schedulePlan, planFinish, itemDatesFromTasks, stretchOverheadTasks } from '../services/taskPlan';
+import { schedulePlan, planFinish, itemDatesFromTasks, itemDependenciesFromPlan, criticalTasks, stretchOverheadTasks } from '../services/taskPlan';
 import { computeSchedule, resolveDependencies } from '../services/scheduleEngine';
 import { comparePlanVsReal } from '../services/planVsReal';
 import { APUBuilder } from './APUBuilder';
@@ -30,6 +30,9 @@ import { useDragToPan } from '../hooks/useDragToPan';
 import { abrirAvanceYControlEn } from '../services/controlNavigation';
 import { useProjectTaskPlan } from '../hooks/useProjectTaskPlan';
 import { PlanTasks } from './PlanTasks';
+import { TaskDatesDialog } from './planning/TaskDatesDialog';
+import { longDay } from './planning/ReprogramDialogs';
+import { countWorkingDays, taskActuals } from '../services/reprogram';
 import { AskDialog } from './AskDialog';
 import { PLAN_BASE_NAME, planBaseRefresh, lineasBaseParaElegir } from '../services/planBase';
 
@@ -56,6 +59,8 @@ const PLAN_COLUMNS: { key: string; label: string }[] = [
 ];
 /** «Compacta»: lo que se calcula solo y se puede ver en otra parte. */
 const COMPACT_HIDDEN = ['id', 'estado', 'rend', 'prod', 'costo'];
+
+const DEFAULT_WORKING_DAYS = [1, 2, 3, 4, 5];
 
 export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate }) => {
   const {
@@ -192,7 +197,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   }, []);
 
   // Para colorear días no hábiles en el Gantt
-  const workingDays = project.workingDays || [1, 2, 3, 4, 5];
+  const workingDays = project.workingDays || DEFAULT_WORKING_DAYS;
 
   // Plan de tareas guardado (vista Tareas): si existe, manda en el fin de obra y en Plan vs Real,
   // igual que la línea base fijada desde ese plan.
@@ -202,22 +207,49 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
       [savedPlan, project.startDate, workingDays, project.nonWorkingDates],
   );
   const savedPlanEnd = savedPlanSchedule ? planFinish(savedPlanSchedule) : null;
-  // Con un plan de tareas guardado, las fechas de los ítems salen de las tareas: la duración se edita ahí.
-  const durationFromPlan = isControlMode && !!savedPlan;
+  // Plan que mandan la Tabla y su Gantt: el de tareas, guardado o con cambios sin guardar. Un plan
+  // automático sin tocar tiene las mismas fechas que el cronograma por ítem y no hace falta.
+  const draftPlan = planState.status === 'ready' && planState.plan && (planState.plan.revision !== null || planState.dirty) ? planState.plan : null;
+  const shownPlan = isControlMode ? savedPlan : draftPlan;
+  const shownSchedule = useMemo(
+      () => (shownPlan ? schedulePlan(shownPlan, project.startDate, workingDays, project.nonWorkingDates || []) : null),
+      [shownPlan, project.startDate, workingDays, project.nonWorkingDates],
+  );
+  // Con plan de tareas, duración, frentes y vínculos se cambian en las tareas, no en el ítem.
+  const datesFromPlan = !!shownPlan;
 
-  // En el Gantt de seguimiento, con plan de tareas guardado, cada ítem va de su primera a su última
-  // tarea (esperas incluidas), como en la línea base fijada desde ese plan.
+  // Cada ítem va de su primera a su última tarea (esperas incluidas), como en la línea base fijada
+  // desde ese plan. Los ítems sin tareas (fuera del plan o pendientes) no tienen fechas.
   const cpmItems = useMemo(() => {
-      if (!isControlMode || !savedPlan || !savedPlanSchedule) return cpmItemsBudget;
-      const dates = itemDatesFromTasks(savedPlan, savedPlanSchedule);
+      if (!shownPlan || !shownSchedule) return cpmItemsBudget;
+      const holidays = project.nonWorkingDates || [];
+      const dates = itemDatesFromTasks(shownPlan, shownSchedule);
+      const critical = criticalTasks(shownPlan, project.startDate, workingDays, holidays, shownSchedule);
+      const tasksOf = new Map<string, string[]>();
+      shownPlan.allocations.forEach(a => tasksOf.set(a.budgetItemId, [...(tasksOf.get(a.budgetItemId) ?? []), a.taskId]));
+      const taskById = new Map(shownPlan.tasks.map(t => [t.id, t]));
       return cpmItemsBudget.map(i => {
           const d = dates.get(i.id);
-          if (!d) return i;
-          const earlyStart = new Date(d.start + 'T00:00:00').getTime();
-          const earlyFinish = new Date(d.end + 'T00:00:00').getTime();
-          return { ...i, start: d.start, end: d.end, duration: Math.round((earlyFinish - earlyStart) / 86400000) + 1, earlyStart, earlyFinish };
+          if (!d) return { ...i, outOfPlan: true, isCritical: false };
+          const ids = tasksOf.get(i.id) ?? [];
+          const only = ids.length === 1 ? taskById.get(ids[0]) : undefined;
+          const crewSize = only?.crews ?? i.crewSize;
+          // Sin rendimiento, el plan automático le pone 1 día: sigue siendo un dato que falta, no una duración cargada.
+          const sinDato = !!only && !i.hasYield && !i.manualDuration && only.durationDays === 1;
+          return {
+              ...i, start: d.start, end: d.end,
+              duration: only ? shownSchedule.get(only.id)!.duration : countWorkingDays(d.start, d.end, { workingDays, holidays }),
+              earlyStart: new Date(d.start + 'T00:00:00').getTime(),
+              earlyFinish: new Date(d.end + 'T00:00:00').getTime(),
+              crewSize,
+              dailyCapacity: i.dailyCapacity / i.crewSize * crewSize,
+              manualDuration: only?.durationMode === 'manual' && !sinDato ? only.durationDays : undefined,
+              hasYield: !sinDato,
+              hasCycleError: ids.some(id => shownSchedule.get(id)?.hasCycleError),
+              isCritical: ids.some(id => critical.has(id)),
+          };
       });
-  }, [isControlMode, savedPlan, savedPlanSchedule, cpmItemsBudget]);
+  }, [shownPlan, shownSchedule, cpmItemsBudget, project.startDate, project.nonWorkingDates, workingDays]);
   // Fin del encabezado: con cambios sin guardar en la vista Tareas, el del plan que se está editando,
   // así coincide con lo que se ve ahí (antes caía al cronograma por ítem y mostraba otro fin).
   const editingPlan = planState.status === 'ready' && planState.plan && planState.plan.revision !== null && planState.dirty ? planState.plan : null;
@@ -508,7 +540,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
 
   const statusCounts = useMemo(() => {
       const counts: Record<string, number> = { atrasada: 0, en_curso: 0, completada: 0, no_iniciada: 0 };
-      cpmItems.forEach(i => { counts[getItemStatus(i)]++; });
+      cpmItems.forEach(i => { if (!i.outOfPlan) counts[getItemStatus(i)]++; });
       return counts;
   }, [cpmItems, getItemStatus]);
 
@@ -545,6 +577,12 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
       return extracted;
   }, [project.dependencies, project.items]);
 
+  // Vínculos que se muestran: con plan de tareas, los del plan.
+  const shownDependencies = useMemo(
+      () => (shownPlan ? itemDependenciesFromPlan(shownPlan) : allDependencies),
+      [shownPlan, allDependencies],
+  );
+
   // --- GANTT ITEMS (WITH SUMMARIES) ---
   // scheduledItems, cpmItems y criticalPathStats vienen de useProjectSchedule.
   const ganttItems = useMemo(() => {
@@ -567,8 +605,9 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
       
       categories.forEach(cat => {
           const items = grouped[cat];
-          const start = Math.min(...items.map(i => i.earlyStart));
-          const end = Math.max(...items.map(i => i.earlyFinish));
+          const dated = items.filter(i => !i.outOfPlan);
+          const start = Math.min(...(dated.length ? dated : items).map(i => i.earlyStart));
+          const end = Math.max(...(dated.length ? dated : items).map(i => i.earlyFinish));
           const duration = Math.ceil((end - start) / (1000 * 60 * 60 * 24));
           const totalCost = items.reduce((sum, i) => sum + (i.totalCost || 0), 0);
           const progress = totalCost > 0
@@ -581,6 +620,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
               taskId: summaryId,
               taskName: cat,
               type: 'summary',
+              outOfPlan: dated.length === 0,
               start: new Date(start).toISOString().split('T')[0],
               end: new Date(end).toISOString().split('T')[0],
               duration,
@@ -600,6 +640,9 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
       return results;
   }, [cpmItems, collapsedSummaries]);
 
+  // Días corridos que ocupa el eje: los del cronograma por ítem o los del plan de tareas, el que llegue más lejos.
+  const ganttDays = Math.max(criticalPathStats.totalDays, planEndShown ? diffDays(project.startDate, planEndShown) : 0);
+
   // --- GANTT CONFIGURATION ---
   useEffect(() => {
       // Auto-adjust scale based on selected time mode
@@ -610,18 +653,18 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
           case 'quarter': setGanttScale(2); break;
           case 'project': 
               // Calculate scale to fit container
-              if (scrollContainerRef.current && criticalPathStats.totalDays > 0) {
+              if (scrollContainerRef.current && ganttDays > 0) {
                   const width = scrollContainerRef.current.clientWidth - 50; // padding
-                  setGanttScale(Math.max(1, width / criticalPathStats.totalDays));
+                  setGanttScale(Math.max(1, width / ganttDays));
               }
               break;
       }
-  }, [timeScale, criticalPathStats.totalDays]);
+  }, [timeScale, ganttDays]);
 
   const ganttHeaders = useMemo(() => {
       const months: any[] = [];
       const weeks: any[] = [];
-      const totalDays = criticalPathStats.totalDays + 45; // Buffer
+      const totalDays = ganttDays + 45; // Buffer
       const startDate = toLocalDate(project.startDate);
       
       // Helper to get days diff
@@ -673,7 +716,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
       }
 
       return { months, weeks };
-  }, [timeScale, ganttScale, criticalPathStats.totalDays, project.startDate]);
+  }, [timeScale, ganttScale, ganttDays, project.startDate]);
 
   // --- EXPORT HANDLERS ---
   const handleExportProject = () => {
@@ -684,7 +727,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
 <StartDate>${project.startDate}T08:00:00</StartDate>
 <Tasks>`;
       
-      cpmItems.forEach((item, idx) => {
+      cpmItems.filter(i => !i.outOfPlan).forEach((item, idx) => {
           xml += `
     <Task>
         <UID>${idx + 1}</UID>
@@ -734,6 +777,31 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
       }
       updateProjectSettings({ dependencies: result.dependencies });
   };
+
+  // --- FECHAS DE LAS TAREAS ---
+  // Tocar una fecha, una duración o una barra abre el diálogo. El cambio queda en el plan sin guardar:
+  // se guarda con «Guardar plan», y el Plan Base sigue la regla de siempre.
+  const canEditDates = !isControlMode && planState.status === 'ready' && !!planState.plan && !planState.saving && !planState.conflict && canEditProgress;
+  const [editingDates, setEditingDates] = useState<string[] | null>(null);
+  const [lastDates, setLastDates] = useState<{ prev: ProjectPlan; next: ProjectPlan; text: string } | null>(null);
+  const datesCal = useMemo(() => ({ workingDays, holidays: project.nonWorkingDates || [] }), [workingDays, project.nonWorkingDates]);
+  const datesActuals = useMemo(() => {
+      const d = new Date(todayMidnight);
+      return taskActuals(history.taskEntries, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+  }, [history.taskEntries, todayMidnight]);
+  const editItemDates = (itemId: string) => {
+      const ids = planState.plan!.allocations.filter(a => a.budgetItemId === itemId).map(a => a.taskId);
+      if (ids.length) setEditingDates(planState.plan!.tasks.filter(t => ids.includes(t.id)).map(t => t.id));
+      else setViewMode('tasks');
+  };
+  const dateButton = (item: { id: string; taskName: string }, content: React.ReactNode, tone = '') => (
+      <button type="button" onClick={() => editItemDates(item.id)} title={`Cambiar fechas y duración de ${item.taskName}`}
+          className={`px-1.5 py-0.5 rounded border border-transparent underline decoration-dotted decoration-blue-400 underline-offset-2 hover:border-blue-300 hover:bg-blue-50 ${tone}`}>
+          {content}
+      </button>
+  );
+  // Deshacer solo vale mientras el plan siga siendo el que dejó ese cambio.
+  const undoDates = lastDates && planState.plan === lastDates.next ? lastDates : null;
 
   // --- TABLA DE PRESUPUESTO/PLANIFICACIÓN ---
   // Cuando el panel de Gantt está abierto, las filas usan una altura fija (ROW_HEIGHT) y
@@ -789,10 +857,10 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                               <td data-col="frentes" className="p-2"></td>
                               <td data-col="rend" className="p-2"></td>
                               <td data-col="prod" className="p-2"></td>
-                              <td data-col="duracion" className="p-2 text-center">{item.duration}</td>
+                              <td data-col="duracion" className="p-2 text-center">{item.outOfPlan ? '—' : item.duration}</td>
                               <td data-col="prec" className="p-2"></td>
-                              <td data-col="inicio" className="p-2 text-center">{toLocalDate(item.start).toLocaleDateString()}</td>
-                              <td data-col="fin" className="p-2 text-center">{toLocalDate(item.end).toLocaleDateString()}</td>
+                              <td data-col="inicio" className="p-2 text-center">{item.outOfPlan ? '—' : toLocalDate(item.start).toLocaleDateString()}</td>
+                              <td data-col="fin" className="p-2 text-center">{item.outOfPlan ? '—' : toLocalDate(item.end).toLocaleDateString()}</td>
                               <td data-col="costo" className="p-2 text-right font-mono text-emerald-700">
                                   ${(item.totalCost || 0).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                               </td>
@@ -912,7 +980,9 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                       <td data-col="frentes" className="p-2 text-center bg-orange-50/30">
                           <div className="flex justify-center items-center gap-1">
                               <Users size={12} className="text-orange-400" />
-                              {editMode ? (
+                              {canEditDates && datesFromPlan && editMode && !item.outOfPlan ? (
+                                  dateButton(item, item.crewSize, 'font-bold')
+                              ) : editMode && !datesFromPlan ? (
                                   <input
                                     type="number"
                                     min="1"
@@ -938,8 +1008,12 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
 
                       {/* CALC: Duration */}
                       <td data-col="duracion" className="p-2 text-center font-black bg-slate-50 text-sm border-l border-r border-slate-100">
-                          {editMode && durationFromPlan ? (
-                              <span className="text-blue-600" title="Con un plan de tareas guardado, la duración se cambia en la vista Tareas.">{item.duration}</span>
+                          {item.outOfPlan ? (
+                              <span className="font-normal text-slate-400">—</span>
+                          ) : canEditDates ? (
+                              item.hasYield || item.manualDuration
+                                  ? dateButton(item, <>{item.duration}{item.manualDuration ? <span className="text-[9px] font-semibold align-top ml-0.5" title="Duración cargada a mano">m</span> : null}</>, 'text-blue-600')
+                                  : dateButton(item, 'Sin rend.', 'text-amber-600')
                           ) : editMode ? (
                               <div className="flex flex-col items-center gap-0.5">
                                   <input
@@ -975,7 +1049,11 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
 
                       {/* INPUT: Predecessor */}
                       <td data-col="prec" className="p-2 text-center">
-                          {editMode ? (
+                          {editMode && datesFromPlan ? (
+                              <button type="button" onClick={() => setViewMode('tasks')} className="text-[10px] text-blue-700 hover:underline truncate block w-full" title="Con plan de tareas, los vínculos se cambian en la vista Tareas">
+                                  {cpmItems.find(i => i.id === shownDependencies.find(d => d.toTaskId === item.id)?.fromTaskId)?.taskName ?? '-- Inicio --'}
+                              </button>
+                          ) : editMode ? (
                               <select
                                 className="w-full p-1 border border-slate-200 rounded text-[10px] text-slate-600 truncate"
                                 value={allDependencies.find(d => d.toTaskId === item.id)?.fromTaskId || ''}
@@ -989,7 +1067,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                                   ))}
                               </select>
                           ) : (() => {
-                              const predId = allDependencies.find(d => d.toTaskId === item.id)?.fromTaskId;
+                              const predId = shownDependencies.find(d => d.toTaskId === item.id)?.fromTaskId;
                               const pred = predId ? cpmItems.find(i => i.id === predId) : null;
                               return (
                                   <span className="text-[10px] text-slate-500 truncate block" title={pred?.taskName}>
@@ -1001,10 +1079,13 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
 
                       {/* CALC: Dates */}
                       <td data-col="inicio" className="p-2 text-center text-slate-600">
-                          {toLocalDate(item.start).toLocaleDateString()}
+                          {item.outOfPlan
+                              ? <button type="button" onClick={() => setViewMode('tasks')} className="text-[10px] text-slate-400 hover:underline" title="No tiene tareas en el plan. Se agrega desde la vista Tareas.">Fuera del plan</button>
+                              : canEditDates ? dateButton(item, toLocalDate(item.start).toLocaleDateString()) : toLocalDate(item.start).toLocaleDateString()}
                       </td>
                       <td data-col="fin" className="p-2 text-center font-bold text-slate-700">
-                          {toLocalDate(item.end).toLocaleDateString()}
+                          {item.outOfPlan ? <span className="font-normal text-slate-400">—</span>
+                              : canEditDates ? dateButton(item, toLocalDate(item.end).toLocaleDateString()) : toLocalDate(item.end).toLocaleDateString()}
                       </td>
 
                       {/* CALC: Total Cost */}
@@ -1023,10 +1104,11 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   // Compartido entre el panel de Planificación (al lado de renderBudgetTable) y la pestaña
   // Gantt de Seguimiento y Control (al lado de la lista simplificada). ROW_HEIGHT/HEADER_HEIGHT
   // son los mismos que usa renderBudgetTable, así el scroll compartido alinea fila con barra.
+  const spanDays = (i: { start: string; end: string }) => Math.round((new Date(i.end).getTime() - new Date(i.start).getTime()) / 86400000) + 1;
   const renderGanttChart = () => (
       <svg
           style={{ display: 'block' }}
-          width={Math.max(1000, criticalPathStats.totalDays * ganttScale + 400)}
+          width={Math.max(1000, ganttDays * ganttScale + 400)}
           height={ganttItems.length * ROW_HEIGHT + HEADER_HEIGHT}
           className="font-sans"
       >
@@ -1043,7 +1125,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
           <rect width="100%" height="100%" fill="url(#grid)" y={HEADER_HEIGHT} />
 
           {/* Non-Working Days Background */}
-          {Array.from({ length: criticalPathStats.totalDays + 10 }).map((_, i) => {
+          {Array.from({ length: ganttDays + 10 }).map((_, i) => {
               // Use local time construction to ensure getDay() is correct
               const currentDate = new Date(project.startDate + 'T00:00:00');
               currentDate.setDate(currentDate.getDate() + i);
@@ -1128,7 +1210,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
               ))}
 
               {/* Minor Headers (Days) - Only show if scale is large enough */}
-              {ganttScale > 20 && Array.from({ length: criticalPathStats.totalDays + 5 }).map((_, i) => (
+              {ganttScale > 20 && Array.from({ length: ganttDays + 5 }).map((_, i) => (
                   <text
                     key={i}
                     x={i * ganttScale + (ganttScale/2)}
@@ -1144,13 +1226,15 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
 
           {/* Task Bars & Logic */}
           {ganttItems.map((item, index) => {
+              if (item.outOfPlan) return null;
               const projectStart = new Date(project.startDate).getTime();
               const itemStart = new Date(item.start).getTime();
 
               // Calculate pixel offset days
               const startOffsetDay = Math.floor((itemStart - projectStart) / (1000 * 60 * 60 * 24));
               const x = startOffsetDay * ganttScale;
-              const width = Math.max(2, item.duration * ganttScale);
+              // El eje es de días corridos: el ancho va de inicio a fin, no por los días hábiles que dura.
+              const width = Math.max(2, spanDays(item) * ganttScale);
               const y = index * ROW_HEIGHT + HEADER_HEIGHT;
 
               // Summary Task Render
@@ -1199,7 +1283,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
               const labelY = barY + BAR_HEIGHT / 2 + 4;
 
               return (
-                  <g key={item.id} className="group cursor-pointer" onClick={() => setEditingItemId(item.id)}>
+                  <g key={item.id} className="group cursor-pointer" onClick={() => (canEditDates ? editItemDates(item.id) : setEditingItemId(item.id))}>
                       <title>
                           {task?.code ? `${task.code} - ` : ''}{item.taskName}
                           {' · '}{toLocalDate(item.start).toLocaleDateString()} → {toLocalDate(item.end).toLocaleDateString()}
@@ -1208,14 +1292,14 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                           {item.hasCycleError ? ' — ⚠ ciclo de dependencias: se ignoraron sus vínculos' : ''}
                       </title>
                       {/* Dependency Lines */}
-                      {showDependencies && allDependencies.filter(d => d.toTaskId === item.id).map((dep, depIdx) => {
+                      {showDependencies && shownDependencies.filter(d => d.toTaskId === item.id).map((dep, depIdx) => {
                           const pred = ganttItems.find(p => p.id === dep.fromTaskId);
-                          if (!pred) return null;
+                          if (!pred || pred.outOfPlan) return null;
 
                           // Find predator index/position
                           const predIdx = ganttItems.indexOf(pred);
                           const predStartDay = Math.floor((new Date(pred.start).getTime() - projectStart) / (1000 * 60 * 60 * 24));
-                          const predXEnd = (predStartDay + pred.duration) * ganttScale;
+                          const predXEnd = (predStartDay + spanDays(pred)) * ganttScale;
                           const predY = predIdx * ROW_HEIGHT + HEADER_HEIGHT + ROW_HEIGHT / 2;
 
                           const currY = y + ROW_HEIGHT / 2;
@@ -1671,6 +1755,29 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
               );
           })()}
 
+          {!isControlMode && (undoDates || (viewMode === 'table' && planState.dirty)) && (
+              <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs bg-amber-50 border-b border-amber-200 text-amber-900 print:hidden">
+                  <p className="flex-1 min-w-[12rem] leading-snug">
+                      {planState.conflict
+                          ? 'El plan se guardó en otra pestaña o lo guardó otra persona. Volvé a cargarlo para ver esa versión (tus cambios sin guardar se pierden).'
+                          : planState.error ? <b>{planState.error}</b>
+                          : <>{undoDates && <b>{undoDates.text} </b>}El plan tiene cambios sin guardar.</>}
+                  </p>
+                  {planState.conflict ? (
+                      <button onClick={planState.reload} className={toolBtn()}>Volver a cargar</button>
+                  ) : <>
+                      {undoDates && <button onClick={() => { planState.apply(() => undoDates.prev); setLastDates(null); }} disabled={planState.saving} className={toolBtn()}>Deshacer</button>}
+                      {viewMode === 'table' && canEditProgress && <>
+                          <button onClick={planState.discard} disabled={planState.saving} className={toolBtn()}>Descartar todo</button>
+                          <button onClick={() => planStateWithBase.save()} disabled={planState.saving}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40">
+                              {planState.saving ? 'Guardando…' : 'Guardar plan'}
+                          </button>
+                      </>}
+                  </>}
+              </div>
+          )}
+
           {viewMode === 'tasks' && (
               <div className="flex-1 overflow-y-auto bg-slate-50">
                   {planState.status === 'error' ? (
@@ -1686,6 +1793,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                           workingDays={project.workingDays || [1, 2, 3, 4, 5]}
                           holidays={project.nonWorkingDates || []}
                           canEdit={hasPermission(['admin', 'project_manager'])}
+                          onEditDates={id => setEditingDates([id])}
                           progress={useDb ? {
                               projectId: project.id,
                               available: true,
@@ -1775,12 +1883,12 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
                                       )}
                                   </div>
                                   <div className="hidden md:block w-16 text-center text-slate-500 font-mono text-[11px] border-r border-slate-100 mr-2">
-                                      {item.type === 'summary' || item.hasYield ? `${item.duration}d` : (
+                                      {item.outOfPlan ? '—' : item.type === 'summary' || item.hasYield ? `${item.duration}d` : (
                                           <span className="text-amber-600" title="Sin rendimiento cargado">s/r</span>
                                       )}
                                   </div>
-                                  <div className="hidden md:block w-20 text-center text-slate-500 text-[10px] font-mono border-r border-slate-100 mr-2">{toLocalDate(item.start).toLocaleDateString()}</div>
-                                  <div className="hidden md:block w-20 text-center text-slate-500 text-[10px] font-mono">{toLocalDate(item.end).toLocaleDateString()}</div>
+                                  <div className="hidden md:block w-20 text-center text-slate-500 text-[10px] font-mono border-r border-slate-100 mr-2">{item.outOfPlan ? '—' : toLocalDate(item.start).toLocaleDateString()}</div>
+                                  <div className="hidden md:block w-20 text-center text-slate-500 text-[10px] font-mono">{item.outOfPlan ? '—' : toLocalDate(item.end).toLocaleDateString()}</div>
                               </div>
                           ))}
 
@@ -1988,6 +2096,22 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
           </div>
       </div>
 
+      {editingDates && planState.plan && (
+          <TaskDatesDialog
+              plan={planState.plan}
+              taskIds={editingDates}
+              startDate={project.startDate}
+              cal={datesCal}
+              actuals={datesActuals}
+              onApply={(update, task) => {
+                  const end = update.endAfter && update.endShift !== 0 ? ` Fin de obra: ${longDay(update.endAfter)}.` : '';
+                  setLastDates({ prev: planState.plan!, next: update.plan, text: `Cambiaron las fechas de «${task.name}».${end}` });
+                  planState.apply(() => update.plan);
+                  setEditingDates(null);
+              }}
+              onClose={() => setEditingDates(null)}
+          />
+      )}
       {editingItemId && (
           <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
               <div className="bg-white w-full max-w-5xl h-[90vh] rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95">

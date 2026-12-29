@@ -14,7 +14,8 @@ import {
   ProjectDependency,
   ProjectPlan,
 } from '../types';
-import { computeSchedule, ScheduleInputItem, ScheduleResult, topologicalOrder } from './scheduleEngine';
+import { computeSchedule, resolveConstraintStart, ScheduleInputItem, ScheduleResult, topologicalOrder } from './scheduleEngine';
+import { addWorkingDays } from './calculationService';
 import { planNode, OVERHEAD_NODE } from './autoPlan';
 
 /** Ítem del presupuesto con lo que el plan 1:1 necesita para reproducir el cronograma actual. */
@@ -207,6 +208,34 @@ export function itemDatesFromTasks(
   return result;
 }
 
+/**
+ * Vínculos entre ítems según las tareas del plan. Las esperas, los hitos y las tareas sin ítem se
+ * saltean: si A → curado → B, el vínculo que se ve entre ítems es A → B.
+ */
+export function itemDependenciesFromPlan(plan: ProjectPlan): ProjectDependency[] {
+  const itemsOf = new Map<string, string[]>();
+  plan.allocations.forEach(a => itemsOf.set(a.taskId, [...(itemsOf.get(a.taskId) ?? []), a.budgetItemId]));
+  const incoming = new Map<string, PlanDependency[]>();
+  plan.dependencies.forEach(d => incoming.set(d.successorId, [...(incoming.get(d.successorId) ?? []), d]));
+  const result = new Map<string, ProjectDependency>();
+  itemsOf.forEach((items, taskId) => {
+    const seen = new Set<string>([taskId]);
+    const stack = [...(incoming.get(taskId) ?? [])];
+    while (stack.length) {
+      const d = stack.pop()!;
+      if (seen.has(d.predecessorId)) continue;
+      seen.add(d.predecessorId);
+      const from = itemsOf.get(d.predecessorId);
+      if (!from) { stack.push(...(incoming.get(d.predecessorId) ?? [])); continue; }
+      from.forEach(f => items.forEach(to => {
+        const id = `${f}-${to}`;
+        if (f !== to && !result.has(id)) result.set(id, { id, fromTaskId: f, toTaskId: to, type: d.linkType, lag: d.lagDays });
+      }));
+    }
+  });
+  return [...result.values()];
+}
+
 export interface ItemPlanStatus {
   planned: string[];
   excluded: string[];
@@ -385,21 +414,28 @@ export function criticalTasks(
   if (plan.tasks.length === 0) return critical;
   const lastEnd = [...schedule.values()].reduce((max, s) => (s.end > max ? s.end : max), '');
   const queue = plan.tasks.filter(t => schedule.get(t.id)?.end === lastEnd).map(t => t.id);
-  const endWith = (deps: PlanDependency[], taskId: string) =>
-    schedulePlan({ ...plan, dependencies: deps }, projectStartDate, workingDays, nonWorkingDates).get(taskId)?.end;
+  const taskById = new Map(plan.tasks.map(t => [t.id, t]));
+  const incomingOf = new Map<string, PlanDependency[]>();
+  plan.dependencies.forEach(d => incomingOf.set(d.successorId, [...(incomingOf.get(d.successorId) ?? []), d]));
 
   while (queue.length) {
     const id = queue.shift()!;
     if (critical.has(id)) continue;
     critical.add(id);
-    const incoming = plan.dependencies.filter(d => d.successorId === id);
-    if (incoming.length === 0) continue;
-    const others = plan.dependencies.filter(d => d.successorId !== id);
-    const end = schedule.get(id)?.end;
-    const free = endWith(others, id);
-    if (free === end) continue; // la fija su propio inicio, no una predecesora
-    incoming.forEach(d => {
-      if (endWith([...others, d], id) === end) queue.push(d.predecessorId);
+    const task = taskById.get(id)!;
+    const own = schedule.get(id)!;
+    if (own.hasCycleError) continue;
+    const days = task.calendar === 'calendar' ? [0, 1, 2, 3, 4, 5, 6] : workingDays;
+    const holidays = task.calendar === 'calendar' ? [] : nonWorkingDates;
+    // Las predecesoras no dependen de esta tarea: alcanza con mover su inicio, sin recalcular todo el plan.
+    const startWith = (candidate: string) => addWorkingDays(candidate, 1, days, holidays);
+    const base = task.startNotBefore || projectStartDate;
+    if (startWith(base) === own.start) continue; // la fija su propio inicio, no una predecesora
+    (incomingOf.get(id) ?? []).forEach(d => {
+      const pred = schedule.get(d.predecessorId);
+      if (!pred) return;
+      const candidate = resolveConstraintStart(planDependencyToProject(d), pred, own.duration, days, holidays);
+      if (candidate > base && startWith(candidate) === own.start) queue.push(d.predecessorId);
     });
   }
   return critical;

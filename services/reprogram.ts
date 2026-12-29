@@ -1,6 +1,6 @@
 // Reprogramar el plan de tareas con lo que pasó en obra, y correr tareas a mano.
 // Todo es un cambio del plan vigente (save_project_plan): la línea base no se toca.
-import { Holiday, PlanTask, ProjectPlan } from '../types';
+import { Holiday, LinkType, PlanTask, ProjectPlan } from '../types';
 import { ScheduleResult, resolveConstraintStart } from './scheduleEngine';
 import { planDependencyToProject, planFinish, schedulePlan, stretchOverheadTasks } from './taskPlan';
 import { OVERHEAD_NODE, planNode } from './autoPlan';
@@ -356,4 +356,125 @@ export function shiftTasks(
   // Lo que ya empezó no se mueve: si el cambio corre alguna tarea empezada, se informa y no se aplica.
   const movesStarted = result.changes.filter(c => startedIds.has(c.taskId) && c.after.start !== c.before.start).map(c => c.name);
   return { ...result, movesStarted };
+}
+
+// ── Cambiar las fechas de una tarea ─────────────────────────────────────────
+
+/** Un vínculo que no deja empezar la tarea en la fecha pedida. */
+export interface LinkOverlap {
+  predecessorId: string;
+  name: string;
+  /** La anterior es una espera (fraguado, curado): solaparla no es lo mismo que solapar cuadrillas. */
+  isWait: boolean;
+  /** Días hábiles en que las dos coinciden (0 si solo se pierde el desfasaje entre ellas). */
+  days: number;
+  /** Primera fecha que admite el vínculo. */
+  earliest: string;
+}
+
+export interface TaskDatesEdit {
+  /** Inicio pedido. Sin cargar, el inicio lo sigue decidiendo el plan. */
+  start?: string;
+  /** Duración a mano, en días del calendario de la tarea. */
+  durationDays?: number;
+  /** Frentes: la duración se vuelve a calcular con cantidad ÷ (rendimiento × frentes). */
+  crews?: number;
+  /** Achicar el desfasaje de los vínculos que no dejan empezar ese día. Solo con confirmación expresa. */
+  allowOverlap?: boolean;
+  /** Volver a 0 los solapes (fin-comienzo con desfasaje negativo) que ya tenía la tarea. */
+  clearOverlap?: boolean;
+}
+
+export interface TaskDatesUpdate extends PlanUpdate {
+  overlaps: LinkOverlap[];
+}
+
+/** Días de la tarea entre dos fechas, según su calendario (hábiles o corridos). */
+export function taskDaysBetween(task: PlanTask, start: string, end: string, cal: Calendar): number {
+  return countWorkingDays(start, end, taskCalendar(task, cal));
+}
+
+/** Fecha en que termina la tarea si empieza en `start` y dura `days`. */
+export function taskEndFrom(task: PlanTask, start: string, days: number, cal: Calendar): string {
+  const c = taskCalendar(task, cal);
+  return addWorkingDays(start, Math.max(1, days), c.workingDays, c.holidays);
+}
+
+/**
+ * Cambia el inicio, la duración o los frentes de una tarea y calcula qué mueve. Un inicio más tarde
+ * queda como «no antes de». Uno más temprano de lo que admiten sus vínculos se informa en `overlaps`:
+ * sin `allowOverlap` mandan los vínculos y la tarea arranca lo antes que ellos permiten.
+ */
+export function editTaskDates(
+  plan: ProjectPlan,
+  taskId: string,
+  edit: TaskDatesEdit,
+  startDate: string,
+  cal: Calendar,
+  startedIds: Set<string> = new Set(),
+): TaskDatesUpdate {
+  const before = schedulePlan(plan, startDate, cal.workingDays, cal.holidays);
+  const original = plan.tasks.find(t => t.id === taskId)!;
+  const c = taskCalendar(original, cal);
+  const patch: Partial<PlanTask> = {};
+  if (edit.crews !== undefined) { patch.crews = Math.max(1, Math.round(edit.crews)); patch.durationMode = 'yield'; }
+  if (edit.durationDays !== undefined) { patch.durationMode = 'manual'; patch.durationDays = Math.max(1, Math.round(edit.durationDays)); }
+  const start = edit.start && addWorkingDays(edit.start < startDate ? startDate : edit.start, 1, c.workingDays, c.holidays);
+  if (start) patch.startNotBefore = start;
+  // Un gasto general suelto se estira solo con la obra; con «no antes de» respeta lo que se cargó.
+  else if (!original.startNotBefore && !plan.dependencies.some(d => d.predecessorId === taskId || d.successorId === taskId)
+    && planNode({ id: original.id, rubro: original.rubro ?? '', name: original.name }) === OVERHEAD_NODE) {
+    patch.startNotBefore = before.get(taskId)?.start;
+  }
+
+  let dependencies = edit.clearOverlap
+    ? plan.dependencies.map(d => (d.successorId === taskId && d.linkType === LinkType.FS && d.lagDays < 0 ? { ...d, lagDays: 0 } : d))
+    : plan.dependencies;
+  let next: ProjectPlan = { ...plan, dependencies, tasks: plan.tasks.map(t => (t.id === taskId ? { ...t, ...patch } : t)) };
+
+  const overlaps: LinkOverlap[] = [];
+  const adjustedLinks: LinkAdjustment[] = [];
+  if (start) {
+    const sched = schedulePlan(next, startDate, cal.workingDays, cal.holidays);
+    const duration = sched.get(taskId)!.duration;
+    const earliestFor = (d: ProjectPlan['dependencies'][number]) =>
+      resolveConstraintStart(planDependencyToProject(d), sched.get(d.predecessorId)!, duration, c.workingDays, c.holidays);
+    dependencies = dependencies.map(dep => {
+      const pred = sched.get(dep.predecessorId);
+      if (dep.successorId !== taskId || !pred) return dep;
+      const candidate = earliestFor(dep);
+      if (candidate <= start) return dep;
+      const predTask = plan.tasks.find(t => t.id === dep.predecessorId)!;
+      const end = sched.get(taskId)!.duration > 0 ? addWorkingDays(start, duration, c.workingDays, c.holidays) : start;
+      const from = pred.start > start ? pred.start : start;
+      const to = pred.end < end ? pred.end : end;
+      overlaps.push({
+        predecessorId: dep.predecessorId, name: predTask.name, isWait: predTask.kind === 'wait',
+        days: countWorkingDays(from, to, cal),
+        earliest: addWorkingDays(candidate, 1, c.workingDays, c.holidays),
+      });
+      if (!edit.allowOverlap) return dep;
+      let adjusted = dep;
+      for (let round = 0; round < 40; round++) {
+        const cand = earliestFor(adjusted);
+        if (cand <= start) break;
+        const over = Math.round((toLocalDate(cand).getTime() - toLocalDate(start).getTime()) / 86400000);
+        adjusted = { ...adjusted, lagDays: adjusted.lagDays - over };
+      }
+      adjustedLinks.push({
+        predecessorId: dep.predecessorId, successorId: taskId, predecessorName: predTask.name, successorName: original.name,
+        lagBefore: dep.lagDays, lagAfter: adjusted.lagDays,
+      });
+      return adjusted;
+    });
+    next = { ...next, dependencies };
+    // Si se respetan los vínculos, «no antes de» una fecha que no se cumple no dice nada: se saca.
+    if (overlaps.length > 0 && !edit.allowOverlap) {
+      next = { ...next, tasks: next.tasks.map(t => (t.id === taskId ? { ...t, startNotBefore: undefined } : t)) };
+    }
+  }
+
+  const result = summarize(plan, next, startDate, cal, new Map([[taskId, 'shifted' as const]]), new Map(), adjustedLinks, before);
+  const movesStarted = result.changes.filter(x => startedIds.has(x.taskId) && x.after.start !== x.before.start).map(x => x.name);
+  return { ...result, movesStarted, overlaps };
 }
