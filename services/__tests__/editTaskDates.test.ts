@@ -87,6 +87,10 @@ describe('editTaskDates', () => {
     expect(dates(u.plan, 'A')).toEqual(['2026-11-02', '2026-11-06']);
   });
 
+  it('frentes y duración a mano juntos: se guardan los dos', () => {
+    expect(edit('A', { crews: 3, durationDays: 4 }).plan.tasks[0]).toMatchObject({ durationMode: 'manual', durationDays: 4, crews: 3 });
+  });
+
   it('el plan que queda se puede guardar', () => {
     const u = edit('B', { start: '2026-11-04', durationDays: 4, allowOverlap: true });
     expect(validatePlan(u.plan, [])).toEqual([]);

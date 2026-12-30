@@ -252,7 +252,7 @@ export const Planning: React.FC<PlanningProps> = ({ mode = 'plan', onNavigate })
   }, [shownPlan, shownSchedule, cpmItemsBudget, project.startDate, project.nonWorkingDates, workingDays]);
   // Fin del encabezado: con cambios sin guardar en la vista Tareas, el del plan que se está editando,
   // así coincide con lo que se ve ahí (antes caía al cronograma por ítem y mostraba otro fin).
-  const editingPlan = planState.status === 'ready' && planState.plan && planState.plan.revision !== null && planState.dirty ? planState.plan : null;
+  const editingPlan = planState.status === 'ready' && planState.plan && planState.dirty ? planState.plan : null;
   const editingPlanEnd = useMemo(
       () => (editingPlan ? planFinish(schedulePlan(editingPlan, project.startDate, workingDays, project.nonWorkingDates || [])) : null),
       [editingPlan, project.startDate, workingDays, project.nonWorkingDates],

@@ -80,13 +80,18 @@ const TaskDatesForm: React.FC<Props & { task: PlanTask; picker: React.ReactNode 
     : byYield && !(crews >= 1) ? 'Hace falta al menos un frente.'
     : null;
 
-  const update = useMemo(() => {
-    if (problem) return null;
+  const { update, edited } = useMemo(() => {
+    if (problem) return { update: null, edited: false };
     const edit: TaskDatesEdit = { allowOverlap: overlap === 'allow', clearOverlap };
     if (start !== current.start) edit.start = start;
     if (byYield) { if (crews !== task.crews || task.durationMode !== 'yield') edit.crews = crews; }
+    else if (!isMilestone && crews >= 1 && crews !== task.crews) { edit.crews = crews; edit.durationDays = days; }
     else if (!isMilestone && days !== current.duration) edit.durationDays = days;
-    return editTaskDates(plan, task.id, edit, startDate, cal, startedIds);
+    const touched = clearOverlap || edit.start !== undefined || edit.crews !== undefined || edit.durationDays !== undefined;
+    const next = editTaskDates(plan, task.id, edit, startDate, cal, startedIds);
+    // Un cambio de frentes puede no mover ninguna fecha y hay que poder guardarlo igual.
+    const same = JSON.stringify(next.plan.tasks.find(t => t.id === task.id)) === JSON.stringify(task) && next.plan.dependencies.every((d, i) => d.lagDays === plan.dependencies[i].lagDays);
+    return { update: next, edited: touched && !same };
   }, [problem, overlap, clearOverlap, start, days, crews, byYield, isMilestone, plan, task, current, startDate, cal, startedIds]);
 
   const saved = plan.dependencies.filter(d => d.successorId === task.id && d.linkType === LinkType.FS && d.lagDays < 0);
@@ -115,7 +120,7 @@ const TaskDatesForm: React.FC<Props & { task: PlanTask; picker: React.ReactNode 
         <button onClick={onClose} className={secondary}>Cancelar</button>
         <button
           onClick={() => update && onApply(update, task)}
-          disabled={!update || undecided || update.movesStarted.length > 0 || (update.changes.length === 0 && !clearOverlap)}
+          disabled={!update || undecided || update.movesStarted.length > 0 || !edited}
           className={primary}
         ><Check size={14} /> Aplicar al plan</button>
       </>}
