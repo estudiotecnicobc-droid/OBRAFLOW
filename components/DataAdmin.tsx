@@ -345,6 +345,10 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
               body: JSON.stringify({ query: aiQuery, candidates }),
           });
           const response = await resp.json();
+          if (resp.status === 429 || resp.status === 503) {
+              setMessage({ type: 'error', text: response?.error ?? 'El asistente de precios no está disponible.' });
+              return;
+          }
           if (!resp.ok) throw new Error(response?.error ?? `HTTP ${resp.status}`);
 
           if (response.text) {

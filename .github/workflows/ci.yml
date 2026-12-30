@@ -59,6 +59,8 @@ jobs:
         run: supabase/tests/funciones/run.sh
       - name: Invitaciones (solo la cuenta del email invitado)
         run: supabase/tests/invitaciones/run.sh
+      - name: Registro de auditoría cerrado al cliente y tope diario de IA
+        run: supabase/tests/auditoria_ia/run.sh
       - name: Catálogo (APU de steel frame, obra gruesa, refacciones, instalaciones, locales y edificios y detalles)
         run: supabase/tests/catalogo/run.sh
       - name: Insumos corregidos del Catálogo ObraFlow

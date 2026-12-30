@@ -37,24 +37,4 @@ export const auditService = {
     }
     return (data ?? []).map(auditEventFromRow);
   },
-
-  async record(params: {
-    operation: 'INSERT' | 'UPDATE' | 'DELETE' | 'MANUAL';
-    entity: string;
-    entityId: string;
-    beforeData?: Record<string, any>;
-    afterData?: Record<string, any>;
-  }): Promise<void> {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    const { error } = await supabase.from('audit_log').insert({
-      actor_id: user.id,
-      operation: params.operation,
-      entity: params.entity,
-      entity_id: params.entityId,
-      before_data: params.beforeData ?? null,
-      after_data: params.afterData ?? null,
-    });
-    if (error) console.error('[auditService.record]', error.message);
-  },
 };

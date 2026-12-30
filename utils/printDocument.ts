@@ -161,6 +161,9 @@ export interface PrintDocumentOptions {
   delay?: number;
 }
 
+export const escapeHtml = (s: string): string =>
+  s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
 export function printDocument({
   title,
   html,
@@ -177,7 +180,7 @@ export function printDocument({
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>${title}</title>
+  <title>${escapeHtml(title)}</title>
   <style>
     ${BASE_PRINT_STYLES}
     ${styles}

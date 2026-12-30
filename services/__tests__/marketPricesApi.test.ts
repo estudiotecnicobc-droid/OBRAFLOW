@@ -16,14 +16,17 @@ function mockRes() {
 
 const body = { query: 'cemento', candidates: [{ id: 'm1', name: 'Cemento', currentPrice: 100, unit: 'kg' }] };
 
+let quota: any;
+
 describe('api/market-prices', () => {
   beforeEach(() => {
     generateContent.mockClear();
     process.env.SUPABASE_URL = 'https://x.supabase.co';
     process.env.SUPABASE_ANON_KEY = 'anon';
     process.env.GEMINI_API_KEY = 'server-key';
-    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) =>
-      ({ ok: init?.headers?.Authorization === 'Bearer valido' })));
+    quota = { ok: true, json: async () => ({ allowed: true, remaining: 19 }) };
+    vi.stubGlobal('fetch', vi.fn(async (u: string, init: any) =>
+      u.endsWith('/rpc/consume_ai_quota') ? quota : { ok: init?.headers?.Authorization === 'Bearer valido' }));
   });
 
   it('rechaza sin sesión válida y no llama a Gemini', async () => {
@@ -51,5 +54,25 @@ describe('api/market-prices', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ text: '{"explanation":"ok","updates":[]}' });
     expect(generateContent).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['tope del usuario', { ok: true, json: async () => ({ allowed: false, reason: 'user_limit' }) }, 429],
+    ['tope de la plataforma', { ok: true, json: async () => ({ allowed: false, reason: 'global_limit' }) }, 429],
+    ['control no disponible', { ok: false, status: 404 }, 503],
+  ])('%s: no llama a Gemini', async (_l, q, status) => {
+    quota = q;
+    const res = mockRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer valido' }, body }, res);
+    expect(res.statusCode).toBe(status);
+    expect(generateContent).not.toHaveBeenCalled();
+  });
+
+  it('una falla de Gemini no expone el detalle interno', async () => {
+    generateContent.mockRejectedValueOnce(new Error('detalle interno'));
+    const res = mockRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer valido' }, body }, res);
+    expect(res.statusCode).toBe(502);
+    expect(res.body.error).not.toContain('detalle interno');
   });
 });

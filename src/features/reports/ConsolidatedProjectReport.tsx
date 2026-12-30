@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { csvText } from '../../../utils/csv';
 import { todayInBuenosAires } from '../../../services/evmCurve';
 import XLSXStyle from 'xlsx-js-style';
 import { Printer, Download, FileSpreadsheet, ChevronUp, ChevronDown } from 'lucide-react';
@@ -45,7 +46,7 @@ function exportToCSV(lines: RpcResourceLine[], projectName: string, tab: TabKey)
       l.totalCost.toFixed(2).replace('.', ','),
       l.sourceTaskNames.join(' | '),
     );
-    return base.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';');
+    return base.map(v => csvText(v)).join(';');
   });
 
   const bom = '﻿';
