@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { csvText } from '../utils/csv';
 import { todayInBuenosAires } from '../services/evmCurve';
 import {
   Plus, Trash2, Download, RefreshCcw, Loader2, Calculator,
@@ -299,10 +300,10 @@ export const MaterialsCalculator: React.FC<Props> = ({ organizationId }) => {
         const purchase = includePurchase
           ? (cf > 1 ? `${Math.ceil(r.totalQuantity / cf)} ${r.commercialUnit ?? r.unit}` : `${piecePurchase(r.unit, r.totalQuantity) ?? ''}`)
           : undefined;
-        const base = `"${r.name}","${r.unit}",${r.totalQuantity.toFixed(4)},`;
-        const mid  = includePurchase ? `${purchase ?? ''},` : '';
+        const base = `${csvText(r.name)},${csvText(r.unit)},${r.totalQuantity.toFixed(4)},`;
+        const mid  = includePurchase ? `${csvText(purchase)},` : '';
         rows.push(base + mid +
-          `${r.unitPrice.toFixed(2)},${r.totalCost.toFixed(2)},"${r.sources.join(' | ')}"`,
+          `${r.unitPrice.toFixed(2)},${r.totalCost.toFixed(2)},${csvText(r.sources.join(' | '))}`,
         );
       }
       rows.push('');
@@ -316,7 +317,7 @@ export const MaterialsCalculator: React.FC<Props> = ({ organizationId }) => {
     rows.push('APU,Unidad,Cantidad,C.Mat/Und,C.MO/Und,C.Equ/Und,C.Fijo/Und,C.Total/Und');
     for (const a of result.apuResults) {
       rows.push(
-        `"${a.name}","${a.unit}",${a.quantity},` +
+        `${csvText(a.name)},${csvText(a.unit)},${a.quantity},` +
         `${a.unitCosts.material},${a.unitCosts.labor},${a.unitCosts.equipment},` +
         `${a.unitCosts.fixed},${a.unitCosts.total}`,
       );

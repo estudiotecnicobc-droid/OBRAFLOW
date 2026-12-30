@@ -877,6 +877,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-30-tope-asistente-precios',
+    date: '2026-12-30',
+    tag: 'mejora',
+    title: 'Asistente de precios: 20 consultas por día',
+    body: 'El asistente que busca precios de mercado con IA admite hasta 20 consultas por día para cada usuario. Si llegás al máximo, te avisa y podés seguir al día siguiente.',
+  },
+  {
     id: '2026-12-29-personal-se-guarda-solo',
     date: '2026-12-29',
     tag: 'corrección',

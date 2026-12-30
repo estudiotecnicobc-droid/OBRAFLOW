@@ -1,5 +1,6 @@
 import { normalizeStr } from '../../../utils/normalizeStr';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { csvText } from '../../../utils/csv';
 import { Search, Plus, Trash2, RefreshCcw, Download, Package, X, AlertTriangle, CheckCircle2, BookPlus, Loader2, Layers, ChevronDown, Settings2, ShoppingCart, FileText, BookOpen, Save, Ruler, MinusCircle, Image as ImageIcon, List, ClipboardList } from 'lucide-react';
 import { CHANDIAS_CATALOG, ChandiasTask } from './catalog/chandiasCatalog';
 import { TaskSketch } from './TaskSketch';
@@ -2497,11 +2498,11 @@ export const ChandiasCalculator: React.FC<{ onNavigate?: (tab: string) => void }
       '',
       'RUBROS AGREGADOS',
       'ID,Nombre,Unidad,Cantidad,Descripción',
-      ...items.map(i => `"${i.taskId}","${i.taskNombre}","${i.unidad}",${i.quantity},"${i.description}"`),
+      ...items.map(i => `${csvText(i.taskId)},${csvText(i.taskNombre)},${csvText(i.unidad)},${i.quantity},${csvText(i.description)}`),
       '',
       'MATERIALES CONSOLIDADOS',
       'Material,Unidad,Cantidad',
-      ...cons.map(m => `"${m.nombre}","${m.unit}",${m.cantidad}`),
+      ...cons.map(m => `${csvText(m.nombre)},${csvText(m.unit)},${m.cantidad}`),
     ];
     const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url  = URL.createObjectURL(blob);
