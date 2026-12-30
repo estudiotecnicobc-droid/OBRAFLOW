@@ -877,6 +877,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-30-tope-asistente-precios',
+    date: '2026-12-30',
+    tag: 'mejora',
+    title: 'Asistente de precios: 20 consultas por día',
+    body: 'El asistente que busca precios de mercado con IA admite hasta 20 consultas por día para cada usuario. Si llegás al máximo, te avisa y podés seguir al día siguiente.',
+  },
+  {
     id: '2026-12-29-personal-se-guarda-solo',
     date: '2026-12-29',
     tag: 'corrección',
@@ -891,13 +898,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Avance y control, más simple',
     body: 'Sacamos el «Simulador de Aceleración» del resumen de Avance y control: era un cálculo aparte, que no cambiaba el plan de la obra. Tus datos, tu plan y tus certificados siguen igual.',
     articleId: 'avance-y-certificados',
-  },
-  {
-    id: '2026-12-30-tope-asistente-precios',
-    date: '2026-12-30',
-    tag: 'mejora',
-    title: 'Asistente de precios: 20 consultas por día',
-    body: 'El asistente que busca precios de mercado con IA admite hasta 20 consultas por día para cada usuario. Si llegás al máximo, te avisa y podés seguir al día siguiente.',
   },
   {
     id: '2026-12-29-ingreso-google',
