@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Hammer, Hourglass, Flag, Scissors, Combine, Undo2, Ban, Trash2, Plus, Save, RotateCcw,
   AlertTriangle, Info, CheckCircle2, Loader2, Pencil, ChevronDown, List, GanttChartSquare, TrendingUp,
-  RefreshCw, MoveRight,
+  RefreshCw, MoveRight, CalendarDays,
 } from 'lucide-react';
 import { Holiday, PlanTask, PlanTaskKind, ProjectPlan } from '../types';
 import {
@@ -32,6 +32,8 @@ interface Props {
   workingDays: number[];
   holidays: Holiday[];
   canEdit: boolean;
+  /** Abre el diálogo para cambiar inicio, fin o duración (lo muestra Planificación, compartido con la Tabla). */
+  onEditDates: (taskId: string) => void;
   /** Avance por tarea (línea base y registro de avance en la base). */
   progress?: {
     projectId: string;
@@ -58,7 +60,7 @@ const KIND_ICON: Record<PlanTaskKind, React.ReactNode> = {
 };
 const smallBtn = 'flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded-md border border-slate-200 text-slate-600 bg-white hover:bg-slate-50';
 
-export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workingDays, holidays, canEdit, progress }) => {
+export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workingDays, holidays, canEdit, onEditDates, progress }) => {
   const { plan, apply } = planState;
   const [filter, setFilter] = useState<'tasks' | 'pending' | 'excluded'>('tasks');
   const [joinMode, setJoinMode] = useState(false);
@@ -358,10 +360,11 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
             workingDays={workingDays}
             holidays={holidays}
             splitItemOf={splitItemOf}
+            onEditDates={canEdit ? onEditDates : undefined}
             onSelect={id => { setView('list'); setFilter('tasks'); if (canEdit) setOpen(id); setFocus(id); }}
           />
           <p className="text-[11px] text-slate-500 px-1">
-            {critical.size} {critical.size === 1 ? 'tarea crítica' : 'tareas críticas'}: si se atrasan, se atrasa el fin de obra. Tocá una tarea para editarla en la lista.
+            {critical.size} {critical.size === 1 ? 'tarea crítica' : 'tareas críticas'}: si se atrasan, se atrasa el fin de obra. {canEdit ? 'Tocá una barra para cambiar sus fechas, o el nombre para editar la tarea en la lista.' : 'Tocá una tarea para verla en la lista.'}
           </p>
         </>
       )}
@@ -467,23 +470,11 @@ export const PlanTasks: React.FC<Props> = ({ planState, items, startDate, workin
                         </select>
                         {multiplePreds && <span className="text-slate-400" title={`También: ${plan.dependencies.filter(d => d.successorId === task.id).slice(1).map(d => taskName(d.predecessorId)).join(', ')}`}>+{(derived.incoming.get(task.id) ?? 1) - 1}</span>}
                       </label>
-                      {task.kind !== 'milestone' && (
-                        <label className="flex items-center gap-1 text-[11px] text-slate-500" title={task.durationMode === 'manual' ? 'Duración cargada a mano' : 'Duración calculada con el rendimiento y los frentes; si la cambiás queda a mano'}>
-                          Duración
-                          <input
-                            type="number" min={1} step={1} inputMode="numeric" aria-label={`Duración de ${task.name}`}
-                            value={task.durationMode === 'manual' ? task.durationDays ?? 1 : derived.schedule.get(task.id)?.duration ?? task.durationDays ?? 1}
-                            onChange={e => { const v = Math.max(1, Math.round(Number(e.target.value) || 1)); run(p => updateTask(p, task.id, { durationMode: 'manual', durationDays: v })); }}
-                            className="w-14 px-1.5 py-1 border border-slate-200 rounded-md"
-                          />
-                          días
-                          {task.durationMode === 'manual' && (task.dailyYield ?? 0) > 0 && (
-                            <button type="button" onClick={() => run(p => updateTask(p, task.id, { durationMode: 'yield' }))}
-                              className="ml-1 text-[10px] text-blue-600 hover:underline" title="Volver a calcularla con el rendimiento y los frentes">
-                              calcular
-                            </button>
-                          )}
-                        </label>
+                      {s && (
+                        <button onClick={() => onEditDates(task.id)} className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-bold rounded-md border border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100" title="Cambiar inicio, fin o duración, y ver antes qué se corre">
+                          <CalendarDays size={12} />
+                          {task.kind === 'milestone' ? `Fecha ${shortDate(s.start)}` : `Inicio ${shortDate(s.start)} · Fin ${shortDate(s.end)} · ${durationLabel}`}
+                        </button>
                       )}
                       <label className="flex items-center gap-1 text-[11px] text-slate-500" title="Para lo que se sabe de antemano: llega un material, una inspección, un permiso. Si lo anterior termina después, manda lo anterior.">
                         No antes del

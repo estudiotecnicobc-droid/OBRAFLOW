@@ -541,6 +541,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
           'Con avance cargado, si el plan no coincide con lo que pasó en obra aparece un aviso con el **fin previsto**. Tocá **Actualizar el plan con lo real**: las tareas terminadas toman sus fechas reales, las que están en curso terminan según lo que les falta y las que debían haber empezado y no tienen avance arrancan hoy. Lo que depende de ellas se corre solo. Antes de confirmar ves qué cambia y cuánto se mueve el fin de obra.',
           'Para las tareas en curso elegís cómo calcular lo que falta: **al ritmo medido** (si el 60 % llevó 12 días hábiles, el total son 20) o **con la duración planeada**.',
           'Para correr tareas que todavía no empezaron, tocá **Correr**, elegilas y poné cuántos **días hábiles** más tarde empiezan, o desde qué **fecha**. También ves el impacto antes de confirmar. Si el cambio movería una tarea que ya empezó, no se aplica.',
+          'Para cambiar el inicio, el fin, la duración o los frentes de una tarea, tocá su fecha o su duración en la **Tabla**, su barra en el **Gantt**, o el botón con las fechas al abrirla en **Tareas**. Cambiar el inicio mueve la tarea; cambiar el fin ajusta su duración. Ves qué se corre y cuánto se mueve el fin de obra; tocá **Aplicar al plan** y después **Guardar plan**.',
+          'Si el inicio que elegís se superpone con la tarea anterior, te avisa y elegís: **permitir el solape** o **respetar el vínculo**.',
           'Si ya sabés que algo no puede empezar antes de una fecha (llega un material, una inspección), abrí la tarea y completá **No antes del**.',
           'Después de actualizar o correr tareas aparece **Deshacer**, por si te equivocaste.',
         ],
@@ -876,6 +878,14 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-29-editar-fechas-plan',
+    date: '2026-12-29',
+    tag: 'nuevo',
+    title: 'Cambiá el inicio y el fin de cada tarea',
+    body: 'En Planificación, tocá una fecha, una duración o una barra del Gantt para cambiar el inicio, el fin, la duración o los frentes de la tarea. Antes de aplicar ves qué tareas se corren y cuánto se mueve el fin de obra, y si se superpone con la anterior elegís si permitir el solape. Además, la Tabla y su Gantt ahora muestran las mismas fechas que Tareas, y las barras ocupan los días corridos que corresponden.',
+    articleId: 'reprogramar-plan',
+  },
   {
     id: '2026-12-29-personal-se-guarda-solo',
     date: '2026-12-29',

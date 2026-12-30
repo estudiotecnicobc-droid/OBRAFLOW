@@ -5,9 +5,9 @@ import { ScheduleResult } from '../services/scheduleEngine';
 import { useIsMobile } from '../hooks/useMediaQuery';
 
 // ─── Gantt del plan de tareas ─────────────────────────────────────────────────
-// Solo lectura: una fila por tarea (agrupadas por rubro), barras de ejecución,
-// esperas rayadas, hitos como rombo, vínculos y ruta crítica. La edición se hace
-// en la lista de tareas.
+// Una fila por tarea (agrupadas por rubro), barras de ejecución,
+// esperas rayadas, hitos como rombo, vínculos y ruta crítica. Tocar una barra abre el
+// diálogo de fechas; el resto de la edición se hace en la lista de tareas.
 
 interface Props {
   plan: ProjectPlan;
@@ -23,6 +23,8 @@ interface Props {
   /** Fechas de cada tarea en la línea base vigente (se dibujan debajo de la barra). */
   baseline?: Map<string, { start: string; end: string }>;
   onSelect?: (taskId: string) => void;
+  /** Tocar la barra: cambiar las fechas de la tarea. */
+  onEditDates?: (taskId: string) => void;
 }
 
 type Scale = 'day' | 'week' | 'month';
@@ -40,7 +42,7 @@ const todayIso = () => { const d = new Date(); return iso(Date.UTC(d.getFullYear
 
 type Row = { kind: 'group'; label: string; y: number } | { kind: 'task'; task: PlanTask; y: number };
 
-export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, startDate, workingDays, holidays, splitItemOf, progress, baseline, onSelect }) => {
+export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, startDate, workingDays, holidays, splitItemOf, progress, baseline, onSelect, onEditDates }) => {
   const isMobile = useIsMobile();
   const [scale, setScale] = useState<Scale>('week');
   const [showLinks, setShowLinks] = useState(true);
@@ -226,10 +228,11 @@ export const PlanTasksGantt: React.FC<Props> = ({ plan, schedule, critical, star
                   );
                 })()}
                 {s && (task.kind === 'milestone' ? (
-                  <div className={`absolute w-3 h-3 rotate-45 ${progress?.get(task.id) === 100 ? 'bg-emerald-600' : 'bg-violet-600'} border border-white shadow-sm`} style={{ left: left + x(s.start) + px / 2 - 6, top: ROW / 2 - 6 }} title={`${task.name} · ${s.start}`} />
+                  <div onClick={onEditDates && (() => onEditDates(task.id))} className={`absolute w-3 h-3 rotate-45 ${onEditDates ? 'cursor-pointer' : ''} ${progress?.get(task.id) === 100 ? 'bg-emerald-600' : 'bg-violet-600'} border border-white shadow-sm`} style={{ left: left + x(s.start) + px / 2 - 6, top: ROW / 2 - 6 }} title={`${task.name} · ${s.start}`} />
                 ) : (
                   <div
-                    className={`absolute rounded-sm ${task.kind === 'wait' ? 'border border-amber-400 bg-[repeating-linear-gradient(45deg,#fde68a_0,#fde68a_3px,#fffbeb_3px,#fffbeb_6px)]' : t.bar}`}
+                    onClick={onEditDates && (() => onEditDates(task.id))}
+                    className={`absolute rounded-sm ${onEditDates ? 'cursor-pointer hover:brightness-110' : ''} ${task.kind === 'wait' ? 'border border-amber-400 bg-[repeating-linear-gradient(45deg,#fde68a_0,#fde68a_3px,#fffbeb_3px,#fffbeb_6px)]' : t.bar}`}
                     style={{ left: left + x(s.start), width: Math.max(3, (offset(s.start, s.end) + 1) * px - 1), top: 8, height: ROW - 16 }}
                     title={`${task.name} · ${s.start} → ${s.end} · ${s.duration} d${task.calendar === 'calendar' ? ' corridos' : ''}${progress?.get(task.id) ? ` · ${progress.get(task.id)} %` : ''}`}
                   >

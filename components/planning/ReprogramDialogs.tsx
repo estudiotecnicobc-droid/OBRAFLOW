@@ -17,7 +17,7 @@ const REASON: Record<PlanChange['reason'], (c: PlanChange) => string | null> = {
   follows: () => null,
 };
 
-const Shell: React.FC<{ title: React.ReactNode; subtitle?: React.ReactNode; onClose: () => void; footer: React.ReactNode; children: React.ReactNode }> = ({ title, subtitle, onClose, footer, children }) => (
+export const Shell: React.FC<{ title: React.ReactNode; subtitle?: React.ReactNode; onClose: () => void; footer: React.ReactNode; children: React.ReactNode }> = ({ title, subtitle, onClose, footer, children }) => (
   <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-end md:items-center justify-center" onClick={onClose}>
     <div role="dialog" aria-modal="true" className="bg-white w-full md:max-w-2xl max-h-[92vh] flex flex-col rounded-t-2xl md:rounded-2xl shadow-xl" onClick={e => e.stopPropagation()}>
       <div className="flex items-start justify-between gap-3 px-4 md:px-5 py-3 border-b border-slate-100">
@@ -33,7 +33,7 @@ const Shell: React.FC<{ title: React.ReactNode; subtitle?: React.ReactNode; onCl
   </div>
 );
 
-const EndImpact: React.FC<{ update: PlanUpdate; extra?: React.ReactNode }> = ({ update, extra }) => {
+export const EndImpact: React.FC<{ update: PlanUpdate; extra?: React.ReactNode }> = ({ update, extra }) => {
   const moved = update.endShift !== 0;
   const tone = update.endShift > 0 ? 'bg-amber-50 border-amber-200 text-amber-900' : update.endShift < 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-700';
   return (
@@ -93,8 +93,8 @@ export const ChangesTable: React.FC<{ changes: PlanChange[] }> = ({ changes }) =
   );
 };
 
-const primary = 'flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-40';
-const secondary = 'px-4 py-2.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-100';
+export const primary = 'flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-40';
+export const secondary = 'px-4 py-2.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-100';
 
 // ── Actualizar el plan con lo real ──────────────────────────────────────────
 
