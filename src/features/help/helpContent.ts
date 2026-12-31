@@ -879,6 +879,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-31-empresas-con-muchas-tareas',
+    date: '2026-12-31',
+    tag: 'corrección',
+    title: 'Las obras se ven completas aunque tu empresa tenga muchas tareas',
+    body: 'En empresas con más de 1.000 tareas cargadas entre todas sus obras, al recargar la página podían faltar ítems en el presupuesto, el plan y los totales. Los datos seguían guardados: ahora se cargan todos. Además, si falla la conexión al entrar, te avisamos y podés reintentar.',
+  },
+  {
     id: '2026-12-29-editar-fechas-plan',
     date: '2026-12-29',
     tag: 'nuevo',

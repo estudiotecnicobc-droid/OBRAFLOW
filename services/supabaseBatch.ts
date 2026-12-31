@@ -54,3 +54,22 @@ export async function selectInChunks(
   if (error) return { data: [], error };
   return { data: results.flatMap((r) => r.rows), error: null };
 }
+
+/**
+ * Trae todas las filas de una consulta, de a páginas: la API devuelve como máximo 1000 por
+ * pedido y corta sin avisar. `page` tiene que ordenar por una clave única (por ejemplo, `id` al
+ * final), para que ninguna fila se repita ni se saltee. Si falla una página no se devuelven
+ * datos parciales.
+ */
+export async function selectAllPages(
+  page: (from: number, to: number) => PromiseLike<{ data: Record<string, any>[] | null; error: { message: string } | null }>,
+  pageSize = 1000,
+): Promise<{ data: Record<string, any>[]; error: { message: string } | null }> {
+  const rows: Record<string, any>[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await page(from, from + pageSize - 1);
+    if (error) return { data: [], error };
+    rows.push(...(data ?? []));
+    if (!data || data.length < pageSize) return { data: rows, error: null };
+  }
+}

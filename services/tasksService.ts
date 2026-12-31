@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient';
 import { Task, TaskYield, TaskLaborYield, TaskToolYield } from '../types';
 import { normalizeUnit } from '../utils/normalizeUnit';
-import { selectInChunks } from './supabaseBatch';
+import { selectAllPages, selectInChunks } from './supabaseBatch';
 
 // ─── Mappers — Tasks ──────────────────────────────────────────────────────────
 
@@ -82,12 +82,20 @@ export const tasksService = {
   // ── Tareas ──────────────────────────────────────────────────────────────────
 
   async listForOrg(organizationId: string): Promise<Task[]> {
-    const { data, error } = await supabase
+    const { data, error } = await selectAllPages((from, to) => supabase
       .from('tasks')
       .select('*')
-      .eq('organization_id', organizationId);
-    if (error) { console.error('[tasksService.listForOrg]', error.message); return []; }
-    return (data ?? []).map(taskFromRow);
+      .eq('organization_id', organizationId)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to));
+    // Con la lista incompleta, los ítems cuya tarea falta desaparecen del presupuesto y del plan:
+    // se corta la carga para que la pantalla avise y ofrezca reintentar.
+    if (error) {
+      console.error('[tasksService.listForOrg]', error.message);
+      throw new Error(error.message);
+    }
+    return data.map(taskFromRow);
   },
 
   async create(task: Task): Promise<void> {
