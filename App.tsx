@@ -23,6 +23,7 @@ import { Subcontractors } from './components/Subcontractors';
 import { DocumentManager } from './components/DocumentManager';
 import { QualityControl } from './components/QualityControl';
 import { ProjectHub } from './components/ProjectHub';
+import { OrgLoadError } from './components/OrgLoadError';
 import { DemoSeeder } from './components/DemoSeeder';
 import { StartBudgetSeeder } from './components/StartBudgetSeeder';
 import { APUBuilder } from './components/APUBuilder';
@@ -59,7 +60,7 @@ const ProtectedRoute: React.FC<{
 
 const AppContent = () => {
   const { user, loading, needsOrganization, isMasterAdmin, isPasswordRecovery, clearPasswordRecovery } = useAuth();
-  const { activeProjectId, project } = useERP();
+  const { activeProjectId, project, projects, yieldsError } = useERP();
   const [activeTab, setActiveTabState] = useState('dashboard');
   const { requestLeave } = useSave();
   const setActiveTab = useCallback((tab: string) => requestLeave(() => setActiveTabState(tab)), [requestLeave]);
@@ -182,6 +183,11 @@ const AppContent = () => {
         <AdminConsole onExit={leaveAdminPanel} />
       </Suspense>
     );
+  }
+
+  // STATE 1.8: No se pudieron cargar los datos de la empresa: sin este aviso parecería que no hay obras.
+  if (yieldsError && projects.length === 0) {
+    return <OrgLoadError />;
   }
 
   // STATE 2: Authenticated but No Project Selected -> HUB
