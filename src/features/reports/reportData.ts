@@ -85,7 +85,7 @@ function accumulate(src: ReportSource, keyOf: (mat: Material, task: Task | undef
     const task = tasks.get(item.taskId);
     for (const y of src.yieldsIndex[item.taskId] || []) {
       const mat = src.materialsMap[y.materialId];
-      if (!mat) continue;
+      if (!mat || mat.notPurchased) continue;
       const key = keyOf(mat, task);
       if (key === null) continue;
       const qty = y.quantity * (1 + (y.wastePercent || 0) / 100) * item.quantity;

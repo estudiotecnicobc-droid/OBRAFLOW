@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { printDocument } from '../utils/printDocument';
 import { generateId } from '../utils/generateId';
 import { useERP } from '../context/ERPContext';
+import { useObraMaterialsMap } from '../src/features/equipment/useEquipmentStore';
 import { calculateUnitPrice } from '../services/calculationService';
 import {
   Trash2, Plus, Search, Settings, CheckSquare, Square,
@@ -78,7 +79,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     addBudgetItem, removeBudgetItem, updateBudgetItem, updateTask, addTask,
     addMaterial, updateMaterial, updateLaborCategory, addLaborCategory, addTaskYield, addTaskLaborYield, addTaskToolYield,
     addRubroPreset, removeRubroPreset, addRubro, removeRubro,
-    yieldsIndex, materialsMap, toolYieldsIndex, toolsMap,
+    yieldsIndex, materialsMap: companyMaterialsMap, toolYieldsIndex, toolsMap,
     taskCrewYieldsIndex, crewsMap, laborCategoriesMap, taskLaborYieldsIndex,
     loadTemplate,
     updateProjectSettings,
@@ -86,6 +87,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     tasksLoaded,
     measurementSheets,
   } = useERP();
+  const materialsMap = useObraMaterialsMap();
   const yieldsBlocked = useYieldsBlocked();
   // Celular y tablet vertical: tarjetas en vez de tabla, índice a pantalla completa y scroll único de la página.
   const isCompact = useIsCompact();
@@ -249,7 +251,7 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
   const handleSaveToMaster = (task: Task) => {
     const materials: MasterTaskMaterial[] = (yieldsIndex[task.id] ?? [])
       .map(ty => {
-        const mat = materialsMap[ty.materialId];
+        const mat = companyMaterialsMap[ty.materialId];
         if (!mat) return null;
         return {
           id: generateId(),

@@ -55,7 +55,7 @@ export function buildApuComposition(
   const materials: ApuLine[] = yields.map((y, i) => {
     const m = materialsMap[y.materialId];
     if (!m) return { key: `m${i}`, name: 'Material no encontrado', detail: fmtNum(y.quantity), cost: null, missing: 'No está en los materiales del proyecto' };
-    const priced = (m.cost || 0) > 0;
+    const priced = (m.cost || 0) > 0 || !!m.notPurchased;
     return {
       key: `m${i}`, name: prettyName(m.name), detail: `${fmtNum(y.quantity)} ${m.unit ?? ''}`.trim(),
       cost: priced ? m.cost * y.quantity : null, missing: priced ? undefined : 'Sin precio',

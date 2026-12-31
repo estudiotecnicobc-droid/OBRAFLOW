@@ -9,6 +9,7 @@ import { BUDGET_MODULE_TABS } from './BudgetModule';
 import { ProjectCover } from '../src/features/projects/ProjectCover';
 import { useIsPhone } from '../hooks/useMediaQuery';
 import { useHasUnseenChangelog } from '../src/features/help/helpSeen';
+import { useEquipment } from '../src/features/equipment/useEquipmentStore';
 
 interface NavItem {
   id: string;
@@ -29,6 +30,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   const { user, logout, isMasterAdmin } = useAuth();
   const { project, exitProject } = useERP();
   const { saveHandler, requestLeave } = useSave();
+  const { status: equipmentStatus } = useEquipment();
+  const hasEquipment = equipmentStatus === 'ready' || equipmentStatus === 'error';
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'ok' | 'error'>('idle');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
     try { return localStorage.getItem(SIDEBAR_KEY) !== '0'; } catch { return true; }
@@ -80,7 +83,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   const extraTools = ([
     { id: 'subcontractors', label: 'Subcontratistas', icon: Users, roles: ['admin', 'project_manager'] },
     { id: 'reception', label: 'Recepción de remitos', icon: Truck, roles: ['admin', 'worker'] },
-    { id: 'tools', label: 'Equipos', icon: Wrench, roles: ['admin', 'project_manager'] },
+    ...(hasEquipment ? [] : [{ id: 'tools', label: 'Equipos', icon: Wrench, roles: ['admin', 'project_manager'] }]),
     { id: 'quality', label: 'Control de calidad', icon: ClipboardCheck, roles: ['admin', 'project_manager', 'worker'] },
     { id: 'documents', label: 'Documentación', icon: FileText, roles: ['admin', 'project_manager', 'worker', 'client'] },
   ] as NavItem[]).filter(t => can(t.roles));
@@ -96,6 +99,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   ] as NavItem[]).filter(i => can(i.roles));
   const projectItems = ([
     { id: 'project_labor', label: 'Personal de la obra', icon: HardHat, roles: ['admin'] },
+    ...(hasEquipment ? [{ id: 'project_equipment', label: 'Máquinas de la obra', icon: Wrench, roles: ['admin', 'project_manager'] }] : []),
     { id: 'reports_view', label: 'Reportes', icon: BarChart3, roles: ['admin', 'project_manager', 'worker', 'client'] },
     { id: 'settings', label: 'Ajustes de la obra', icon: Settings2, roles: ['admin'] },
   ] as NavItem[]).filter(i => can(i.roles));
@@ -103,6 +107,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   // ── Empresa ───────────────────────────────────────────────────────────────
   const companyItems = ([
     { id: 'company_labor_uocra', label: 'Mano de obra', icon: HardHat, roles: ['admin', 'project_manager'] },
+    ...(hasEquipment ? [{ id: 'company_equipment', label: 'Mis máquinas', icon: Wrench, roles: ['admin', 'project_manager'] }] : []),
     { id: 'admin_apu', label: 'Catálogo maestro', icon: BookOpen, roles: ['admin', 'project_manager'] },
     { id: 'company_team', label: 'Equipo y permisos', icon: Users, roles: ['admin'] },
     { id: 'admin_indices', label: 'Configuración', icon: SlidersHorizontal, roles: ['admin'] },
@@ -115,6 +120,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
     id === 'budget' ? BUDGET_MODULE_TABS.includes(activeTab as typeof BUDGET_MODULE_TABS[number])
     : id === 'admin_indices' ? ['admin_system', 'admin_indices'].includes(activeTab)
     : id === 'company_labor_uocra' ? ['company_labor_uocra', 'company_labor', 'labor_cost'].includes(activeTab)
+    : id === 'company_equipment' ? ['company_equipment', 'tools'].includes(activeTab)
     : activeTab === id;
 
   const NavButton: React.FC<{ item: NavItem; locked?: boolean; badge?: string }> = ({ item, locked, badge }) => {

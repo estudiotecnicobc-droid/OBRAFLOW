@@ -4,6 +4,7 @@ import {
   HardHat, History, Layers, Package, Printer, Receipt, ShoppingCart, TrendingUp,
 } from 'lucide-react';
 import { useERP } from '../../../context/ERPContext';
+import { useObraMaterialsMap } from '../equipment/useEquipmentStore';
 import { useAuth } from '../../../context/AuthContext';
 import { printDocument } from '../../../utils/printDocument';
 import { APUSummaryReport } from './APUSummaryReport';
@@ -257,6 +258,7 @@ const QuoteFilters: React.FC<{
 
 const ReportViewer: React.FC<{ report: HubReportId; organizationId: string; onBack: () => void }> = ({ report, organizationId, onBack }) => {
   const erp = useERP();
+  const materialsMap = useObraMaterialsMap();
   const sheetRef = useRef<HTMLDivElement>(null);
   const { project } = erp;
   const yieldsBlocked = useYieldsBlocked();
@@ -265,14 +267,14 @@ const ReportViewer: React.FC<{ report: HubReportId; organizationId: string; onBa
     items: project.items,
     tasks: erp.tasks,
     yieldsIndex: erp.yieldsIndex,
-    materialsMap: erp.materialsMap,
+    materialsMap,
     toolYieldsIndex: erp.toolYieldsIndex,
     toolsMap: erp.toolsMap,
     taskLaborYieldsIndex: erp.taskLaborYieldsIndex,
     laborCategoriesMap: erp.laborCategoriesMap,
     taskCrewYieldsIndex: erp.taskCrewYieldsIndex,
     crewsMap: erp.crewsMap,
-  }), [project.items, erp.tasks, erp.yieldsIndex, erp.materialsMap, erp.toolYieldsIndex, erp.toolsMap, erp.taskLaborYieldsIndex, erp.laborCategoriesMap, erp.taskCrewYieldsIndex, erp.crewsMap]);
+  }), [project.items, erp.tasks, erp.yieldsIndex, materialsMap, erp.toolYieldsIndex, erp.toolsMap, erp.taskLaborYieldsIndex, erp.laborCategoriesMap, erp.taskCrewYieldsIndex, erp.crewsMap]);
 
   const ctx: DocContext = { projectName: project.name, client: project.client, address: project.address };
   const purchase = useMemo(() => (report === 'compras' || report === 'cotizacion' ? buildPurchaseList(src) : []), [report, src]);

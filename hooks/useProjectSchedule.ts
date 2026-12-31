@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useERP } from '../context/ERPContext';
+import { useObraMaterialsMap } from '../src/features/equipment/useEquipmentStore';
 import {
   calculateUnitPrice,
   addDays,
@@ -115,7 +116,6 @@ export function useProjectSchedule() {
     tasks,
     receptions,
     yieldsIndex,
-    materialsMap,
     toolYieldsIndex,
     toolsMap,
     taskCrewYieldsIndex,
@@ -123,6 +123,7 @@ export function useProjectSchedule() {
     laborCategoriesMap,
     taskLaborYieldsIndex,
   } = useERP();
+  const materialsMap = useObraMaterialsMap();
 
   const workdayHours    = project.workdayHours    || 9;
   const workingDays     = project.workingDays      || [1, 2, 3, 4, 5];

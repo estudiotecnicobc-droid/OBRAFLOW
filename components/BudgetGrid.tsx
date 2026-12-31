@@ -1,5 +1,6 @@
 import React, { useMemo, useState, Fragment, useRef } from 'react';
 import { useERP } from '../context/ERPContext';
+import { useObraMaterialsMap } from '../src/features/equipment/useEquipmentStore';
 import { nombreEmpresa } from '../utils/companyName';
 import { calculateUnitPrice } from '../services/calculationService';
 import { MeasurementDrawer } from './MeasurementDrawer';
@@ -44,10 +45,12 @@ export const BudgetGrid: React.FC = () => {
   const { 
     project, tasks, snapshots, createSnapshot,
     // Indexes
-    yieldsIndex, materialsMap, toolYieldsIndex, toolsMap,
+    yieldsIndex, toolYieldsIndex, toolsMap,
     laborCategoriesMap, taskCrewYieldsIndex, crewsMap, taskLaborYieldsIndex,
     measurementSheets,
   } = useERP();
+
+  const materialsMap = useObraMaterialsMap();
 
   const [expanded, setExpanded] = useState({});
   const [apuTaskId, setApuTaskId] = useState<string | null>(null);

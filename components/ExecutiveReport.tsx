@@ -3,6 +3,7 @@ import { todayInBuenosAires } from '../services/evmCurve';
 import { createPortal } from 'react-dom';
 import XLSXStyle from 'xlsx-js-style';
 import { useERP } from '../context/ERPContext';
+import { useObraMaterialsMap } from '../src/features/equipment/useEquipmentStore';
 import { useAuth } from '../context/AuthContext';
 import { nombreEmpresa } from '../utils/companyName';
 import { calculateUnitPrice, addDays, calculateDuration } from '../services/calculationService';
@@ -26,7 +27,8 @@ const COLORS = ['#0ea5e9', '#22c55e', '#9333ea', '#eab308', '#f97316', '#ef4444'
  */
 export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { activeOrganization } = useAuth();
-  const { project, tasks, materials, yields, tools, toolYields, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, receptions, snapshots, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap } = useERP();
+  const { project, tasks, materials, yields, tools, toolYields, yieldsIndex, toolYieldsIndex, toolsMap, receptions, snapshots, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap } = useERP();
+  const materialsMap = useObraMaterialsMap();
   const [printScale, setPrintScale] = useState(1);
   const [companyLogo, setCompanyLogo] = useState<string | null>(null);
   const [selectedSections, setSelectedSections] = useState({
@@ -149,7 +151,7 @@ export const ExecutiveReportModal: React.FC<{ onClose: () => void }> = ({ onClos
         name: materialsMap[y.materialId]?.name || 'Desconocido',
         unit: materialsMap[y.materialId]?.unit || '-',
         totalNeeded: y.quantity * item.quantity,
-        hasNoPrice: !materialsMap[y.materialId] || materialsMap[y.materialId].cost === 0,
+        hasNoPrice: !materialsMap[y.materialId] || (materialsMap[y.materialId].cost === 0 && !materialsMap[y.materialId].notPurchased),
       }));
       const itemTools = (toolYieldsIndex[item.taskId] || []).map(ty => ({
         ...ty,
