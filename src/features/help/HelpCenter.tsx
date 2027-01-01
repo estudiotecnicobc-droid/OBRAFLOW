@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, BookOpen, ChevronDown, HelpCircle, LifeBuoy, Lightbulb, Megaphone, Search, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, BookOpen, ChevronDown, HelpCircle, LifeBuoy, Lightbulb, MessageSquareWarning, Megaphone, Search, X } from 'lucide-react';
 import {
   CHANGELOG, ChangelogTag, FAQ_CATEGORIES, FAQ_ITEMS, HELP_ARTICLES, HELP_SECTIONS, HelpArticle, HelpBlock,
 } from './helpContent';
 import { markChangelogSeen } from './helpSeen';
+import { ReportProblemDialog } from '../usage/ReportProblemDialog';
 
 type Tab = 'guia' | 'faq' | 'novedades';
 
@@ -73,6 +74,7 @@ export const HelpCenter: React.FC<HelpCenterProps> = ({ onNavigate, initialTab =
   const [articleId, setArticleId] = useState(HELP_ARTICLES[0].id);
   const [openFaq, setOpenFaq] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [reporting, setReporting] = useState(false);
 
   useEffect(() => { if (tab === 'novedades') markChangelogSeen(); }, [tab]);
 
@@ -137,6 +139,9 @@ export const HelpCenter: React.FC<HelpCenterProps> = ({ onNavigate, initialTab =
       <header className="flex flex-wrap items-center gap-3">
         <div className="bg-blue-600 text-white p-2 rounded-lg"><LifeBuoy size={22} aria-hidden /></div>
         <h1 className="text-2xl font-black text-slate-800 flex-1">Ayuda</h1>
+        <button onClick={() => setReporting(true)} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:border-slate-400 rounded-lg px-3 py-2">
+          <MessageSquareWarning size={16} aria-hidden /> Informar un problema
+        </button>
         {onClose && (
           <button onClick={onClose} aria-label="Cerrar ayuda" className="p-2 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-800">
             <X size={20} />
@@ -292,6 +297,7 @@ export const HelpCenter: React.FC<HelpCenterProps> = ({ onNavigate, initialTab =
           )}
         </>
       )}
+      {reporting && <ReportProblemDialog onClose={() => setReporting(false)} />}
     </div>
   );
 };

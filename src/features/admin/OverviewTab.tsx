@@ -4,8 +4,30 @@ import { Building2, Clock, FileSpreadsheet, HardHat, LogIn, Users } from 'lucide
 import { adminService } from './adminService';
 import { fmtFecha, fmtFechaHora, pct } from './adminFormat';
 import { Kpi, LoadState, Section, useAdminData } from './AdminUi';
+import type { AdminTab } from './AdminConsole';
+import type { AdminPending } from './adminUsageService';
 
-export const OverviewTab: React.FC = () => {
+const ParaAtender: React.FC<{ pending: AdminPending; onOpen: (t: AdminTab) => void }> = ({ pending: p, onOpen }) => {
+  const filas = ([
+    ['problemas', p.problemas, p.problemas === 1 ? 'problema informado' : 'problemas informados'],
+    ['problemas', p.errores, p.errores === 1 ? 'falla nueva' : 'fallas nuevas'],
+    ['obras', p.obrasSinRevisar, p.obrasSinRevisar === 1 ? 'obra sin revisar' : 'obras sin revisar'],
+    ['cuentas', p.pruebasVencen7d, p.pruebasVencen7d === 1 ? 'prueba vence en 7 días' : 'pruebas vencen en 7 días'],
+  ] as [AdminTab, number, string][]).filter(f => f[1] > 0);
+  return (
+    <Section title="Para atender">
+      {filas.length === 0 ? <p className="text-sm text-slate-500">No hay nada pendiente.</p> : (
+        <div className="flex flex-wrap gap-2">
+          {filas.map(([tab, n, label]) => (
+            <button key={label} onClick={() => onOpen(tab)} className="px-3 py-2 rounded-lg border border-slate-200 hover:border-slate-400 text-sm text-slate-700"><strong className="tabular-nums">{n}</strong> {label}</button>
+          ))}
+        </div>
+      )}
+    </Section>
+  );
+};
+
+export const OverviewTab: React.FC<{ pending: AdminPending | null; onOpen: (t: AdminTab) => void }> = ({ pending, onOpen }) => {
   const { data, error, loading, reload } = useAdminData(adminService.overview);
 
   const semanas = (data?.altasPorSemana ?? []).map(s => ({ ...s, label: fmtFecha(s.semana).slice(0, 5) }));
@@ -21,6 +43,7 @@ export const OverviewTab: React.FC = () => {
     <LoadState loading={loading} error={error} onRetry={reload}>
       {data && (
         <div className="space-y-5">
+          {pending && <ParaAtender pending={pending} onOpen={onOpen} />}
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
             <Kpi icon={Users} label="Usuarios" value={data.usuariosTotal} hint={`+${data.altas7d} en 7 días · +${data.altas30d} en 30`} />
             <Kpi icon={LogIn} label="Iniciaron sesión (7 días)" value={data.ingresos7d} hint={`${data.ingresos1d} hoy · ${data.ingresos30d} en 30 días`} />
@@ -67,7 +90,7 @@ export const OverviewTab: React.FC = () => {
               </ol>
               <p className="mt-4 text-xs text-slate-500">
                 Las obras de ejemplo no cuentan. «Iniciaron sesión» toma el último ingreso con usuario y contraseña;
-                quien deja la sesión abierta no figura. La medición de uso real llega en la próxima etapa del panel.
+                quien deja la sesión abierta no figura. El uso real está en «Uso»{pending?.medicionDesde ? `, con datos desde el ${fmtFecha(pending.medicionDesde)}` : ''}.
               </p>
             </Section>
           </div>

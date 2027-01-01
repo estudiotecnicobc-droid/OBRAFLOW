@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 import { adminService, AdminUser } from './adminService';
 import { estadoSuscripcion, fmtFecha, fmtFechaHora, haceCuanto, normalizar } from './adminFormat';
 import { Badge, Chip, LoadState, SearchBox, Th, useAdminData, useSort } from './AdminUi';
+import { Dato, Drawer } from './AdminDrawer';
+import { ActivityList } from './ActivityTab';
 
 type Filtro = 'todos' | 'activos30' | 'sinObra' | 'pruebaVencida' | 'sinPerfil';
 
@@ -98,30 +99,10 @@ export const UsersTab: React.FC = () => {
   );
 };
 
-const Dato: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <div className="flex justify-between gap-4 py-2 border-b border-slate-100 text-sm">
-    <dt className="text-slate-500">{label}</dt>
-    <dd className="text-slate-800 text-right">{children}</dd>
-  </div>
-);
-
 const UserDrawer: React.FC<{ user: AdminUser; onClose: () => void }> = ({ user: u, onClose }) => {
   const est = estadoSuscripcion(u.subscriptionStatus, u.trialEndsAt, u.trialVencido);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="admin-user-title">
-      <div className="w-full max-w-md h-full bg-white shadow-xl overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="px-5 py-4 border-b border-slate-200 flex items-start gap-3">
-          <div className="flex-1 min-w-0">
-            <h2 id="admin-user-title" className="font-semibold text-slate-800 truncate">{u.fullName ?? 'Sin nombre'}</h2>
-            <p className="text-sm text-slate-500 truncate">{u.email}</p>
-          </div>
-          <button onClick={onClose} className="p-1.5 rounded hover:bg-slate-100" aria-label="Cerrar"><X size={16} /></button>
-        </div>
+    <Drawer title={u.fullName ?? 'Sin nombre'} subtitle={u.email} onClose={onClose}>
         <dl className="px-5 py-3">
           <Dato label="Empresa">{u.organizationName ?? '—'}</Dato>
           <Dato label="Empresas a las que pertenece">{u.cuentas}</Dato>
@@ -135,7 +116,10 @@ const UserDrawer: React.FC<{ user: AdminUser; onClose: () => void }> = ({ user: 
           <Dato label="Ítems de presupuesto">{u.itemsPresupuesto.toLocaleString('es-AR')}</Dato>
           <Dato label="Suscripción"><Badge tone={est.tone}>{est.label}</Badge></Dato>
         </dl>
-      </div>
-    </div>
+        <section className="px-5 pb-5">
+          <h3 className="text-sm font-semibold text-slate-700">Actividad</h3>
+          <ActivityList userId={u.userId} compact />
+        </section>
+    </Drawer>
   );
 };

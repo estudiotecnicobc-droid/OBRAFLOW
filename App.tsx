@@ -34,6 +34,7 @@ import { Role } from './types';
 import { SaveProvider, useSave } from './context/SaveContext';
 import { ReportsHub } from './src/features/reports/ReportsHub';
 import { HelpCenter } from './src/features/help/HelpCenter';
+import { useUsageTracking } from './src/features/usage/useUsageTracking';
 
 // Panel de administración: se descarga solo cuando un master_admin lo abre.
 const AdminConsole = lazy(() => import('./src/features/admin/AdminConsole'));
@@ -98,6 +99,16 @@ const AppContent = () => {
     lastProjectRef.current = activeProjectId;
     if (getProjectStage(project.status) === 'budget' && (activeTab === 'management' || activeTab === 'planning')) setActiveTab('budget');
   }, [activeProjectId, project.id, project.status, activeTab]);
+
+  useUsageTracking({
+    userId: user?.id ?? null,
+    organizationId: user?.organizationId ?? null,
+    projectId: activeProjectId,
+    screen: user ? (activeProjectId ? activeTab : 'mis_proyectos') : null,
+    publicPage: legalDoc ?? (!loading && !user && !needsOrganization
+      ? (loginMode === 'signup' ? 'registro' : loginMode === 'signin' ? 'ingreso' : 'inicio')
+      : null),
+  });
 
   // Leer token de invitación de la URL al montar y limpiarla inmediatamente
   const [inviteToken, setInviteToken] = useState<string | null>(() => {

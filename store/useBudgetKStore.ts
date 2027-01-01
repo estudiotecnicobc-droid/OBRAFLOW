@@ -209,7 +209,7 @@ function sanitizeConfig(config: BusinessConfig): BusinessConfig {
  * NOTA: usa Number.isFinite() en lugar de ??, porque ?? no atrapa NaN
  * (NaN ?? 15 === NaN). Valores inválidos caen al default numérico seguro.
  */
-function migratePricingConfig(pricing: PricingConfig | undefined): BusinessConfig {
+export function migratePricingConfig(pricing: PricingConfig | undefined): BusinessConfig {
   if (!pricing) return DEFAULT_BUSINESS_CONFIG;
 
   const safeNum = (val: number, fallback: number): number =>
