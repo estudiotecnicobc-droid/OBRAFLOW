@@ -50,7 +50,13 @@ export interface AdminAction {
   detail: Record<string, unknown>; reason: string | null;
 }
 
+export interface AdminPrivacy { version: string; usuarios: number; aceptaron: number; obrasConAceptacion: Set<string> }
+
 export const adminUsageService = {
+  async privacy(): Promise<AdminPrivacy> {
+    const r = await rpc<Row>('admin_privacy_status');
+    return { version: String(r.version), usuarios: num(r.usuarios), aceptaron: num(r.aceptaron), obrasConAceptacion: new Set((r.obras_con_aceptacion as string[] | null) ?? []) };
+  },
   async pending(): Promise<AdminPending> {
     const r = await rpc<Row>('admin_pending');
     return { problemas: num(r.problemas), errores: num(r.errores), obrasSinRevisar: num(r.obras_sin_revisar), pruebasVencen7d: num(r.pruebas_vencen_7d), medicionDesde: str(r.medicion_desde) };

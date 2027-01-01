@@ -1,3 +1,4 @@
+import { PRIVACY_VERSION } from '../src/features/legal/privacyVersion';
 import { supabase } from './supabaseClient';
 import { Profile, Organization, OrganizationMember, OrgRole, SystemRole } from '../types';
 
@@ -154,6 +155,12 @@ export const authService = {
    * La función crea: organization + profile + organization_members con role = 'owner'.
    * auth.uid() se resuelve internamente desde el JWT de la sesión activa.
    */
+  /** Deja constancia de la aceptación de los Términos y la Política. Desde acá se registra el uso de la cuenta. */
+  async acceptPrivacy(): Promise<void> {
+    const { error } = await supabase.rpc('accept_privacy', { p_version: PRIVACY_VERSION });
+    if (error) console.error('[acceptPrivacy]', error.message);
+  },
+
   async bootstrapNewUser(
     _userId: string,    // mantenido para compatibilidad de firma; la RPC usa auth.uid()
     email: string,

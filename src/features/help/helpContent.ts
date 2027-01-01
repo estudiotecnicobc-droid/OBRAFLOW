@@ -889,7 +889,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2027-01-01',
     tag: 'nuevo',
     title: 'Informá un problema desde la app',
-    body: 'En el menú y en Ayuda está **Informar un problema**: contanos qué pasó y nos llega con la pantalla en la que estabas, así lo podemos revisar. Si una pantalla falla, ahora aparece un aviso para reintentar en lugar de quedar en blanco. También actualizamos la Política de privacidad para explicar qué uso de la app registramos y cuándo podemos ver una obra para dar soporte.',
+    body: 'En el menú y en Ayuda está **Informar un problema**: contanos qué pasó y nos llega con la pantalla en la que estabas, así lo podemos revisar. Si una pantalla falla, ahora aparece un aviso para reintentar en lugar de quedar en blanco.',
   },
   {
     id: '2026-12-29-editar-fechas-plan',

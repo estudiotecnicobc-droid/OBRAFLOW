@@ -23,6 +23,7 @@ export const ProjectsTab: React.FC = () => {
   const [q, setQ] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('sinRevisar');
   const [sel, setSel] = useState<AdminProject | null>(null);
+  const { data: privacy } = useAdminData(adminUsageService.privacy);
   const rows = data ?? [];
   const filtradas = useMemo(() => {
     const nq = normalizar(q.trim());
@@ -58,7 +59,7 @@ export const ProjectsTab: React.FC = () => {
                 const est = ESTADOS_REVISION.find(e => e.id === p.reviewStatus);
                 return (
                   <tr key={p.projectId} onClick={() => setSel(p)} className="hover:bg-slate-50 cursor-pointer">
-                    <td className="px-3 py-2.5"><button className="text-left font-medium text-slate-800">{p.name}</button><div className="text-xs text-slate-500">{p.status === 'active' ? 'En obra' : 'En presupuesto'}{p.surface ? ` · ${p.surface.toLocaleString('es-AR')} m²` : ''}</div></td>
+                    <td className="px-3 py-2.5"><button className="text-left font-medium text-slate-800">{p.name}</button>{privacy && !privacy.obrasConAceptacion.has(p.projectId) && <span className="ml-2"><Badge tone="muted">No aceptó la política</Badge></span>}<div className="text-xs text-slate-500">{p.status === 'active' ? 'En obra' : 'En presupuesto'}{p.surface ? ` · ${p.surface.toLocaleString('es-AR')} m²` : ''}</div></td>
                     <td className="px-3 py-2.5"><div className="text-slate-700">{p.organizationName ?? '—'}</div><div className="text-xs text-slate-500">{p.ownerEmail}</div></td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{p.items}</td>
                     <td className="px-3 py-2.5">
