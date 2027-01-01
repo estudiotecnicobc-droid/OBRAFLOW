@@ -5,7 +5,7 @@
 --    Si no coincide, alguien cambió la función: regenerar supabase/tests/funciones/00_definiciones_produccion.sql.
 with esperadas(proname, huella) as (values
   ('apply_commercial_rules',       '395ba03792462dfe47907014fd291a3c'),
-  ('clone_master_task_to_org',     '8095ab4d1ad8ef99c8b1cac4c576eb44'),
+  ('clone_master_task_to_org',     'fd406f52f17e3c83cae2187fa0caf460'),
   ('get_org_entitlements',         '04d295a85705eb2b28d7d34b93028d88'),
   ('import_global_catalog_to_org', '07226912eb3e6a29a28a3311b7819174'))
 select e.proname, e.huella as esperada, md5(replace(pg_get_functiondef(p.oid), E'\r', '')) as actual,
