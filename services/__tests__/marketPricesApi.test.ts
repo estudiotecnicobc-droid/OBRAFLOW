@@ -52,4 +52,20 @@ describe('api/market-prices', () => {
     expect(res.body).toEqual({ text: '{"explanation":"ok","updates":[]}' });
     expect(generateContent).toHaveBeenCalledOnce();
   });
+
+  it('responde 400 si el cuerpo no es JSON válido', async () => {
+    const res = mockRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer valido' }, body: '{malo' }, res);
+    expect(res.statusCode).toBe(400);
+    expect(generateContent).not.toHaveBeenCalled();
+  });
+
+  it('no expone el error interno del servicio de IA', async () => {
+    generateContent.mockRejectedValueOnce(new Error('API key interna 123'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = mockRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer valido' }, body }, res);
+    expect(res.statusCode).toBe(502);
+    expect(JSON.stringify(res.body)).not.toContain('123');
+  });
 });
