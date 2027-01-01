@@ -4,6 +4,8 @@ import { masterTasksService } from '../services/masterTasksSupabaseService';
 import { laborCategoriesService } from '../services/laborCategoriesService';
 import { cloneCatalogTasks } from '../services/cloneCatalogTasks';
 import { rubroCategory } from '../src/features/quickBudget/engine';
+import { track } from '../src/features/usage/usage';
+import { DEMO_NAME } from '../src/features/demo/demoHouse';
 import type { QuickSelection } from '../components/QuickBudgetWizard';
 import type { LaborCategory, MasterMaterial, MasterTask } from '../types';
 
@@ -147,6 +149,8 @@ export function useQuickBudgetApply({ masterTasks, refetchMasterTasks, masterMat
       if (mt) withApu++; else withoutApu++;
       onProgress?.(withApu + withoutApu, rows.length, 'items');
     }
+
+    if (project.name !== DEMO_NAME) track('presupuesto_rapido', { detalle: templateName });
 
     const lines = [`${templateName}: ${rows.length} tareas agregadas.`];
     lines.push(`${withApu} con análisis de precio.`);

@@ -10,7 +10,7 @@ run() { psql -v ON_ERROR_STOP=1 -q -X -d "$DB" -f "$1"; }
 run ../rls/00_stubs.sql
 run ../rls/01_schema_snapshot.sql
 run 00_auth_users_stub.sql
-for m in "$MIG"/20261205100000_profiles_system_role_guard.sql "$MIG"/2026120510*_admin_*.sql; do
+for m in "$MIG"/20261205100000_profiles_system_role_guard.sql "$MIG"/2026120510*_admin_*.sql "$MIG"/2027*_admin_*.sql; do
   [ -f "$m" ] && run "$m"
 done
 for t in [1-9]*.sql; do

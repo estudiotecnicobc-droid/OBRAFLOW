@@ -734,6 +734,12 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: '¿Tengo que tocar «Guardar»?',
     answer: 'Solo donde hay un botón para guardar: **Guardar Cambios** en Ajustes de la obra, **Guardar plan** en Planificación y **Guardar** al editar un análisis de precio. Tocalo antes de salir o de cerrar la pestaña; en Ajustes de la obra, si te olvidás, te avisa antes de salir. El presupuesto y el personal de la obra se guardan solos.',
   },
+  {
+    id: 'informar-problema',
+    category: 'general',
+    question: '¿Cómo aviso que algo no funciona?',
+    answer: 'Con **Informar un problema**, en el menú o en Ayuda. Contá qué estabas haciendo y qué pasó: el informe lleva la pantalla, la obra abierta, el navegador y el último error.',
+  },
   // Cuenta y obras
   {
     id: 'ingresar-google',
@@ -878,6 +884,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2027-01-01-informar-problema',
+    date: '2027-01-01',
+    tag: 'nuevo',
+    title: 'Informá un problema desde la app',
+    body: 'En el menú y en Ayuda está **Informar un problema**: contanos qué pasó y nos llega con la pantalla en la que estabas, así lo podemos revisar. Si una pantalla falla, ahora aparece un aviso para reintentar en lugar de quedar en blanco. También actualizamos la Política de privacidad para explicar qué uso de la app registramos y cuándo podemos ver una obra para dar soporte.',
+  },
   {
     id: '2026-12-29-editar-fechas-plan',
     date: '2026-12-29',

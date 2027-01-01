@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Calculator, CalendarDays, HardHat, Wrench, SlidersHorizontal, Truck, TrendingUp, Users, LogOut, FileText, ClipboardCheck, Save, CheckCircle2, ArrowLeftRight, Building, ChevronDown, ChevronRight, ShieldCheck, Lock, BookOpen, BarChart3, Settings2, PanelLeftClose, PanelLeftOpen, Menu, LifeBuoy, LucideIcon } from 'lucide-react';
+import { LayoutDashboard, Calculator, CalendarDays, HardHat, Wrench, SlidersHorizontal, Truck, TrendingUp, Users, LogOut, FileText, ClipboardCheck, Save, CheckCircle2, ArrowLeftRight, Building, ChevronDown, ChevronRight, ShieldCheck, Lock, BookOpen, BarChart3, Settings2, PanelLeftClose, PanelLeftOpen, Menu, LifeBuoy, MessageSquareWarning, LucideIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Role } from '../types';
 import { useERP } from '../context/ERPContext';
@@ -9,6 +9,7 @@ import { BUDGET_MODULE_TABS } from './BudgetModule';
 import { ProjectCover } from '../src/features/projects/ProjectCover';
 import { useIsPhone } from '../hooks/useMediaQuery';
 import { useHasUnseenChangelog } from '../src/features/help/helpSeen';
+import { ReportProblemDialog } from '../src/features/usage/ReportProblemDialog';
 
 interface NavItem {
   id: string;
@@ -35,6 +36,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
   });
   const isMobile = useIsPhone();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const expanded = isMobile || isSidebarOpen;
   const goTo = (tab: string) => { setActiveTab(tab); if (isMobile) setMobileOpen(false); };
   const toggleSidebar = () => {
@@ -279,6 +281,15 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
           {expanded && <div className="mt-4 border-t border-slate-800" />}
           <div className={expanded ? 'pt-3' : ''}>
             <NavButton item={helpItem} badge={hasNews ? 'Nuevo' : undefined} />
+            <button
+              onClick={() => { setReporting(true); setMobileOpen(false); }}
+              title={expanded ? undefined : 'Informar un problema'}
+              aria-label={expanded ? undefined : 'Informar un problema'}
+              className={`mt-1 w-full flex items-center gap-3 rounded-lg transition-colors text-sm font-medium min-h-[40px] text-slate-400 hover:text-white hover:bg-slate-800 ${expanded ? 'px-3' : 'justify-center'}`}
+            >
+              <MessageSquareWarning size={18} className="shrink-0" />
+              {expanded && <span className="flex-1 text-left truncate">Informar un problema</span>}
+            </button>
           </div>
         </nav>
 
@@ -312,6 +323,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeTab, setActiveTa
           {children}
         </div>
       </main>
+      {reporting && <ReportProblemDialog onClose={() => setReporting(false)} />}
     </div>
   );
 };

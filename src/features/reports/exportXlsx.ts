@@ -1,3 +1,4 @@
+import { track } from '../usage/usage';
 import XLSXStyle from 'xlsx-js-style';
 
 export interface XlsxColumn {
@@ -85,6 +86,7 @@ export function exportReportXlsx(r: XlsxReport): void {
   const wb = XLSXStyle.utils.book_new();
   XLSXStyle.utils.book_append_sheet(wb, ws, 'Reporte');
   XLSXStyle.writeFile(wb, `${r.filename}.xlsx`);
+  track('reporte_exportado', { formato: 'excel' });
 }
 
 export const safeFilename = (s: string) =>

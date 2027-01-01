@@ -5,6 +5,8 @@
  * This avoids all problems with printing from inside fixed/overflow/scaled modals.
  */
 
+import { track } from '../src/features/usage/usage';
+
 // ---------------------------------------------------------------------------
 // BASE STYLES — generic Tailwind-class equivalents shared across all documents
 // ---------------------------------------------------------------------------
@@ -172,6 +174,7 @@ export function printDocument({
 }: PrintDocumentOptions): void {
   const win = window.open('', '_blank', 'width=900,height=1200');
   if (!win) return;
+  track('reporte_exportado', { formato: 'pdf' });
 
   win.document.write(`<!doctype html>
 <html lang="es">
