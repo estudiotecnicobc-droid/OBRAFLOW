@@ -1,4 +1,4 @@
--- Copia simultánea de APU que comparten insumos (20270103100000): 12 APU con los mismos 3 insumos.
+-- Copia simultánea de APU que comparten insumos (20270103110000): 12 APU con los mismos 3 insumos.
 \set ON_ERROR_STOP 1
 set client_min_messages = warning;
 -- Restricciones de producción que el esquema de pruebas no trae.

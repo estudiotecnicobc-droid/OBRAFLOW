@@ -1,4 +1,4 @@
--- Revierte 20270103100000: vuelve el bloqueo por empresa y APU.
+-- Revierte 20270103110000: vuelve el bloqueo por empresa y APU.
 
 CREATE OR REPLACE FUNCTION "public"."clone_master_task_to_org"("p_master_task_id" "uuid", "p_organization_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER

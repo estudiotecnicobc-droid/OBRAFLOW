@@ -1,7 +1,7 @@
 -- Copiar varias APU del catálogo general a la vez ya no choca cuando comparten insumos.
 -- Cambia solo el bloqueo de clone_master_task_to_org: era por empresa y APU, pasa a ser por empresa.
 -- No toca datos, permisos ni el resto de la función.
--- Rollback: supabase/rollback/20270103100000_revertir_copia_apu_simultanea.sql
+-- Rollback: supabase/rollback/20270103110000_revertir_copia_apu_simultanea.sql
 
 CREATE OR REPLACE FUNCTION "public"."clone_master_task_to_org"("p_master_task_id" "uuid", "p_organization_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
