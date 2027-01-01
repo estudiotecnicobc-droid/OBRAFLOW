@@ -23,3 +23,10 @@ Decisiones de Gonzalo (1/1/2027): el panel muestra el contenido completo de las 
 - No hay datos de uso anteriores a la publicación.
 - «Exportó o imprimió» cuenta PDF, impresión y Excel de los reportes, no los CSV ni el XML de planificación.
 - Los informes no llevan captura de pantalla ni avisan por mail.
+
+## Aceptación de la política (`20270102100000_aceptacion_privacidad.sql`, decisión del 1/1/2027)
+- El uso asociado a una cuenta se registra solo si su titular aceptó la versión vigente de la política (1.1). La casilla es obligatoria al registrarse, con email o con Google.
+- Las cuentas anteriores no se miden y no reciben ningún aviso. Sus errores técnicos se guardan sin usuario, empresa ni obra.
+- Quien se suma con Google desde una invitación no pasa por la casilla: no se mide.
+- El panel muestra cuántos aceptaron y marca las obras de cuentas que no aceptaron.
+- Las visitas al sitio público siguen igual: no identifican a la persona.

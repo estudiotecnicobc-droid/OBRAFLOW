@@ -1,7 +1,7 @@
 # Política de Privacidad — ObraFlow
 
 **Última actualización:** [FECHA DE PUBLICACIÓN]
-**Versión:** 1.0
+**Versión:** 1.1
 
 ---
 
@@ -30,8 +30,8 @@ Información de obras, cómputos, análisis de precios, presupuestos, listados d
 ### 2.3. Datos recolectados automáticamente
 
 - Dirección IP, tipo y versión de navegador, sistema operativo, identificador de dispositivo.
-- **Uso de la Plataforma, asociado a tu cuenta:** fecha y hora, pantallas que abrís, tiempo de uso, funciones que usás y cantidad de datos que cargás, modificás o eliminás (por ejemplo, cuántos ítems agregaste a un presupuesto).
-- **Errores técnicos, asociados a tu cuenta:** texto del error, pantalla, navegador y versión de la Plataforma.
+- **Uso de la Plataforma, asociado a tu cuenta (solo desde que aceptás esta versión de la Política):** fecha y hora, pantallas que abrís, tiempo de uso, funciones que usás y cantidad de datos que cargás, modificás o eliminás (por ejemplo, cuántos ítems agregaste a un presupuesto).
+- **Errores técnicos:** texto del error, pantalla, navegador y versión de la Plataforma. Se asocian a tu cuenta solo si aceptaste esta versión.
 - **Visitas al sitio público, sin identificarte:** página, sitio o campaña desde los que llegaste, si usás celular y un código técnico que cambia cada día. No guardamos tu dirección IP en ese registro. Si después creás una cuenta, guardamos la campaña o el sitio desde el que llegaste.
 - Registros técnicos (*logs*) de seguridad.
 
@@ -61,6 +61,8 @@ El tratamiento se funda en el **consentimiento libre, expreso e informado** del 
 Asimismo, resultan aplicables los supuestos del artículo 5, inciso 2, cuando los datos deriven de una relación contractual y resulten necesarios para su desarrollo o cumplimiento, y del artículo 5, inciso 2.a, cuando la recolección responda al ejercicio de funciones propias del Estado o a una obligación legal.
 
 **El consentimiento puede revocarse en cualquier momento**, sin efecto retroactivo, mediante solicitud al correo indicado en la cláusula 1. La revocación puede implicar la imposibilidad de continuar prestando el Servicio.
+
+**Cuentas anteriores a la versión 1.1:** no registramos el uso asociado a esas cuentas hasta que su titular acepte esta Política. Si no querés que sigamos registrando tu uso, podés pedirlo al correo de la cláusula 1.
 
 ## 5. Datos personales de terceros cargados por el Usuario
 

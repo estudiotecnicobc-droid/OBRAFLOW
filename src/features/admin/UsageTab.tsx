@@ -98,5 +98,12 @@ const Periodo: React.FC<{ dias: number }> = ({ dias }) => {
 
 export const UsageTab: React.FC = () => {
   const [dias, setDias] = useState(30);
-  return <div className="space-y-4"><Dias value={dias} onChange={setDias} /><Periodo key={dias} dias={dias} /></div>;
+  const { data: privacy } = useAdminData(adminUsageService.privacy);
+  return (
+    <div className="space-y-4">
+      <Dias value={dias} onChange={setDias} />
+      {privacy && <p className="text-sm text-slate-600">Se mide a quienes aceptaron la política de privacidad vigente: <strong className="tabular-nums">{privacy.aceptaron}</strong> de {privacy.usuarios} usuarios.</p>}
+      <Periodo key={dias} dias={dias} />
+    </div>
+  );
 };

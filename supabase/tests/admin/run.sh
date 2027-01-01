@@ -13,6 +13,8 @@ run 00_auth_users_stub.sql
 for m in "$MIG"/20261205100000_profiles_system_role_guard.sql "$MIG"/2026120510*_admin_*.sql "$MIG"/2027*_admin_*.sql; do
   [ -f "$m" ] && run "$m"
 done
-for t in [1-9]*.sql; do
+for t in [1-3]*.sql; do
   run "$t"
 done
+run "$MIG"/20270102100000_aceptacion_privacidad.sql
+run 40_aceptacion_privacidad.sql

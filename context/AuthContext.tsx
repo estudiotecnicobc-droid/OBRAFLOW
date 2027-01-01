@@ -205,6 +205,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (error) return { error: error.message };
       if (!data.user) return { error: 'No se pudo crear el usuario.' };
 
+      await authService.acceptPrivacy();
       await authService.bootstrapNewUser(data.user.id, email, fullName, orgName);
       // onAuthStateChange no re-dispara porque la sesión no cambió —
       // recargamos manualmente para que memberships y activeOrganizationId queden bien.
@@ -230,6 +231,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const completeSignup = async (fullName: string, orgName: string): Promise<{ error: string | null }> => {
     if (!session) return { error: 'La sesión se cerró. Volvé a ingresar.' };
     try {
+      await authService.acceptPrivacy();
       if (!(await authService.hasOrganization(session.user.id))) {
         await authService.bootstrapNewUser(session.user.id, session.user.email ?? '', fullName, orgName);
       }
