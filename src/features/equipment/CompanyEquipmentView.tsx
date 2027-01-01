@@ -27,7 +27,7 @@ export const CompanyEquipmentView: React.FC = () => {
     <div className="max-w-3xl space-y-5">
       <div>
         <h2 className="text-xl font-bold text-slate-800">Mis máquinas</h2>
-        <p className="mt-1 text-slate-600">Marcá las que tenés. En tus próximas obras no se te suma el alquiler, solo el desgaste. Las obras que ya cargaste no cambian.</p>
+        <p className="mt-1 text-slate-600">Marcá las que son tuyas: en tus próximas obras se suma solo el desgaste, no el alquiler. Las obras que ya cargaste no cambian.</p>
       </div>
 
       {saveFailed && <p role="alert" className="flex gap-2 text-sm text-red-700"><AlertTriangle size={16} className="shrink-0 mt-0.5" /> No se pudo guardar el último cambio. Revisá la conexión y probá de nuevo.</p>}
@@ -37,7 +37,8 @@ export const CompanyEquipmentView: React.FC = () => {
           const mine = company[ref.id];
           const owned = isOwned(mine);
           const wear = wearPerDay(ref, mine);
-          const open = owned && (editing === ref.id || wear === null);
+          const price = mine?.purchasePrice ?? ref.price;
+          const open = editing === ref.id || (owned && wear === null);
           return (
             <li key={ref.id} className="px-4 py-2">
               <div className="flex items-center gap-3">
@@ -45,12 +46,12 @@ export const CompanyEquipmentView: React.FC = () => {
                   <input type="checkbox" checked={owned} onChange={e => setOwned(ref.id, e.target.checked)} className="h-5 w-5 shrink-0 accent-blue-600" />
                   <span>
                     <span className="block font-bold text-slate-800">{ref.name}</span>
-                    {owned && wear !== null && <span className="block text-sm text-slate-600">Desgaste: {money(wear)} por día</span>}
+                    <span className="block text-sm text-slate-600 tabular-nums">{price && wear !== null ? <>Cuesta {money(price)} · Desgaste {money(wear)} por día</> : 'Falta el precio de compra'}</span>
                   </span>
                 </label>
-                {owned && wear !== null && (
-                  <button onClick={() => setEditing(open ? null : ref.id)} aria-expanded={open} className="min-h-11 px-2 text-sm font-bold text-blue-600 hover:underline">
-                    {open ? 'Listo' : 'Cambiar precio'}
+                {!(owned && wear === null) && (
+                  <button onClick={() => setEditing(open ? null : ref.id)} aria-expanded={open} aria-label={`${open ? 'Cerrar' : 'Cambiar precio de'} ${ref.name}`} className="min-h-11 px-2 text-sm font-bold text-blue-700 hover:underline">
+                    {open ? 'Listo' : price ? 'Cambiar' : 'Cargar'}
                   </button>
                 )}
               </div>

@@ -616,15 +616,16 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tab: 'project_equipment',
     keywords: ['equipos', 'herramientas', 'alquiler', 'hormigonera', 'andamio', 'puntales', 'desgaste', 'amortización'],
     blocks: [
-      { type: 'p', text: 'En **Máquinas de la obra** aparecen solo las que usan las tareas de tu presupuesto, con los días que hacen falta. Para cada una elegís:' },
+      { type: 'p', text: 'En **Máquinas de la obra** aparecen las que usan las tareas de tu presupuesto, con los días que hacen falta. Se abre desde el botón **Máquinas** del presupuesto, desde el nombre de la máquina debajo de cada tarea o desde el menú. Para cada una tocás quién la pone; abajo de cada opción está lo que suma:' },
       {
         type: 'ul',
         items: [
-          '**Ya tengo:** no se suma el alquiler, solo el desgaste.',
-          '**Alquilo:** se suma el alquiler. Es lo que viene elegido si no marcaste nada.',
-          '**Contratista:** no se suma nada, porque ya está en su precio.',
+          '**Es mía:** no se suma el alquiler, solo el desgaste.',
+          '**La alquilo:** se suma el alquiler. Es lo que viene elegido si no marcaste nada.',
+          '**Del contratista:** no se suma nada, porque ya está en su precio.',
         ],
       },
+      { type: 'p', text: 'Para sumar una que no piden las tareas, tocá **Agregar máquina**, elegila y poné cuántos días la vas a usar. Queda como un ítem más del presupuesto, en el rubro 95. Si no está en la lista, escribís el nombre y cuánto querés cobrar por día.' },
       { type: 'p', text: '**El desgaste** es lo que conviene guardar por cada día de uso para arreglar la máquina y comprar otra cuando se rompa. No incluye combustible ni discos. Si no lo querés cobrar, destildá **Cobrar el desgaste de lo mío**.' },
       { type: 'p', text: 'En **Mis máquinas** marcás las que tenés y, si querés, cambiás su precio y cuánto te duran. Vale para las obras que crees después: las que ya cargaste no cambian solas.' },
       { type: 'tip', text: 'Los precios y la duración son de referencia. Si sabés los tuyos, cargalos: el desgaste se calcula con ellos.' },
@@ -906,7 +907,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-12-31',
     tag: 'nuevo',
     title: 'Elegí quién pone cada máquina',
-    body: 'En **Máquinas de la obra** ves qué máquinas piden tus tareas y elegís si ya la tenés, la alquilás o la pone el contratista. Si es tuya, el presupuesto suma solo el desgaste en lugar del alquiler. En **Mis máquinas** marcás una vez las que tenés, para tus próximas obras.',
+    body: 'En **Máquinas de la obra** ves qué máquinas piden tus tareas y elegís si es tuya, la alquilás o la pone el contratista, con el precio de cada opción a la vista. También podés agregar otras. Se abre con el botón **Máquinas** del presupuesto. Si es tuya, el presupuesto suma solo el desgaste en lugar del alquiler. En **Mis máquinas** marcás una vez las que tenés, para tus próximas obras.',
     articleId: 'maquinas-de-la-obra',
   },
   {

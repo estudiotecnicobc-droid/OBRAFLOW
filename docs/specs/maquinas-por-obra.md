@@ -7,8 +7,15 @@
 - Se elige por obra, no por tarea.
 - La pantalla tiene que ser clara y simple para alguien sin conocimientos.
 
+## Cambio tras la prueba de Gonzalo (1-ene-2027)
+No le resultó fácil: había que desplazarse para ver el precio, no quedaba claro qué hacer y en el presupuesto no se veía dónde agregar una herramienta.
+- Cada opción («Es mía», «La alquilo», «Del contratista») muestra lo que suma a la obra, en el mismo renglón de la máquina.
+- El presupuesto tiene un botón «Máquinas» y el nombre de cada máquina debajo de la tarea que la usa. Abren un panel sin salir del presupuesto.
+- «Agregar máquina» suma una que las tareas no piden: queda como ítem con su tarea «Máquina: …» en el rubro 95, con el alquiler como único insumo. Sigue las mismas reglas de quién la pone. Si no está en el listado, el usuario escribe nombre y precio por día, y no se elige quién la pone.
+- «Mis máquinas» muestra precio y desgaste de todas, no solo de las marcadas.
+
 ## Reglas
-- «Máquinas de la obra» muestra solo lo que piden las tareas del presupuesto. Los días salen de los APU, no se cargan.
+- «Máquinas de la obra» muestra lo que piden las tareas del presupuesto más lo agregado a mano. Los días de las tareas salen de los APU, no se cargan.
 - `own` cobra el desgaste, `rent` el alquiler del catálogo (como hasta ahora) y `contractor` $ 0.
 - Sin elección, es propia si la empresa ya la tenía cuando creó la obra. Marcar o desmarcar en «Mis máquinas» no cambia obras anteriores. Cambiar el precio o la duración sí recalcula las obras que la usan como propia, igual que los precios de materiales.
 - Sin precio de compra (pulidora, lijadora de pisos, proyectora) se pide al elegir «Ya tengo»; mientras tanto se cuenta el alquiler.

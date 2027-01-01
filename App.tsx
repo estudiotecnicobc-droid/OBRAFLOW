@@ -220,7 +220,7 @@ const AppContent = () => {
       case 'company_equipment':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><CompanyEquipmentView /></ProtectedRoute>;
       case 'project_equipment':
-        return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><ProjectEquipmentView onNavigate={setActiveTab} /></ProtectedRoute>;
+        return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><div className="space-y-4"><h2 className="text-xl font-bold text-slate-800">Máquinas de la obra</h2><ProjectEquipmentView onNavigate={setActiveTab} /></div></ProtectedRoute>;
       case 'admin':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><DataAdmin key={activeTab} /></ProtectedRoute>;
       case 'chandias':

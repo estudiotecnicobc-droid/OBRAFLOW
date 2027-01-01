@@ -21,7 +21,18 @@ async function listAll(table: string, organizationId: string, orderBy: string): 
   }
 }
 
+export interface RentalReference { name: string; unit: string; cost: number }
+
 export const equipmentService = {
+  /** Alquileres del Catálogo ObraFlow, por código. */
+  async listRentals(codes: string[]): Promise<Record<string, RentalReference>> {
+    const { data, error } = await supabase.from('resources').select('code, name, unit, base_cost')
+      .is('organization_id', null).eq('is_active', true).in('code', codes);
+    if (error) throw error;
+    return Object.fromEntries((data ?? []).map(r => [r.code, { name: r.name, unit: r.unit, cost: Number(r.base_cost) }]));
+  },
+
+
   /** null si la base todavía no tiene las tablas de máquinas. */
   async load(organizationId: string): Promise<EquipmentData | null> {
     try {

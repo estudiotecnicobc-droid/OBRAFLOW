@@ -4,13 +4,15 @@ import { createPortal } from 'react-dom';
 import { printDocument } from '../utils/printDocument';
 import { generateId } from '../utils/generateId';
 import { useERP } from '../context/ERPContext';
-import { useObraMaterialsMap } from '../src/features/equipment/useEquipmentStore';
+import { useEquipment, useObraMaterialsMap } from '../src/features/equipment/useEquipmentStore';
+import { EquipmentDrawer } from '../src/features/equipment/EquipmentDrawer';
+import { equipmentOf } from '../src/features/equipment/equipmentCost';
 import { calculateUnitPrice } from '../services/calculationService';
 import {
   Trash2, Plus, Search, Settings, CheckSquare, Square,
   ArrowRight, Printer, Calculator, ChevronDown, ChevronRight, ChevronUp,
   ChevronsDownUp, ChevronsUpDown, ListTree, Info, RefreshCcw, DollarSign, Clock, X, Package, Hammer, Edit3, AlertCircle, PenTool, Sparkles,
-  BookOpen, LayoutGrid, Zap, FileText, ShoppingCart, HardHat,
+  BookOpen, LayoutGrid, Zap, FileText, ShoppingCart, HardHat, Wrench,
 } from 'lucide-react';
 import { setReportIntent, takeReportIntent, type BudgetPrintMode, type HubReportId } from '../src/features/reports/reportIntents';
 import { BusinessConfig, Task, MasterTask, LaborCategory, ProjectTemplate, MasterTaskMaterial, MasterTaskLabor, MasterTaskEquipment } from '../types';
@@ -88,6 +90,12 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
     measurementSheets,
   } = useERP();
   const materialsMap = useObraMaterialsMap();
+  const { status: equipmentStatus } = useEquipment();
+  const hasEquipment = equipmentStatus === 'ready' || equipmentStatus === 'error';
+  const [equipmentPanel, setEquipmentPanel] = useState<'list' | 'add' | null>(null);
+  /** Máquinas que usa una tarea, para abrirlas desde su renglón. */
+  const machinesOf = (taskId: string): string[] => !hasEquipment ? [] : [...new Set<string>((yieldsIndex[taskId] ?? [])
+    .map(y => equipmentOf(companyMaterialsMap[y.materialId]?.name ?? '')?.ref.name).filter((n): n is string => !!n))];
   const yieldsBlocked = useYieldsBlocked();
   // Celular y tablet vertical: tarjetas en vez de tabla, índice a pantalla completa y scroll único de la página.
   const isCompact = useIsCompact();
@@ -557,6 +565,9 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
           taskLaborYieldsIndex[row.task.id] ?? [], laborCategoriesMap,
           toolYieldsIndex[row.task.id] ?? [], toolsMap,
         );
+        // Solo máquinas del contratista o propias sin desgaste: $ 0 es lo elegido, no un precio que falta.
+        const ys = yieldsIndex[row.task.id] ?? [];
+        if (row.unitMatEq + row.unitLab === 0 && ys.length > 0 && ys.every(y => materialsMap[y.materialId]?.notPurchased)) continue;
         const src = getQuantitySource(row.item, measurementSheets);
         out.push({
           itemId: row.item.id,
@@ -1419,13 +1430,18 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                       </button>
                   ))}
               </div>
-              <div className="grid grid-cols-4 gap-1">
+              <div className={`grid gap-1 ${hasEquipment ? 'grid-cols-5' : 'grid-cols-4'}`}>
                   <button onClick={() => setIndexOpen(true)} aria-haspopup="dialog" className={`${toolBtn} text-slate-700 active:bg-slate-100`}>
                       <ListTree size={18} /> Rubros
                   </button>
                   <button onClick={() => setQuickOpen(true)} aria-label="Presupuesto rápido" className={`${toolBtn} text-slate-700 active:bg-slate-100`}>
                       <Zap size={18} className="text-orange-500" /> Rápido
                   </button>
+                  {hasEquipment && (
+                      <button onClick={() => setEquipmentPanel('list')} aria-haspopup="dialog" className={`${toolBtn} text-slate-700 active:bg-slate-100`}>
+                          <Wrench size={18} /> Máquinas
+                      </button>
+                  )}
                   <button onClick={() => setShowComparison(v => !v)} aria-pressed={showComparison} aria-label="Actualizar presupuesto"
                       className={`${toolBtn} ${showComparison ? 'bg-blue-50 text-blue-700' : 'text-slate-700 active:bg-slate-100'}`}>
                       <DollarSign size={18} /> Actualizar
@@ -1464,6 +1480,15 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                       >
                           <Zap size={15} className="text-orange-500" /> <span className="hidden 2xl:inline">Presupuesto rápido</span>
                       </button>
+                      {hasEquipment && (
+                          <button
+                              onClick={() => setEquipmentPanel('list')}
+                              aria-haspopup="dialog"
+                              className="flex items-center gap-2 h-9 px-3.5 rounded-lg text-xs font-bold border border-blue-600 bg-white text-blue-700 hover:bg-blue-50 transition-colors"
+                          >
+                              <Wrench size={15} /> Máquinas
+                          </button>
+                      )}
                       <button
                           onClick={() => setShowComparison(v => !v)}
                           aria-pressed={showComparison}
@@ -1555,10 +1580,17 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                       onEdit={handleEditItem}
                       onEditApu={setApuEditorTaskId}
                       onRemove={removeBudgetItem}
+                      machinesOf={machinesOf}
+                      onMachines={() => setEquipmentPanel('list')}
                   />
                   <button onClick={() => setIndexOpen(true)} className="min-h-[48px] flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700 active:bg-slate-50">
                       <Plus size={15} /> Agregar rubro
                   </button>
+                  {hasEquipment && (
+                      <button onClick={() => setEquipmentPanel('add')} className="min-h-[48px] flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700 active:bg-slate-50">
+                          <Wrench size={15} /> Agregar máquina
+                      </button>
+                  )}
               </>
           )}
           {!showComparison && !isCompact && <div ref={tableScrollerRef} className="flex-1 min-h-0 overflow-auto bg-slate-50/50 p-6 pt-0" onScroll={onTableScroll} style={SCROLL_SHADOW}>
@@ -1669,6 +1701,12 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                                                                     )}
                                                                 </div>
                                                                 <div className="text-[9px] text-slate-400">{row.task.code}</div>
+                                                                {machinesOf(row.task.id).length > 0 && (
+                                                                    <button onClick={() => setEquipmentPanel('list')} title="Elegir quién pone las máquinas de la obra"
+                                                                        className="mt-0.5 py-0.5 flex items-center gap-1 text-left text-[11px] font-semibold text-blue-700 hover:underline">
+                                                                        <Wrench size={11} className="shrink-0" /> {machinesOf(row.task.id).join(', ')}
+                                                                    </button>
+                                                                )}
                                                             </td>
                                                             
                                                             {/* Unit */}
@@ -2316,6 +2354,8 @@ export const BudgetEditor: React.FC<BudgetEditorProps> = ({ onNavigate }) => {
                   </div>
               </div>
           )}
+
+          {equipmentPanel && <EquipmentDrawer startAdding={equipmentPanel === 'add'} onClose={() => setEquipmentPanel(null)} onNavigate={tab => onNavigate?.(tab)} />}
 
           {/* PRINT PREVIEW MODAL */}
           {showPrintPreview && createPortal((

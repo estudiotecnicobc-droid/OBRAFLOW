@@ -3,6 +3,8 @@ import { CAPITAL_RATE, EQUIPMENT, EquipmentRef, EquipmentUnit, UNIT_DAYS } from 
 
 export type EquipmentSource = 'own' | 'rent' | 'contractor';
 
+const SOURCES: EquipmentSource[] = ['own', 'rent', 'contractor'];
+
 export interface CompanyEquipment {
   equipmentId: string;
   purchasePrice?: number;
@@ -60,8 +62,7 @@ export function sourceOf(id: string, ctx: EquipmentContext): EquipmentSource {
 }
 
 /** Costo del insumo de alquiler según quién pone la máquina. Sin precio de compra se mantiene el alquiler. */
-function unitCostFor(rentCost: number, ref: EquipmentRef, unit: EquipmentUnit, ctx: EquipmentContext): number {
-  const source = sourceOf(ref.id, ctx);
+function unitCostFor(source: EquipmentSource, rentCost: number, ref: EquipmentRef, unit: EquipmentUnit, ctx: EquipmentContext): number {
   if (source === 'rent') return rentCost;
   if (source === 'contractor') return 0;
   if (!ctx.project.chargeWear) return 0;
@@ -80,7 +81,7 @@ export function applyEquipment(materials: Record<string, Material>, ctx: Equipme
     next[m.id] = {
       ...m,
       name: source === 'own' ? `${eq.ref.name} (propio)` : `${eq.ref.name} (del contratista)`,
-      cost: Number(unitCostFor(m.cost || 0, eq.ref, eq.unit, ctx).toFixed(2)),
+      cost: Number(unitCostFor(source, m.cost || 0, eq.ref, eq.unit, ctx).toFixed(2)),
       notPurchased: true,
     };
   }
@@ -92,9 +93,8 @@ export interface EquipmentUse {
   source: EquipmentSource;
   /** Cantidad por unidad de alquiler, en el orden en que aparecen. */
   amounts: { unit: EquipmentUnit; qty: number }[];
-  cost: number;
-  rentCost: number;
-  rentUnitCost: number;
+  /** Lo que suma a la obra según quién la pone. */
+  costs: Record<EquipmentSource, number>;
   wear: number | null;
 }
 
@@ -113,26 +113,29 @@ export function equipmentUse(
       const qty = y.quantity * item.quantity;
       if (!eq || !(qty > 0)) continue;
       const use = uses.get(eq.ref.id) ?? {
-        ref: eq.ref, source: sourceOf(eq.ref.id, ctx), amounts: [], cost: 0, rentCost: 0,
-        rentUnitCost: mat.cost || 0, wear: wearPerDay(eq.ref, ctx.company[eq.ref.id]),
+        ref: eq.ref, source: sourceOf(eq.ref.id, ctx), amounts: [],
+        costs: { own: 0, rent: 0, contractor: 0 }, wear: wearPerDay(eq.ref, ctx.company[eq.ref.id]),
       };
       const amount = use.amounts.find(a => a.unit === eq.unit);
       if (amount) amount.qty += qty; else use.amounts.push({ unit: eq.unit, qty });
-      use.rentCost += qty * (mat.cost || 0);
-      use.cost += qty * unitCostFor(mat.cost || 0, eq.ref, eq.unit, ctx);
+      for (const s of SOURCES) use.costs[s] += qty * unitCostFor(s, mat.cost || 0, eq.ref, eq.unit, ctx);
       uses.set(eq.ref.id, use);
     }
   }
-  return [...uses.values()].sort((a, b) => b.rentCost - a.rentCost);
+  return [...uses.values()].sort((a, b) => b.costs.rent - a.costs.rent);
 }
 
 const whole = (n: number) => Math.max(1, Math.ceil(n - 1e-6));
+
+/** «8 cuerpos por un mes»: 4 cuerpos por 2 meses o 8 por uno cuestan lo mismo. */
+export const monthlyLabel = (equipmentId: string | null, n: number) =>
+  `${n.toLocaleString('es-AR')} ${equipmentId === 'andamio' ? (n === 1 ? 'cuerpo' : 'cuerpos') : (n === 1 ? 'puntal' : 'puntales')} por un mes`;
 
 export function amountLabel(use: EquipmentUse): string {
   return use.amounts.map(({ unit, qty }) => {
     const n = whole(qty);
     if (unit === 'dia') return n === 1 ? '1 día de uso' : `${n.toLocaleString('es-AR')} días de uso`;
-    if (unit === 'mes') return `${n.toLocaleString('es-AR')} por un mes`;
+    if (unit === 'mes') return monthlyLabel(use.ref.id, n);
     return `${n.toLocaleString('es-AR')} m² por un mes`;
   }).join(' + ');
 }

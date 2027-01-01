@@ -43,7 +43,7 @@ describe('máquinas de la obra', () => {
 
   it('sin elegir nada el presupuesto queda igual', () => {
     expect(applyEquipment(materials, ctx())).toBe(materials);
-    expect(equipmentUse(items, yields, materials, ctx()).every(u => u.source === 'rent' && u.cost === u.rentCost)).toBe(true);
+    expect(equipmentUse(items, yields, materials, ctx()).every(u => u.source === 'rent')).toBe(true);
   });
 
   it('propio cobra el desgaste según la unidad; contratista, nada', () => {
@@ -75,7 +75,7 @@ describe('máquinas de la obra', () => {
     const base = calculateUnitPrice(task, yields, materials, {}, {}).totalUnitCost;
     const now = calculateUnitPrice(task, yields, applyEquipment(materials, c), {}, {}).totalUnitCost;
     const uses = equipmentUse([items[0]], yields, materials, c);
-    const saved = uses.reduce((s, u) => s + u.rentCost - u.cost, 0);
+    const saved = uses.reduce((s, u) => s + u.costs.rent - u.costs[u.source], 0);
     expect((base - now) * 20).toBeCloseTo(saved, 0);
   });
 
@@ -83,7 +83,7 @@ describe('máquinas de la obra', () => {
     const uses = equipmentUse(items, yields, materials, ctx());
     const label = (id: string) => amountLabel(uses.find(u => u.ref.id === id)!);
     expect(label('vibrador')).toBe('3 días de uso');
-    expect(label('puntales')).toBe('40 por un mes');
+    expect(label('puntales')).toBe('40 puntales por un mes');
     expect(label('andamio')).toBe('50 m² por un mes');
   });
 
