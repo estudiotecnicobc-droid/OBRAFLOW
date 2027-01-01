@@ -18,3 +18,5 @@ for t in [1-3]*.sql; do
 done
 run "$MIG"/20270102100000_aceptacion_privacidad.sql
 run 40_aceptacion_privacidad.sql
+run "$MIG"/20270103100000_admin_segundo_factor.sql
+run 50_segundo_factor.sql

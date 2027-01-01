@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { HardHat, KeyRound, CheckCircle, AlertTriangle, Loader2, LogIn } from 'lucide-react';
 import { supabase } from '../services/supabaseClient';
+import { mfaService } from '../src/features/admin/mfaService';
 
 interface Props {
   onDone: () => Promise<void>;
@@ -12,6 +13,8 @@ export const UpdatePassword: React.FC<Props> = ({ onDone }) => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState('');
 
   const validate = (): string | null => {
     if (password.length < 8) return 'La contraseña debe tener al menos 8 caracteres.';
@@ -26,9 +29,24 @@ export const UpdatePassword: React.FC<Props> = ({ onDone }) => {
     if (validationError) { setErrorMsg(validationError); return; }
 
     setSubmitting(true);
+    if (needsCode) {
+      try {
+        await mfaService.verifyAny(code);
+      } catch (e) {
+        setSubmitting(false);
+        setCode('');
+        setErrorMsg(e instanceof Error ? e.message : 'No se pudo verificar el código.');
+        return;
+      }
+    }
     const { error } = await supabase.auth.updateUser({ password });
     setSubmitting(false);
 
+    // Las cuentas con segundo factor necesitan el código para cambiar la contraseña.
+    if (error?.code === 'insufficient_aal') {
+      setNeedsCode(true);
+      return;
+    }
     if (error) {
       setErrorMsg('No se pudo actualizar la contraseña. El enlace puede haber expirado. Solicitá uno nuevo desde el login.');
       return;
@@ -117,6 +135,27 @@ export const UpdatePassword: React.FC<Props> = ({ onDone }) => {
                   className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
+
+              {needsCode && (
+                <div>
+                  <label htmlFor="mfa-code" className="block text-xs font-bold text-slate-500 uppercase mb-1.5">
+                    Código de tu segundo factor
+                  </label>
+                  <input
+                    id="mfa-code"
+                    value={code}
+                    onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    required
+                    pattern="[0-9]{6}"
+                    title="6 dígitos"
+                    placeholder="6 dígitos"
+                    className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              )}
 
               <button
                 type="submit"

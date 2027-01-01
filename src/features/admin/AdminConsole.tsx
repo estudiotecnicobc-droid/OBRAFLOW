@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Activity, BookOpen, Building2, ChevronLeft, ClipboardList, HardHat, LayoutDashboard, LineChart, ListTree, Megaphone, MessageSquareWarning, ShieldCheck, Users } from 'lucide-react';
+import { Activity, BookOpen, Building2, ChevronLeft, ClipboardList, HardHat, KeyRound, LayoutDashboard, LineChart, ListTree, Megaphone, MessageSquareWarning, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { OverviewTab } from './OverviewTab';
 import { UsersTab } from './UsersTab';
@@ -14,8 +14,9 @@ import { TrafficTab } from './TrafficTab';
 import { ActionsTab } from './ActionsTab';
 import { adminUsageService } from './adminUsageService';
 import { useAdminData } from './AdminUi';
+import { SecurityTab, TwoFactorGate } from './TwoFactor';
 
-export type AdminTab = 'resumen' | 'uso' | 'actividad' | 'usuarios' | 'cuentas' | 'obras' | 'problemas' | 'trafico' | 'catalogo' | 'salud' | 'registro';
+export type AdminTab = 'resumen' | 'uso' | 'actividad' | 'usuarios' | 'cuentas' | 'obras' | 'problemas' | 'trafico' | 'catalogo' | 'salud' | 'registro' | 'seguridad';
 
 const TABS: { id: AdminTab; label: string; icon: React.ElementType }[] = [
   { id: 'resumen', label: 'Resumen', icon: LayoutDashboard },
@@ -29,16 +30,12 @@ const TABS: { id: AdminTab; label: string; icon: React.ElementType }[] = [
   { id: 'catalogo', label: 'Catálogo general', icon: BookOpen },
   { id: 'salud', label: 'Salud', icon: Activity },
   { id: 'registro', label: 'Registro', icon: ClipboardList },
+  { id: 'seguridad', label: 'Seguridad', icon: KeyRound },
 ];
 
 /** Panel de administración (obraflow.net/admin). Solo master_admin; los datos los protegen las funciones admin_* en la base. */
 const AdminConsole: React.FC<{ onExit: () => void }> = ({ onExit }) => {
   const { user } = useAuth();
-  const [tab, setTab] = useState<AdminTab>('resumen');
-  const { data: pending, reload } = useAdminData(adminUsageService.pending);
-  const open = (t: AdminTab) => { setTab(t); reload(); };
-  const badge: Partial<Record<AdminTab, number>> = pending ? { problemas: pending.problemas + pending.errores, obras: pending.obrasSinRevisar } : {};
-
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <header className="bg-slate-900 text-white px-4 sm:px-6 py-3.5 flex items-center gap-3">
@@ -49,7 +46,19 @@ const AdminConsole: React.FC<{ onExit: () => void }> = ({ onExit }) => {
         <h1 className="font-semibold">Administración</h1>
         <span className="ml-auto text-xs text-slate-400 hidden sm:inline">{user?.email}</span>
       </header>
+      <TwoFactorGate><AdminContent /></TwoFactorGate>
+    </div>
+  );
+};
 
+const AdminContent: React.FC = () => {
+  const [tab, setTab] = useState<AdminTab>('resumen');
+  const { data: pending, reload } = useAdminData(adminUsageService.pending);
+  const open = (t: AdminTab) => { setTab(t); reload(); };
+  const badge: Partial<Record<AdminTab, number>> = pending ? { problemas: pending.problemas + pending.errores, obras: pending.obrasSinRevisar } : {};
+
+  return (
+    <>
       <nav className="bg-white border-b border-slate-200 px-2 sm:px-4 flex overflow-x-auto" aria-label="Secciones del panel">
         {TABS.map(t => (
           <button
@@ -78,8 +87,9 @@ const AdminConsole: React.FC<{ onExit: () => void }> = ({ onExit }) => {
         {tab === 'catalogo' && <CatalogTab />}
         {tab === 'salud' && <HealthTab />}
         {tab === 'registro' && <ActionsTab />}
+        {tab === 'seguridad' && <SecurityTab />}
       </main>
-    </div>
+    </>
   );
 };
 
