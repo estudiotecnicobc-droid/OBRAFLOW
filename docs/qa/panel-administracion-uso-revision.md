@@ -11,3 +11,9 @@ Con una cuenta común:
 - [ ] obraflow.net/admin lleva al inicio.
 - [ ] Crear una obra y cargar ítems: figuran en Actividad.
 - [ ] Informar un problema desde el menú y desde Ayuda: llega a Problemas con pantalla y navegador.
+
+Segundo factor (cuenta de administrador):
+- [ ] Al abrir /admin ofrece activarlo; escanear el QR, ingresar el código y entrar.
+- [ ] Cerrar sesión, volver a entrar y abrir /admin: pide el código antes de mostrar datos. Un código equivocado avisa.
+- [ ] Seguridad: sumar un segundo dispositivo.
+- [ ] «Olvidé mi contraseña»: al guardar la nueva, pide el código.

@@ -16,3 +16,8 @@ begin
 end $$;
 create or replace trigger trg_sync_profile_email before insert on public.profiles
   for each row execute function public.sync_profile_email();
+
+create table if not exists auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, status text not null);
+create or replace function auth.jwt() returns jsonb language sql stable as
+  $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
+grant execute on function auth.jwt() to anon, authenticated, service_role;

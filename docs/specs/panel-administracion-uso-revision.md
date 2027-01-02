@@ -30,3 +30,9 @@ Decisiones de Gonzalo (1/1/2027): el panel muestra el contenido completo de las 
 - Quien se suma con Google desde una invitación no pasa por la casilla: no se mide.
 - El panel muestra cuántos aceptaron y marca las obras de cuentas que no aceptaron.
 - Las visitas al sitio público siguen igual: no identifican a la persona.
+
+## Segundo factor (`20270103100000_admin_segundo_factor.sql`, 1/1/2027)
+- Códigos de 6 dígitos (TOTP) de Supabase Auth. Al abrir el panel se ofrece activarlo; una vez activo, el panel pide el código en cada inicio de sesión.
+- El control está en la base: `is_master_admin()` rechaza las sesiones sin código. Alcanza también a la edición del catálogo general y de los índices, aunque se haga fuera del panel: después de iniciar sesión hay que abrir antes el panel e ingresar el código.
+- El resto de ObraFlow no pide código.
+- Admite más de un dispositivo (pestaña Seguridad). Supabase no da códigos de respaldo: si se pierden todos, se borra el factor desde el panel de Supabase.
