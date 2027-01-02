@@ -292,7 +292,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
         { name: "Colocación de piso cerámico o porcelanato", includes: "Colocación con pegamento y pastina. El material se cotiza aparte.", scope: "Con adhesivo y pastina; material aparte", unit: "m²", qty: (v: V) => v.sp, include: true, code: "OF-PIS-001" },
       ] },
       { rubro: "12 ZOCALOS", tasks: [
-        { name: "Colocación de zócalos", includes: "Zócalos nuevos del mismo material del piso o de madera.", scope: "Del mismo material o madera", unit: "ml", qty: (v: V) => v.per, include: true, code: "OF-ZOC-002" },
+        { name: "Colocación de zócalos", includes: "Zócalos nuevos de MDF.", scope: "De MDF", unit: "ml", qty: (v: V) => v.per, include: true, code: "OF-ZOC-002" },
       ] },
       { rubro: "32 TERMINACIONES ESPECIALES", tasks: [
         { name: "Umbrales o perfiles de transición", includes: "Perfil o umbral en la puerta para resolver el cambio de nivel o de piso.", scope: "Aluminio o piedra", unit: "ml", qty: (v: V) => v.umb, include: true, code: "OF-TER-001" },
@@ -681,7 +681,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
         { name: "Barrera de humedad y piso de madera", includes: "Barrera contra la humedad y piso de madera colocado, pulido y plastificado.", scope: "Entablonado o parquet, pulido y plastificado", unit: "m²", qty: (v: V) => v.sp, include: (v: V) => (v.piso === 3), code: "OF-PIS-004" },
       ] },
       { rubro: "12 ZOCALOS", tasks: [
-        { name: "Zócalo", includes: "Zócalo a lo largo de las paredes, sin puertas ni muebles.", scope: "Cerámico, de madera o MDF según el piso", unit: "ml", qty: (v: V) => v.per - 0.8, include: (v: V) => (v.piso !== 4), code: "OF-ZOC-001" },
+        { name: "Zócalo", includes: "Zócalo a lo largo de las paredes, sin puertas ni muebles.", scope: "De MDF. Para otro material, cambialo en el rubro Zócalos", unit: "ml", qty: (v: V) => v.per - 0.8, include: (v: V) => (v.piso !== 4), code: "OF-ZOC-001" },
         { name: "Zócalo cementicio", includes: "Zócalo de cemento que combina con el piso alisado.", scope: "Para piso de cemento alisado", unit: "ml", qty: (v: V) => v.per - 0.8, include: (v: V) => (v.piso === 4), code: "OF-ZOC-003" },
       ] },
       { rubro: "17 CARPINTERÍA METÁLICA Y DE PVC", tasks: [
@@ -702,7 +702,7 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
         { name: "Bocas de tomacorriente, iluminación y llaves", includes: "Caja, caño, cable y módulo en cada punto eléctrico.", scope: "Cañería, cableado y módulo", unit: "u", qty: (v: V) => v.bocas, include: true, code: "OF-ELE-007" },
       ] },
       { rubro: "29 AIRE ACONDICIONADO", tasks: [
-        { name: "Preinstalación de aire acondicionado split", includes: "Cañería de cobre, desagüe y toma para colocar un split más adelante. No incluye el equipo.", scope: "Cañería, desagüe y toma", unit: "u", qty: 1, include: (v: V) => (v.aa === 1), code: "OF-VEN-002" },
+        { name: "Preinstalación de aire acondicionado split", includes: "Línea eléctrica, térmica y toma para colocar un split más adelante. No incluye cañería de cobre, desagüe ni equipo.", scope: "Solo la parte eléctrica", unit: "u", qty: 1, include: (v: V) => (v.aa === 1), code: "OF-VEN-002" },
       ] },
       { rubro: "34 PINTURA", tasks: [
         { name: "Látex interior en paredes", includes: "Fijador y dos manos de látex en las paredes.", scope: "Fijador y dos manos", unit: "m²", qty: (v: V) => v.sri, include: true, code: "OF-PIN-009" },

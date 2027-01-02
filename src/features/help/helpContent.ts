@@ -885,6 +885,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2027-01-04-composicion-tareas',
+    date: '2027-01-04',
+    tag: 'mejora',
+    title: 'Análisis de precio más completos en el Catálogo ObraFlow',
+    body: 'Revisamos la composición de las tareas: sumamos hormigonera, vibrador, martillo, fijaciones y otros insumos que faltaban, y el **3 % de la mano de obra** para herramientas de mano. El split incluye hasta 3 m de caño de cobre y su preinstalación es solo eléctrica; la cañería embutida es una tarea aparte. Hay un zócalo por material: MDF, poliestireno y madera. Tus presupuestos y las tareas que ya copiaste no cambian.',
+  },
+  {
     id: '2027-01-02-precios-y-uocra',
     date: '2027-01-02',
     tag: 'mejora',
