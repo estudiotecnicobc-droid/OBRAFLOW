@@ -885,6 +885,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2027-01-02-precios-y-uocra',
+    date: '2027-01-02',
+    tag: 'mejora',
+    title: 'Mano de obra de enero y más precios con fuente',
+    body: 'El Catálogo ObraFlow usa la escala UOCRA de enero de 2027, con 116 % de cargas sociales. Además actualizamos diez precios con valores publicados por comercios, entre ellos ladrillo común, yeso, chapa prepintada, térmica y disyuntor. Son precios sin flete. Tus presupuestos no cambian.',
+  },
+  {
     id: '2027-01-01-precios-referencia',
     date: '2027-01-01',
     tag: 'corrección',
