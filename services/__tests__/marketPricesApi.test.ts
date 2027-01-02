@@ -5,7 +5,7 @@ vi.mock('@google/genai', () => ({
   GoogleGenAI: class { models = { generateContent }; },
 }));
 
-import handler from '../../api/market-prices';
+import handler, { dropBlockedSources } from '../../api/market-prices';
 
 function mockRes() {
   const res: any = { statusCode: 0, body: null };
@@ -51,5 +51,18 @@ describe('api/market-prices', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ text: '{"explanation":"ok","updates":[]}' });
     expect(generateContent).toHaveBeenCalledOnce();
+  });
+
+  it('no pide Mercado Libre ni márgenes sobre el precio', async () => {
+    await handler({ method: 'POST', headers: { authorization: 'Bearer valido' }, body }, mockRes());
+    const prompt = (generateContent.mock.calls[0] as any)[0].contents as string;
+    expect(prompt).not.toContain('mercadolibre.com.ar');
+    expect(prompt).not.toMatch(/5\s*%/);
+  });
+
+  it('descarta los precios que el modelo igual trae de Mercado Libre', () => {
+    const text = '```json\n{"explanation":"ok","updates":[{"id":"1","source":"Mercado Libre"},{"id":"2","source":"Corralón Norte"},{"id":"3","source":"mercadolibre.com.ar"}]}\n```';
+    expect(JSON.parse(dropBlockedSources(text)).updates.map((u: any) => u.id)).toEqual(['2']);
+    expect(dropBlockedSources('sin json')).toBe('sin json');
   });
 });
