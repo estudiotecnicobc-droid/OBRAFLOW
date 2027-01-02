@@ -620,7 +620,7 @@ export const RUBRO_TEMPLATES: QuickTemplate[] = [
     inputs: [
       { key: "per", label: "Perímetro de locales", kind: "number", default: 60.2, unit: "ml", note: "Sin puertas" },
       { key: "lrev", label: "Perímetro con revestimiento (no lleva zócalo)", kind: "number", default: 8.8, unit: "ml", note: "Baño" },
-      { key: "tz", label: "Tipo de zócalo", kind: "option", default: 1, unit: "", options: [{ value: 1, label: "Cerámico o porcelanato" }, { value: 2, label: "MDF" }, { value: 3, label: "Granítico" }, { value: 4, label: "Aluminio o PVC" }, { value: 5, label: "Poliestireno o madera" }, { value: 6, label: "Cementicio" }] },
+      { key: "tz", label: "Tipo de zócalo", kind: "option", default: 1, unit: "", options: [{ value: 1, label: "Cerámico o porcelanato" }, { value: 2, label: "MDF" }, { value: 3, label: "Granítico" }, { value: 4, label: "Aluminio o PVC" }, { value: 5, label: "Poliestireno" }, { value: 7, label: "Madera" }, { value: 6, label: "Cementicio" }] },
     ],
     calcs: [
       { key: "lz", label: "Largo de zócalo", unit: "ml", fn: (v: V) => Math.max(0, v["per"] - v["lrev"]) },
@@ -631,7 +631,8 @@ export const RUBRO_TEMPLATES: QuickTemplate[] = [
         { name: "Zócalo de MDF", includes: "Zócalo de MDF prepintado de 7 cm, pegado y clavado, con encuentros a inglete.", scope: "Para pisos flotantes, vinílicos o madera", unit: "ml", qty: (v: V) => v["lz"], include: (v: V) => (n(v["tz"] === 2) ? "Sí" : "No") === "Sí", code: "OF-ZOC-102" },
         { name: "Zócalo granítico", includes: "Zócalo granítico recto asentado con mezcla, para pisos graníticos.", scope: "Pulido junto con el piso", unit: "ml", qty: (v: V) => v["lz"], include: (v: V) => (n(v["tz"] === 3) ? "Sí" : "No") === "Sí", code: "OF-ZOC-103" },
         { name: "Zócalo de aluminio o PVC", includes: "Zócalo de aluminio o PVC atornillado o pegado, para locales comerciales o pisos vinílicos.", scope: "", unit: "ml", qty: (v: V) => v["lz"], include: (v: V) => (n(v["tz"] === 4) ? "Sí" : "No") === "Sí", code: "OF-ZOC-104" },
-        { name: "Zócalo", includes: "Zócalo a lo largo de las paredes, sin puertas ni muebles.", scope: "Zócalo de poliestireno o madera genérico", unit: "ml", qty: (v: V) => v["lz"], include: (v: V) => (n(v["tz"] === 5) ? "Sí" : "No") === "Sí", code: "OF-ZOC-001" },
+        { name: "Zócalo de poliestireno", includes: "Zócalo de poliestireno de 7 cm pegado con sellador, con encuentros a inglete.", scope: "Resiste la humedad", unit: "ml", qty: (v: V) => v["lz"], include: (v: V) => (n(v["tz"] === 5) ? "Sí" : "No") === "Sí", code: "OF-ZOC-105" },
+        { name: "Zócalo de madera", includes: "Zócalo de pino de 7 cm atornillado, con encuentros a inglete. No incluye pintura.", scope: "Pino finger de 7 cm", unit: "ml", qty: (v: V) => v["lz"], include: (v: V) => (n(v["tz"] === 7) ? "Sí" : "No") === "Sí", code: "OF-ZOC-106" },
         { name: "Zócalo cementicio", includes: "Zócalo de cemento que combina con el piso alisado.", scope: "Para piso de cemento alisado", unit: "ml", qty: (v: V) => v["lz"], include: (v: V) => (n(v["tz"] === 6) ? "Sí" : "No") === "Sí", code: "OF-ZOC-003" },
       ] },
     ],
@@ -1227,10 +1228,10 @@ export const RUBRO_TEMPLATES: QuickTemplate[] = [
     ],
     rubros: [
       { rubro: "29 AIRE ACONDICIONADO", tasks: [
-        { name: "Preinstalación de aire acondicionado split", includes: "Cañería de cobre, desagüe y toma para colocar un split más adelante. No incluye el equipo.", scope: "Cañería de cobre, desagüe y toma", unit: "u", qty: (v: V) => v["pre"], include: (v: V) => (n(v["pre"] > 0) ? "Sí" : "No") === "Sí", code: "OF-VEN-002" },
-        { name: "Equipo split de 3.000 frigorías", includes: "Equipo inverter frío/calor provisto, instalado, con vacío y puesta en marcha.", scope: "Ambientes hasta 20 m²; requiere preinstalación", unit: "u", qty: (v: V) => v["s30"], include: (v: V) => (n(v["s30"] > 0) ? "Sí" : "No") === "Sí", code: "OF-AAC-101" },
-        { name: "Equipo split de 4.500 frigorías", includes: "Equipo inverter frío/calor provisto e instalado.", scope: "Ambientes de 20 a 30 m²", unit: "u", qty: (v: V) => v["s45"], include: (v: V) => (n(v["s45"] > 0) ? "Sí" : "No") === "Sí", code: "OF-AAC-102" },
-        { name: "Equipo split de 6.000 frigorías", includes: "Equipo inverter frío/calor provisto e instalado.", scope: "Ambientes de 30 a 40 m²", unit: "u", qty: (v: V) => v["s60"], include: (v: V) => (n(v["s60"] > 0) ? "Sí" : "No") === "Sí", code: "OF-AAC-103" },
+        { name: "Preinstalación de aire acondicionado split", includes: "Línea eléctrica, térmica y toma para colocar un split más adelante. No incluye cañería de cobre, desagüe ni equipo.", scope: "Solo la parte eléctrica", unit: "u", qty: (v: V) => v["pre"], include: (v: V) => (n(v["pre"] > 0) ? "Sí" : "No") === "Sí", code: "OF-VEN-002" },
+        { name: "Equipo split de 3.000 frigorías", includes: "Equipo inverter frío/calor provisto, instalado, con hasta 3 m de cañería de cobre, vacío y puesta en marcha. El desagüe va aparte.", scope: "Ambientes hasta 20 m²; requiere preinstalación eléctrica", unit: "u", qty: (v: V) => v["s30"], include: (v: V) => (n(v["s30"] > 0) ? "Sí" : "No") === "Sí", code: "OF-AAC-101" },
+        { name: "Equipo split de 4.500 frigorías", includes: "Equipo inverter frío/calor provisto e instalado, con hasta 3 m de cañería de cobre. El desagüe va aparte.", scope: "Ambientes de 20 a 30 m²", unit: "u", qty: (v: V) => v["s45"], include: (v: V) => (n(v["s45"] > 0) ? "Sí" : "No") === "Sí", code: "OF-AAC-102" },
+        { name: "Equipo split de 6.000 frigorías", includes: "Equipo inverter frío/calor provisto e instalado, con hasta 3 m de cañería de cobre. El desagüe va aparte.", scope: "Ambientes de 30 a 40 m²", unit: "u", qty: (v: V) => v["s60"], include: (v: V) => (n(v["s60"] > 0) ? "Sí" : "No") === "Sí", code: "OF-AAC-103" },
         { name: "Desagüe de condensado", includes: "Caño de PVC para el agua de condensado hasta un desagüe.", scope: "", unit: "ml", qty: (v: V) => v["dco"], include: (v: V) => (n(v["dco"] > 0) ? "Sí" : "No") === "Sí", code: "OF-AAC-104" },
         { name: "Conducto de aire central", includes: "Conducto de chapa aislado para equipos centrales, con soportes.", scope: "Sistemas por conductos", unit: "m²", qty: (v: V) => v["cda"], include: (v: V) => (n(v["cda"] > 0) ? "Sí" : "No") === "Sí", code: "OF-AAC-105" },
         { name: "Rejillas de inyección y retorno", includes: "Rejilla con regulación para sistemas por conductos.", scope: "", unit: "u", qty: (v: V) => v["ria"], include: (v: V) => (n(v["ria"] > 0) ? "Sí" : "No") === "Sí", code: "OF-AAC-106" },
