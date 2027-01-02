@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import handler, { replaceSeries } from '../../api/sync-indices';
+import handler, { replaceSeries, supabaseConfig } from '../../api/sync-indices';
 
 function mockRes() {
   const res: any = { statusCode: 0, body: null };
@@ -12,7 +12,7 @@ describe('api/sync-indices — escritura y frecuencia', () => {
   beforeEach(() => {
     process.env.SUPABASE_URL = 'https://x.supabase.co';
     process.env.SUPABASE_ANON_KEY = 'anon';
-    process.env.SUPABASE_SERVICE_ROLE_KEY = 'srv';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_claveDePrueba123';
     process.env.CRON_SECRET = 'cron';
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -71,6 +71,31 @@ describe('api/sync-indices — escritura y frecuencia', () => {
     await handler({ headers: {} }, res);
     expect(res.statusCode).toBe(503);
     expect(err.mock.calls[0][0]).toContain('CRON_SECRET');
+    expect(fetchMock).not.toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it('limpia espacios, saltos de línea y comillas de las variables pegadas', () => {
+    process.env.SUPABASE_URL = ' https://x.supabase.co/ \n';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = '"sb_secret_claveDe\nPrueba123"\n';
+    expect(supabaseConfig()).toEqual({ url: 'https://x.supabase.co', key: 'sb_secret_claveDePrueba123' });
+  });
+
+  it.each([
+    ['oculta con puntos', 'sb_secret_abcde••••••••'],
+    ['pública', 'sb_publishable_claveDePrueba123'],
+    ['otro texto', 'cualquier-cosa'],
+  ])('clave %s: avisa en el registro sin mostrarla y no descarga nada', async (_caso, clave) => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = clave;
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const res = mockRes();
+    await handler({ headers: { authorization: 'Bearer cron' } }, res);
+    expect(res.statusCode).toBe(500);
+    const salida = JSON.stringify([err.mock.calls, res.body]);
+    expect(salida).toContain('SUPABASE_SERVICE_ROLE_KEY');
+    expect(salida).not.toContain(clave);
     expect(fetchMock).not.toHaveBeenCalled();
     err.mockRestore();
   });
