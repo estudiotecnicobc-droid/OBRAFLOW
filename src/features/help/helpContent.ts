@@ -885,11 +885,18 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2027-01-02-precios-y-uocra',
+    date: '2027-01-02',
+    tag: 'mejora',
+    title: 'Mano de obra de enero y más precios con fuente',
+    body: 'El Catálogo ObraFlow usa la escala UOCRA de enero de 2027, con 116 % de cargas sociales. Además actualizamos diez precios con valores publicados por comercios, entre ellos ladrillo común, yeso, chapa prepintada, térmica y disyuntor. Son precios sin flete. Tus presupuestos no cambian.',
+  },
+  {
     id: '2027-01-01-precios-referencia',
     date: '2027-01-01',
     tag: 'corrección',
-    title: 'Corregimos cuatro precios del Catálogo ObraFlow',
-    body: 'La placa de yeso de 12,5 mm, el látex exterior, la imprimación asfáltica y la pastina tenían un precio de referencia más alto que el de las tiendas. Los bajamos con precios publicados en enero de 2027, sin flete. Tus presupuestos no cambian: los materiales que ya usaste en una obra conservan su precio.',
+    title: 'Corregimos cinco precios del Catálogo ObraFlow',
+    body: 'La placa de yeso de 12,5 mm, el látex exterior, la imprimación asfáltica, la pastina y el zócalo (ahora de MDF) tenían un precio de referencia más alto que el de las tiendas. Los bajamos con precios publicados en enero de 2027, sin flete. Tus presupuestos no cambian: los materiales que ya usaste en una obra conservan su precio.',
   },
   {
     id: '2027-01-01-informar-problema',
