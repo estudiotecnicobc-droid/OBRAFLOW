@@ -885,6 +885,13 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2027-01-01-precios-referencia',
+    date: '2027-01-01',
+    tag: 'corrección',
+    title: 'Corregimos cuatro precios del Catálogo ObraFlow',
+    body: 'La placa de yeso de 12,5 mm, el látex exterior, la imprimación asfáltica y la pastina tenían un precio de referencia más alto que el de las tiendas. Los bajamos con precios publicados en enero de 2027, sin flete. Tus presupuestos no cambian: los materiales que ya usaste en una obra conservan su precio.',
+  },
+  {
     id: '2027-01-01-informar-problema',
     date: '2027-01-01',
     tag: 'nuevo',
