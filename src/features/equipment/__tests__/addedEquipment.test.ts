@@ -62,3 +62,13 @@ describe('agregar una máquina al presupuesto', () => {
     expect(equipmentOf(first.newMaterial!.name)).toBeNull();
   });
 });
+
+describe('elevador de placas', () => {
+  const ref = EQUIPMENT.find(e => e.id === 'elevador-placas')!;
+
+  it('se puede agregar con el alquiler del catálogo, y no si falta', () => {
+    const reference = { name: 'Alquiler de elevador de placas (por día)', unit: 'u', cost: 30000 } as any;
+    expect(rentalFor(ref, {}, { 'OF-E-ELP': reference })?.reference.cost).toBe(30000);
+    expect(rentalFor(ref, {}, {})).toBeNull();
+  });
+});

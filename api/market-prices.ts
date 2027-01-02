@@ -21,7 +21,8 @@ function buildPrompt(query: string, candidates: Candidate[]): string {
 
             OBJETIVO:
             Tu tarea es buscar precios de mercado actualizados en Argentina para los siguientes materiales de construcción.
-            Prioriza buscar en 'mercadolibre.com.ar', 'cifras.com.ar', 'construar.com.ar' o sitios de corralones grandes.
+            Prioriza sitios de corralones y fabricantes que publiquen el precio, 'cifras.com.ar' y 'construar.com.ar'.
+            No uses Mercado Libre ni sitios que tomen sus precios de ahí.
 
             MATERIALES A CONSULTAR (Contexto interno):
             ${JSON.stringify(candidates)}
@@ -30,7 +31,7 @@ function buildPrompt(query: string, candidates: Candidate[]): string {
 
             REGLAS:
             1. Busca el precio actual de mercado (minorista promedio) para cada material.
-            2. Si hay mucha volatilidad, aplica un margen de seguridad del 5% sobre el precio encontrado.
+            2. Informa el precio tal como está publicado, sin sumar márgenes. Si no encontrás un precio publicado con fuente, no incluyas ese material.
             3. RESPONDE UNICAMENTE CON UN BLOQUE JSON VALIDO. No incluyas texto antes ni después del bloque JSON.
 
             FORMATO JSON ESPERADO:
@@ -48,6 +49,20 @@ function buildPrompt(query: string, candidates: Candidate[]): string {
               ]
             }
           `;
+}
+
+const BLOCKED_SOURCE = /mercado\s*libre|mercadolibre|\bmeli\b/i;
+
+// Los términos de Mercado Libre no permiten usar sus precios en esta base: aunque el modelo los traiga, no llegan a la pantalla.
+export function dropBlockedSources(text: string): string {
+  try {
+    const data = JSON.parse(text.replace(/```json/g, '').replace(/```/g, '').trim());
+    if (!Array.isArray(data.updates)) return text;
+    const updates = data.updates.filter((u: any) => !BLOCKED_SOURCE.test(String(u?.source ?? '')));
+    return updates.length === data.updates.length ? text : JSON.stringify({ ...data, updates });
+  } catch {
+    return text;
+  }
 }
 
 export default async function handler(req: any, res: any) {
@@ -88,7 +103,7 @@ export default async function handler(req: any, res: any) {
       contents: buildPrompt(query, candidates),
       config: { tools: [{ googleSearch: {} }] },
     });
-    res.status(200).json({ text: response.text ?? '' });
+    res.status(200).json({ text: dropBlockedSources(response.text ?? '') });
   } catch (err: any) {
     res.status(502).json({ error: String(err?.message ?? 'Error del servicio de IA') });
   }

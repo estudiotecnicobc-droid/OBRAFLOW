@@ -18,7 +18,7 @@ No le resultó fácil: había que desplazarse para ver el precio, no quedaba cla
 - «Máquinas de la obra» muestra lo que piden las tareas del presupuesto más lo agregado a mano. Los días de las tareas salen de los APU, no se cargan.
 - `own` cobra el desgaste, `rent` el alquiler del catálogo (como hasta ahora) y `contractor` $ 0.
 - Sin elección, es propia si la empresa ya la tenía cuando creó la obra. Marcar o desmarcar en «Mis máquinas» no cambia obras anteriores. Cambiar el precio o la duración sí recalcula las obras que la usan como propia, igual que los precios de materiales.
-- Sin precio de compra (pulidora, lijadora de pisos, proyectora) se pide al elegir «Ya tengo»; mientras tanto se cuenta el alquiler.
+- Sin precio de compra (elevador de placas, pulidora, lijadora de pisos, proyectora) se pide al elegir «Ya tengo»; mientras tanto se cuenta el alquiler.
 - El APU y el catálogo de la empresa no se modifican. El ajuste se hace en memoria, en `useObraMaterialsMap`, que usan presupuesto, análisis de costos, inicio, planificación y reportes. `ERPContext` no se toca.
 - Lo propio y lo del contratista no va a la lista de compras ni al pedido de cotización.
 - Los insumos se reconocen por el comienzo de su nombre en el Catálogo ObraFlow: las copias de las empresas no guardan código. Si la empresa renombra el insumo, se sigue contando como alquiler.
@@ -33,3 +33,4 @@ Residual 10 %, reparaciones 60 % e interés: Res. Conj. 681/2002 y 199/2002, de 
 
 ## Afuera de esta etapa
 Herramientas de mano como porcentaje de la mano de obra, máquinas con operador, recepción de remitos (sigue listando el alquiler) y limpieza de los equipos repetidos de la base global.
+- Elevador de placas: opcional, no está en ningún APU. Se suma con «Agregar máquina». Necesita la migración `20270103120400`; sin ella figura «Sin precio».

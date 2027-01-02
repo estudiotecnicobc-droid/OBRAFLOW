@@ -30,7 +30,8 @@ export const UNIT_DAYS: Record<EquipmentUnit, number> = { dia: 1, mes: 30, 'm2-m
 export const CAPITAL_RATE = 0.07;
 
 /**
- * Máquinas que hoy usan los APU del Catálogo ObraFlow. Precios de compra relevados el 29-dic-2026;
+ * Máquinas que hoy usan los APU del Catálogo ObraFlow, más el elevador de placas, que es opcional
+ * y se agrega a mano. Precios de compra relevados el 29-dic-2026;
  * vida útil y uso anual, estimados. Detalle: docs/specs/maquinas-por-obra.md.
  */
 export const EQUIPMENT: EquipmentRef[] = [
@@ -47,6 +48,7 @@ export const EQUIPMENT: EquipmentRef[] = [
   { id: 'andamio', rentalCode: 'OF-E-AND', name: 'Andamio', price: 246737, lifeDays: 2500, daysPerYear: 250, residual: 0.1, repairs: 0.1, rentals: [{ material: 'alquiler de andamio tubular (cuerpo por mes)', unit: 'mes' }, { material: 'alquiler de andamio tubular (por mes)', unit: 'm2-mes' }] },
   { id: 'puntales', rentalCode: 'OF-M-PUN', name: 'Puntales', price: 65628, lifeDays: 2000, daysPerYear: 250, residual: 0.1, repairs: 0.1, rentals: [{ material: 'puntal metalico regulable', unit: 'mes' }] },
   { id: 'guinche', rentalCode: 'OF-E-GUI', name: 'Guinche', price: 900000, lifeDays: 1000, daysPerYear: 80, residual: 0.1, repairs: 0.6, rentals: [{ material: 'alquiler de guinche', unit: 'dia' }] },
+  { id: 'elevador-placas', rentalCode: 'OF-E-ELP', name: 'Elevador de placas', price: null, lifeDays: 600, daysPerYear: 60, residual: 0.1, repairs: 0.6, rentals: [{ material: 'alquiler de elevador de placas', unit: 'dia' }] },
   { id: 'pulidora', rentalCode: 'OF-E-PUL', name: 'Pulidora de pisos', price: null, lifeDays: 600, daysPerYear: 100, residual: 0.1, repairs: 0.6, rentals: [{ material: 'alquiler de pulidora de pisos', unit: 'dia' }] },
   { id: 'lijadora-pisos', rentalCode: 'OF-E-LIJ', name: 'Lijadora de pisos', price: null, lifeDays: 600, daysPerYear: 100, residual: 0.1, repairs: 0.6, rentals: [{ material: 'alquiler de lijadora de pisos', unit: 'dia' }] },
   { id: 'proyectora', rentalCode: 'OF-E-PRO', name: 'Proyectora de revoque', price: null, lifeDays: 600, daysPerYear: 100, residual: 0.1, repairs: 0.6, rentals: [{ material: 'alquiler de maquina proyectora', unit: 'dia' }] },

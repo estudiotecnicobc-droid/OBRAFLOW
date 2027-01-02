@@ -1474,7 +1474,7 @@ export const DataAdmin: React.FC<DataAdminProps> = ({ initialSubTab, scope }) =>
                                   <div className="flex flex-col items-center justify-center py-8 text-center animate-pulse">
                                       <Bot size={32} className="text-purple-600 mb-2" />
                                       <span className="text-sm font-bold text-slate-600">Analizando fuentes de mercado...</span>
-                                      <span className="text-xs text-slate-400">Consultando MercadoLibre y Cifras Online</span>
+                                      <span className="text-xs text-slate-400">Consultando corralones y publicaciones del sector</span>
                                   </div>
                               )}
                           </div>

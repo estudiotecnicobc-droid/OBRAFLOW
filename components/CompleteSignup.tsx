@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Building2, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { PrivacyCheckbox } from '../src/features/legal/PrivacyCheckbox';
 
 /** Cuenta con sesión iniciada pero sin empresa: pide lo único que falta para crearla. */
 export const CompleteSignup: React.FC = () => {
@@ -8,6 +9,7 @@ export const CompleteSignup: React.FC = () => {
   const metadata = session?.user.user_metadata;
   const [fullName, setFullName] = useState<string>(metadata?.full_name ?? metadata?.name ?? '');
   const [orgName, setOrgName] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -57,7 +59,8 @@ export const CompleteSignup: React.FC = () => {
               placeholder="Constructora González S.A." autoComplete="organization" autoFocus className={inputClass} />
             <p className="text-xs text-slate-500 mt-1">Si trabajás por tu cuenta, poné tu nombre.</p>
           </div>
-          <button type="submit" disabled={submitting}
+          <PrivacyCheckbox checked={accepted} onChange={setAccepted} />
+          <button type="submit" disabled={submitting || !accepted}
             className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors shadow-sm shadow-blue-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
             {submitting ? <><Loader2 size={16} className="animate-spin" /> Creando tu empresa…</> : 'Empezar a usar ObraFlow'}
           </button>

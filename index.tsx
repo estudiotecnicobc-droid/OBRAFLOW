@@ -1,6 +1,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { AppErrorBoundary } from './src/features/usage/AppErrorBoundary';
+import { installErrorLogging } from './src/features/usage/usage';
+
+installErrorLogging();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -10,6 +14,8 @@ if (!rootElement) {
 const root = ReactDOM.createRoot(rootElement);
 root.render(
   <React.StrictMode>
-    <App />
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
   </React.StrictMode>
 );

@@ -102,10 +102,24 @@ export function findFileUrl(html: string, fileName: string): string | null {
   return all && all.length ? all[all.length - 1] : null;
 }
 
+// Al pegar un valor en Vercel se cuelan espacios, saltos de línea o comillas: se quitan. Si aun así no sirve,
+// el error nombra la variable y el motivo, nunca el valor.
+function cleanEnv(value: string | undefined): string {
+  return (value ?? '').replace(/\s+/g, '').replace(/^["']+|["']+$/g, '');
+}
+
+export function supabaseConfig(): { url: string; key: string } {
+  const url = cleanEnv(process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL).replace(/\/+$/, '');
+  const key = cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  if (!/^https?:\/\/[a-z0-9.:-]+$/i.test(url)) throw new Error('VITE_SUPABASE_URL falta o no es una dirección válida');
+  if (/[^\x21-\x7e]/.test(key)) throw new Error('SUPABASE_SERVICE_ROLE_KEY tiene caracteres que no van en una clave (¿se copió la versión oculta con puntos?)');
+  if (key.startsWith('sb_publishable_')) throw new Error('SUPABASE_SERVICE_ROLE_KEY tiene la clave pública en lugar de la secreta');
+  if (!/^(sb_secret_[\w-]{10,}|[\w-]+\.[\w-]+\.[\w-]+)$/.test(key)) throw new Error('SUPABASE_SERVICE_ROLE_KEY no tiene el formato de una clave secreta de Supabase');
+  return { url, key };
+}
+
 async function supabaseRest(path: string, init: RequestInit) {
-  const url = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error('Faltan VITE_SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en Vercel');
+  const { url, key } = supabaseConfig();
   const r = await fetch(`${url}/rest/v1/${path}`, {
     ...init,
     headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
@@ -122,13 +136,29 @@ async function isLoggedUser(token: string): Promise<boolean> {
   return r.ok;
 }
 
-async function replaceSeries(rows: SyncRow[], source: string) {
+// Upsert sobre (code, period) en lugar de borrar y volver a insertar: si una escritura falla a mitad de camino,
+// la serie anterior queda entera para todas las organizaciones.
+export async function replaceSeries(rows: SyncRow[], source: string) {
   const codes = [...new Set(rows.map(r => r.code))];
   for (const code of codes) {
-    await supabaseRest(`price_indices?code=eq.${code}`, { method: 'DELETE' });
     const payload = rows.filter(r => r.code === code).map(r => ({ ...r, source }));
-    await supabaseRest('price_indices', { method: 'POST', body: JSON.stringify(payload), headers: { Prefer: 'return=minimal' } });
+    await supabaseRest('price_indices?on_conflict=code,period', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    });
   }
+}
+
+const MANUAL_COOLDOWN_MS = 30 * 60 * 1000;
+
+// Una actualización manual correcta en los últimos 30 minutos alcanza: evita que el botón, disponible para
+// cualquier usuario, dispare descargas y escrituras repetidas.
+export async function recentSuccessfulRun(now = Date.now()): Promise<string | null> {
+  const since = new Date(now - MANUAL_COOLDOWN_MS).toISOString();
+  const r = await supabaseRest(`price_index_sync_runs?select=ran_at&ok=eq.true&ran_at=gte.${encodeURIComponent(since)}&order=ran_at.desc&limit=1`, { method: 'GET' });
+  const rows = (await r.json()) as { ran_at: string }[];
+  return rows[0]?.ran_at ?? null;
 }
 
 async function download(url: string): Promise<ArrayBuffer> {
@@ -140,7 +170,13 @@ async function download(url: string): Promise<ArrayBuffer> {
 export default async function handler(req: any, res: any) {
   const auth = String(req.headers?.authorization ?? '');
   const token = auth.replace(/^Bearer\s+/i, '');
-  const isCron = !!process.env.CRON_SECRET && token === process.env.CRON_SECRET;
+  const missing = ['CRON_SECRET', 'SUPABASE_SERVICE_ROLE_KEY'].filter(k => !process.env[k]);
+  if (missing.length) {
+    console.error(`[sync-indices] Faltan variables en Vercel: ${missing.join(', ')}`);
+    res.status(503).json({ error: 'La actualización de índices no está configurada en el servidor.' });
+    return;
+  }
+  const isCron = token === process.env.CRON_SECRET;
   if (!isCron && !(await isLoggedUser(token))) {
     res.status(401).json({ error: 'No autorizado' });
     return;
@@ -149,6 +185,14 @@ export default async function handler(req: any, res: any) {
   const trigger = isCron ? 'cron' : 'manual';
   const details: Record<string, unknown> = {};
   try {
+    supabaseConfig();
+    if (!isCron) {
+      const last = await recentSuccessfulRun();
+      if (last) {
+        res.status(200).json({ ok: true, skipped: true, lastRun: last });
+        return;
+      }
+    }
     const page = await (await fetch(IERIC_PAGE)).text();
     const cacUrl = findFileUrl(page, 'ICC-CAC.xls');
     const indecUrl = findFileUrl(page, 'ICC-INDEC.xls');
@@ -173,10 +217,11 @@ export default async function handler(req: any, res: any) {
     res.status(200).json({ ok: true, ...details });
   } catch (err: any) {
     const message = String(err?.message ?? err);
+    console.error(`[sync-indices] ${message}`);
     await supabaseRest('price_index_sync_runs', {
       method: 'POST', headers: { Prefer: 'return=minimal' },
       body: JSON.stringify({ ok: false, trigger, message, details }),
-    }).catch(() => undefined);
-    res.status(500).json({ ok: false, error: message });
+    }).catch((e: any) => console.error(`[sync-indices] No se pudo registrar el error: ${String(e?.message ?? e)}`));
+    res.status(500).json({ ok: false, error: isCron ? message : 'No se pudieron actualizar los índices.' });
   }
 }

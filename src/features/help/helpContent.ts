@@ -758,6 +758,12 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: '¿Tengo que tocar «Guardar»?',
     answer: 'Solo donde hay un botón para guardar: **Guardar Cambios** en Ajustes de la obra, **Guardar plan** en Planificación y **Guardar** al editar un análisis de precio. Tocalo antes de salir o de cerrar la pestaña; en Ajustes de la obra, si te olvidás, te avisa antes de salir. El presupuesto y el personal de la obra se guardan solos.',
   },
+  {
+    id: 'informar-problema',
+    category: 'general',
+    question: '¿Cómo aviso que algo no funciona?',
+    answer: 'Con **Informar un problema**, en el menú o en Ayuda. Contá qué estabas haciendo y qué pasó: el informe lleva la pantalla, la obra abierta, el navegador y el último error.',
+  },
   // Cuenta y obras
   {
     id: 'ingresar-google',
@@ -902,6 +908,27 @@ export const FAQ_ITEMS: FaqItem[] = [
 // ---------------------------------------------------------------------------
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2027-01-02-precios-y-uocra',
+    date: '2027-01-02',
+    tag: 'mejora',
+    title: 'Mano de obra de enero y más precios con fuente',
+    body: 'El Catálogo ObraFlow usa la escala UOCRA de enero de 2027, con 116 % de cargas sociales. Además actualizamos diez precios con valores publicados por comercios, entre ellos ladrillo común, yeso, chapa prepintada, térmica y disyuntor. Son precios sin flete. Tus presupuestos no cambian.',
+  },
+  {
+    id: '2027-01-01-precios-referencia',
+    date: '2027-01-01',
+    tag: 'corrección',
+    title: 'Corregimos cinco precios del Catálogo ObraFlow',
+    body: 'La placa de yeso de 12,5 mm, el látex exterior, la imprimación asfáltica, la pastina y el zócalo (ahora de MDF) tenían un precio de referencia más alto que el de las tiendas. Los bajamos con precios publicados en enero de 2027, sin flete. Tus presupuestos no cambian: los materiales que ya usaste en una obra conservan su precio.',
+  },
+  {
+    id: '2027-01-01-informar-problema',
+    date: '2027-01-01',
+    tag: 'nuevo',
+    title: 'Informá un problema desde la app',
+    body: 'En el menú y en Ayuda está **Informar un problema**: contanos qué pasó y nos llega con la pantalla en la que estabas, así lo podemos revisar. Si una pantalla falla, ahora aparece un aviso para reintentar en lugar de quedar en blanco.',
+  },
   {
     id: '2026-12-31-maquinas-por-obra',
     date: '2026-12-31',

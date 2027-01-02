@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { HardHat, LogIn, UserPlus, AlertTriangle, Loader2, Building2, KeyRound, ChevronLeft, Mail } from 'lucide-react';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { PrivacyCheckbox } from '../src/features/legal/PrivacyCheckbox';
 
 type Mode = 'signin' | 'signup' | 'forgot';
 
@@ -19,6 +20,7 @@ export const Login: React.FC<Props> = ({ hasInvite = false, initialMode = 'signi
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [orgName, setOrgName] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -291,10 +293,12 @@ export const Login: React.FC<Props> = ({ hasInvite = false, initialMode = 'signi
                 </div>
               )}
 
+              {mode === 'signup' && <PrivacyCheckbox checked={accepted} onChange={setAccepted} />}
+
               {/* Submit */}
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || (mode === 'signup' && !accepted)}
                 className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors shadow-sm shadow-blue-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {submitting

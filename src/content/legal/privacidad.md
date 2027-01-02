@@ -1,7 +1,7 @@
 # Política de Privacidad — ObraFlow
 
 **Última actualización:** [FECHA DE PUBLICACIÓN]
-**Versión:** 1.0
+**Versión:** 1.1
 
 ---
 
@@ -30,8 +30,10 @@ Información de obras, cómputos, análisis de precios, presupuestos, listados d
 ### 2.3. Datos recolectados automáticamente
 
 - Dirección IP, tipo y versión de navegador, sistema operativo, identificador de dispositivo.
-- Fecha, hora y duración de las sesiones; páginas y funcionalidades utilizadas.
-- Registros técnicos (*logs*) de errores y de seguridad.
+- **Uso de la Plataforma, asociado a tu cuenta (solo desde que aceptás esta versión de la Política):** fecha y hora, pantallas que abrís, tiempo de uso, funciones que usás y cantidad de datos que cargás, modificás o eliminás (por ejemplo, cuántos ítems agregaste a un presupuesto).
+- **Errores técnicos:** texto del error, pantalla, navegador y versión de la Plataforma. Se asocian a tu cuenta solo si aceptaste esta versión.
+- **Visitas al sitio público, sin identificarte:** página, sitio o campaña desde los que llegaste, si usás celular y un código técnico que cambia cada día. No guardamos tu dirección IP en ese registro. Si después creás una cuenta, guardamos la campaña o el sitio desde el que llegaste.
+- Registros técnicos (*logs*) de seguridad.
 
 ### 2.4. Datos que no tratamos
 
@@ -46,7 +48,7 @@ b) prestar las funcionalidades de la Plataforma y almacenar el contenido cargado
 c) brindar soporte técnico y responder consultas;
 d) enviar comunicaciones operativas indispensables (verificación de cuenta, recuperación de contraseña, avisos de seguridad, cambios en los términos o en esta Política);
 e) detectar, prevenir e investigar fraudes, abusos e incidentes de seguridad;
-f) elaborar estadísticas **agregadas, disociadas y anonimizadas** para mejorar el producto;
+f) analizar el uso de la Plataforma, por cuenta y en conjunto, para mejorar el producto, detectar errores y dar soporte;
 g) cumplir obligaciones legales, fiscales y requerimientos de autoridad competente;
 h) gestionar la facturación y el cobro, cuando existan planes pagos.
 
@@ -60,6 +62,8 @@ Asimismo, resultan aplicables los supuestos del artículo 5, inciso 2, cuando lo
 
 **El consentimiento puede revocarse en cualquier momento**, sin efecto retroactivo, mediante solicitud al correo indicado en la cláusula 1. La revocación puede implicar la imposibilidad de continuar prestando el Servicio.
 
+**Cuentas anteriores a la versión 1.1:** no registramos el uso asociado a esas cuentas hasta que su titular acepte esta Política. Si no querés que sigamos registrando tu uso, podés pedirlo al correo de la cláusula 1.
+
 ## 5. Datos personales de terceros cargados por el Usuario
 
 Cuando el Usuario incorpora a la Plataforma datos personales de terceros:
@@ -70,6 +74,8 @@ Cuando el Usuario incorpora a la Plataforma datos personales de terceros:
 - Concluida la relación, ObraFlow eliminará o devolverá dichos datos conforme la cláusula 8, sin conservar copias más allá de los respaldos técnicos y los plazos legales de guarda.
 
 Si usted es un tercero cuyos datos fueron cargados por un Usuario de ObraFlow y desea ejercer sus derechos, puede escribirnos al correo de la cláusula 1 y le indicaremos qué Usuario reviste el carácter de responsable, prestándole la colaboración necesaria.
+
+**Acceso del administrador de ObraFlow a tus obras.** El administrador puede abrir una obra, en modo de solo lectura, para dar soporte, detectar errores de carga o de cálculo y verificar el funcionamiento de la Plataforma. Puede ver el presupuesto completo, con precios, márgenes y los datos del cliente que hayas cargado. Cada apertura queda registrada con fecha y responsable. Esa información no se comparte con otros usuarios ni con terceros.
 
 ## 6. Encargados de tratamiento y proveedores
 
@@ -100,7 +106,8 @@ ObraFlow adopta resguardos contractuales con sus proveedores destinados a asegur
 - **Contenido cargado:** mientras la cuenta permanezca activa y hasta **treinta (30) días corridos** posteriores a la baja, plazo durante el cual el Usuario puede solicitar su exportación.
 - **Copias de respaldo:** los datos pueden subsistir en respaldos técnicos por hasta **noventa (90) días** adicionales, tras lo cual se eliminan mediante rotación automática.
 - **Documentación fiscal y contable:** por los plazos que imponga la legislación tributaria aplicable, cuando existan operaciones facturadas.
-- **Registros de seguridad (*logs*):** hasta **doce (12) meses**.
+- **Registros de uso, de errores, de visitas y de seguridad (*logs*):** hasta **doce (12) meses**.
+- **Informes de problemas que nos envíes:** hasta **veinticuatro (24) meses**.
 
 Vencidos dichos plazos, los datos se eliminan o se anonimizan de forma irreversible.
 
@@ -123,6 +130,7 @@ La Plataforma utiliza:
 
 - **Cookies técnicas o necesarias:** imprescindibles para mantener la sesión iniciada y garantizar la seguridad. No requieren consentimiento.
 - **Cookies de preferencias:** recuerdan configuraciones del Usuario (idioma, tema visual).
+- **Almacenamiento de la pestaña:** si llegás desde un enlace de campaña, recordamos ese dato en tu navegador hasta que te registres o cierres la pestaña. El registro de uso no instala cookies.
 - **Cookies analíticas (si se implementan):** miden el uso agregado de la Plataforma. Se instalan únicamente previa aceptación del Usuario y pueden rechazarse sin afectar el funcionamiento del Servicio.
 
 El Usuario puede configurar su navegador para bloquear o eliminar cookies, considerando que el bloqueo de las cookies técnicas impedirá el uso de la Plataforma.
