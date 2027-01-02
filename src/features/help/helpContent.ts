@@ -168,9 +168,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
         items: [
           '**Inicio:** el resumen de la obra abierta: total, plazo, curva de avance y próximos pasos.',
           '**Presupuesto:** cómputo, ítems y análisis de costos. Es donde vas a pasar la mayor parte del tiempo.',
-          '**Obra:** planificación, avance y control, personal de la obra, reportes y ajustes. Planificación y avance se habilitan al aprobar el presupuesto.',
-          '**Más herramientas:** subcontratistas, recepción de remitos, equipos, control de calidad y documentación.',
-          '**Empresa:** lo que vale para todas tus obras: **Mano de obra**, **Catálogo maestro**, **Equipo y permisos** y **Configuración**.',
+          '**Obra:** planificación, avance y control, personal y máquinas de la obra, reportes y ajustes. Planificación y avance se habilitan al aprobar el presupuesto.',
+          '**Más herramientas:** subcontratistas, recepción de remitos, control de calidad y documentación.',
+          '**Empresa:** lo que vale para todas tus obras: **Mano de obra**, **Mis máquinas**, **Catálogo maestro**, **Equipo y permisos** y **Configuración**.',
         ],
       },
       { type: 'p', text: 'Arriba de la barra está la obra abierta: tocala para cambiar de obra. Abajo está **Cerrar sesión**.' },
@@ -608,6 +608,30 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
   },
 
+  {
+    id: 'maquinas-de-la-obra',
+    section: 'obra',
+    title: 'Máquinas: propias, alquiladas o del contratista',
+    summary: 'Elegí quién pone cada máquina y el presupuesto se actualiza solo.',
+    tab: 'project_equipment',
+    keywords: ['equipos', 'herramientas', 'alquiler', 'hormigonera', 'andamio', 'puntales', 'desgaste', 'amortización'],
+    blocks: [
+      { type: 'p', text: 'En **Máquinas de la obra** aparecen las que usan las tareas de tu presupuesto, con los días que hacen falta. Se abre desde el botón **Máquinas** del presupuesto, desde el nombre de la máquina debajo de cada tarea o desde el menú. Para cada una tocás quién la pone; abajo de cada opción está lo que suma:' },
+      {
+        type: 'ul',
+        items: [
+          '**Es mía:** no se suma el alquiler, solo el desgaste.',
+          '**La alquilo:** se suma el alquiler. Es lo que viene elegido si no marcaste nada.',
+          '**Del contratista:** no se suma nada, porque ya está en su precio.',
+        ],
+      },
+      { type: 'p', text: 'Para sumar una que no piden las tareas, tocá **Agregar máquina**, elegila y poné cuántos días la vas a usar. Queda como un ítem más del presupuesto, en el rubro 95. Si no está en la lista, escribís el nombre y cuánto querés cobrar por día.' },
+      { type: 'p', text: '**El desgaste** es lo que conviene guardar por cada día de uso para arreglar la máquina y comprar otra cuando se rompa. No incluye combustible ni discos. Si no lo querés cobrar, destildá **Cobrar el desgaste de lo mío**.' },
+      { type: 'p', text: 'En **Mis máquinas** marcás las que tenés y, si querés, cambiás su precio y cuánto te duran. Vale para las obras que crees después: las que ya cargaste no cambian solas.' },
+      { type: 'tip', text: 'Los precios y la duración son de referencia. Si sabés los tuyos, cargalos: el desgaste se calcula con ellos.' },
+    ],
+  },
+
   // --- Catálogo y personal --------------------------------------------------
   {
     id: 'catalogos',
@@ -904,6 +928,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'nuevo',
     title: 'Informá un problema desde la app',
     body: 'En el menú y en Ayuda está **Informar un problema**: contanos qué pasó y nos llega con la pantalla en la que estabas, así lo podemos revisar. Si una pantalla falla, ahora aparece un aviso para reintentar en lugar de quedar en blanco.',
+  },
+  {
+    id: '2026-12-31-maquinas-por-obra',
+    date: '2026-12-31',
+    tag: 'nuevo',
+    title: 'Elegí quién pone cada máquina',
+    body: 'En **Máquinas de la obra** ves qué máquinas piden tus tareas y elegís si es tuya, la alquilás o la pone el contratista, con el precio de cada opción a la vista. También podés agregar otras. Se abre con el botón **Máquinas** del presupuesto. Si es tuya, el presupuesto suma solo el desgaste en lugar del alquiler. En **Mis máquinas** marcás una vez las que tenés, para tus próximas obras.',
+    articleId: 'maquinas-de-la-obra',
   },
   {
     id: '2026-12-29-editar-fechas-plan',

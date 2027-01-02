@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, MoreVertical, PenTool, Plus, Settings, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, MoreVertical, PenTool, Plus, Settings, Trash2, Wrench } from 'lucide-react';
 import type { BudgetItem, MeasurementSheet, Task } from '../types';
 import type { BudgetItemSaleBreakdown } from '../services/budgetItemBreakdown';
 import type { RubroIndexEntry } from '../src/features/budgets/components/BudgetRubroIndex';
@@ -37,6 +37,8 @@ interface Props {
   onEdit: (item: BudgetItem) => void;
   onEditApu: (taskId: string) => void;
   onRemove: (itemId: string) => void;
+  machinesOf: (taskId: string) => string[];
+  onMachines: () => void;
 }
 
 const money = (n: number) => `$${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -45,7 +47,7 @@ const moneyRound = (n: number) => `$${n.toLocaleString('es-AR', { maximumFractio
 /** Ítems del presupuesto en tarjetas, para pantallas donde la tabla no entra. Scrollea con la página. */
 export const BudgetMobileList: React.FC<Props> = ({
   sections, grouped, total, sale, breakdowns, measurementSheets, expandedRubros, highlightIds, focusItemId, additionalIds,
-  onToggleRubro, onAddTask, onQuantity, onMeasure, onMove, onEdit, onEditApu, onRemove,
+  onToggleRubro, onAddTask, onQuantity, onMeasure, onMove, onEdit, onEditApu, onRemove, machinesOf, onMachines,
 }) => {
   const [openId, setOpenId] = useState<string | null>(null);
   // En pantalla táctil es fácil tocar de más: «Eliminar» pide un segundo toque.
@@ -61,6 +63,7 @@ export const BudgetMobileList: React.FC<Props> = ({
     const rowTotal = sale ? bd?.salePriceTotal ?? 0 : row.totalItem;
     const src = getQuantitySource(item, measurementSheets);
     const open = openId === item.id;
+    const machines = machinesOf(task.id);
     const mark = focusItemId === item.id ? 'bg-teal-100 ring-2 ring-inset ring-teal-600'
       : highlightIds.has(item.id) ? 'bg-teal-50 ring-2 ring-inset ring-teal-300' : '';
 
@@ -111,6 +114,12 @@ export const BudgetMobileList: React.FC<Props> = ({
             <div className="text-xs text-slate-500 tabular-nums">{money(unit)} / {task.unit}</div>
           </div>
         </div>
+
+        {machines.length > 0 && (
+          <button onClick={onMachines} className="mt-1 min-h-[40px] w-full flex items-center gap-1.5 text-left text-xs font-bold text-blue-700">
+            <Wrench size={14} className="shrink-0" /> <span>{machines.join(', ')}</span>
+          </button>
+        )}
 
         {open && (
           <div className="mt-3 space-y-3">

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { useERP } from '../context/ERPContext';
+import { useObraMaterialsMap } from '../src/features/equipment/useEquipmentStore';
 import { calculateUnitPrice } from '../services/calculationService';
 import { ArrowRight, FileText, Settings2 } from 'lucide-react';
 import { NextStepsCard } from './ProjectStage';
@@ -96,7 +97,8 @@ interface DashboardProps {
  * la lista de materiales y las fichas están en Reportes → Reporte completo.
  */
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
-  const { project, tasks, yieldsIndex, materialsMap, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap, budgetItemsLoading, tasksLoaded } = useERP();
+  const { project, tasks, yieldsIndex, toolYieldsIndex, toolsMap, laborCategoriesMap, taskLaborYieldsIndex, taskCrewYieldsIndex, crewsMap, budgetItemsLoading, tasksLoaded } = useERP();
+  const materialsMap = useObraMaterialsMap();
   const { hasPermission } = useAuth();
 
   // 1. Cálculos de Estadísticas Globales

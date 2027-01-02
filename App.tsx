@@ -14,7 +14,8 @@ import { CompanyTeam } from './components/CompanyTeam';
 import { getProjectStage, StageLockedNotice } from './components/ProjectStage';
 import { Planning } from './components/Planning';
 import { DataAdmin } from './components/DataAdmin';
-import { ToolsManager } from './components/ToolsManager';
+import { CompanyEquipmentView } from './src/features/equipment/CompanyEquipmentView';
+import { ProjectEquipmentView } from './src/features/equipment/ProjectEquipmentView';
 import { SettingsModule } from './components/SettingsModule';
 import { ProjectSettings } from './components/ProjectSettings';
 import { MaterialReception } from './components/MaterialReception';
@@ -226,8 +227,11 @@ const AppContent = () => {
         return <ProtectedRoute allowedRoles={['admin', 'project_manager', 'worker']}>{gate('planning', 'Planificación', <Planning onNavigate={setActiveTab} />)}</ProtectedRoute>;
       case 'reception': 
         return <ProtectedRoute allowedRoles={['admin', 'worker']}><MaterialReception /></ProtectedRoute>;
-      case 'tools': 
-        return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><ToolsManager /></ProtectedRoute>;
+      case 'tools':
+      case 'company_equipment':
+        return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><CompanyEquipmentView /></ProtectedRoute>;
+      case 'project_equipment':
+        return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><div className="space-y-4"><h2 className="text-xl font-bold text-slate-800">Máquinas de la obra</h2><ProjectEquipmentView onNavigate={setActiveTab} /></div></ProtectedRoute>;
       case 'admin':
         return <ProtectedRoute allowedRoles={['admin', 'project_manager']}><DataAdmin key={activeTab} /></ProtectedRoute>;
       case 'chandias':

@@ -49,6 +49,7 @@ export interface Material {
   wastePercent?: number; // Standard waste percentage
   commercialUnit?: string;    // Etiqueta unidad de compra. Ej: "bolsa 50 kg"
   conversionFactor?: number;  // 1 unidad comercial = N unidades técnicas. Ej: bolsa → 50 (kg)
+  notPurchased?: boolean;     // Solo en memoria: máquina propia o del contratista, no va a la lista de compras
 }
 
 export interface Tool {
